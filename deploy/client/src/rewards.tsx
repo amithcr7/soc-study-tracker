@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { questionBank } from "./boss-bank";
 import { istTodayKey } from "./game";
+import { ShieldLogo } from "./logo";
 
 /* ------------------------------- avatars ------------------------------- */
 
@@ -135,6 +136,61 @@ function fmtDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 }
 
+/** Glowing wireframe hexagon shield (original inline SVG, inspired by
+ *  futuristic cyber-security artwork — no external image used). */
+function WireframeShield({ gold }: { gold: boolean }) {
+  const uid = gold ? "gold" : "violet";
+  const edge = gold ? "#fbbf24" : "#c084fc";
+  const edge2 = gold ? "#f59e0b" : "#818cf8";
+  const glow = gold ? "#f59e0b" : "#a855f7";
+  const shieldPath = "M100 8 L172 34 V104 C172 160 142 202 100 228 C58 202 28 160 28 104 V34 Z";
+  return (
+    <svg viewBox="0 0 200 240" aria-hidden="true" className="h-full w-full"
+      style={{ filter: `drop-shadow(0 0 18px ${glow}cc) drop-shadow(0 0 46px ${glow}66)` }}>
+      <defs>
+        <linearGradient id={`cert-shield-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={gold ? "#fde68a" : "#e9d5ff"} />
+          <stop offset="45%" stopColor={edge} />
+          <stop offset="100%" stopColor={gold ? "#b45309" : "#22d3ee"} />
+        </linearGradient>
+        <pattern id={`cert-hex-${uid}`} width="28" height="48" patternUnits="userSpaceOnUse">
+          <path d="M14 0 L28 8 V24 L14 32 L0 24 V8 Z M14 32 L28 40 V56 M14 32 L0 40 V56"
+            fill="none" stroke={edge} strokeOpacity="0.55" strokeWidth="1.1" />
+        </pattern>
+        <clipPath id={`cert-clip-${uid}`}><path d={shieldPath} /></clipPath>
+        <radialGradient id={`cert-core-${uid}`} cx="0.5" cy="0.42" r="0.65">
+          <stop offset="0%" stopColor={glow} stopOpacity="0.5" />
+          <stop offset="100%" stopColor={glow} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* extruded wireframe layers, like a 3D hologram */}
+      {[16, 11, 6].map((off) => (
+        <path key={off} d={shieldPath} transform={`translate(${off} ${off * 0.55})`}
+          fill="none" stroke={edge2} strokeOpacity={0.28 + (16 - off) * 0.03} strokeWidth="1.4" strokeLinejoin="round" />
+      ))}
+      <g clipPath={`url(#cert-clip-${uid})`}>
+        <rect x="0" y="0" width="200" height="240" fill={`url(#cert-core-${uid})`} />
+        <rect x="0" y="0" width="200" height="240" fill={`url(#cert-hex-${uid})`} />
+        {/* circuit traces + nodes */}
+        <g stroke={gold ? "#fde68a" : "#67e8f9"} strokeOpacity="0.8" strokeWidth="1.3" fill="none">
+          <path d="M100 52 V86 L78 108" /><path d="M100 86 L126 108 V140" />
+          <path d="M62 76 H84" /><path d="M116 66 H140" />
+        </g>
+        {[[100,52],[78,108],[126,140],[62,76],[140,66],[100,168]].map(([cx,cy]) => (
+          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3.2" fill="#fff" />
+        ))}
+      </g>
+      <path d={shieldPath} fill="none" stroke={`url(#cert-shield-${uid})`} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M100 24 L156 45 V103 C156 149 132 185 100 207 C68 185 44 149 44 103 V45 Z"
+        fill="none" stroke="#ffffff" strokeOpacity="0.5" strokeWidth="1.4" strokeLinejoin="round" />
+      {/* bold check at the core */}
+      <path d="M72 112 L92 132 L132 84" fill="none" stroke="#ffffff" strokeWidth="9"
+        strokeLinecap="round" strokeLinejoin="round"
+        style={{ filter: `drop-shadow(0 0 8px ${glow})` }} />
+    </svg>
+  );
+}
+
 function CertificateCard(props: { cert: Cert; name: string; avatarId: string; avatarFrame: string; printing: boolean; onPrint: () => void; onNotice: (m: string) => void }) {
   const { cert } = props;
   const verifyUrl = cert.certId ? `${window.location.origin}${window.location.pathname}?verify=${encodeURIComponent(cert.certId)}` : "";
@@ -146,27 +202,56 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
     catch { props.onNotice(`Copy this ${label}: ${text}`); }
   };
   const gold = cert.kind === "final";
+  const accent = gold ? "text-amber-300" : "text-cyan-300";
+  const particles = [
+    [6,18,3],[12,72,2],[22,34,2],[34,86,3],[46,14,2],[58,64,2],[70,26,3],[82,80,2],[92,42,3],[16,52,2],[88,12,2],[64,90,2],
+  ] as const;
   return (
-    <article className={`cert-card ${props.printing ? "cert-printing" : ""} overflow-hidden rounded-3xl ring-1 ${gold ? "ring-[var(--amber)]" : "ring-[var(--border)]"}`}>
-      <div className="relative bg-gradient-to-br from-[#0b1e3a] via-[#0e3a5c] to-[#0891b2] px-5 py-6 text-center text-white sm:px-8">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-2xl border-2 border-white/35" />
-        <p className="text-3xl" aria-hidden="true">{gold ? "🏆" : cert.kind === "level" ? "🎓" : "🛡️"}</p>
-        <p className="mt-1 font-mono text-[11px] tracking-[0.25em] uppercase opacity-90">SOCShield Academy</p>
-        <h3 className="mt-2 text-xl font-bold sm:text-2xl">Course Completion Certificate</h3>
-        <p className="mt-3 text-sm opacity-90">This is to certify that</p>
-        <div className="mt-1 flex items-center justify-center gap-2">
-          <AvatarBadge avatarId={props.avatarId} avatarFrame={props.avatarFrame} size={34} name={props.name} />
-          <p className="text-2xl font-bold underline decoration-amber-300 decoration-2 underline-offset-4">{props.name}</p>
+    <article className={`cert-card ${props.printing ? "cert-printing" : ""} overflow-hidden rounded-3xl ring-1 ${gold ? "ring-amber-400/70" : "ring-violet-400/50"}`}
+      style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+      <div className="relative overflow-hidden text-white"
+        style={{ background: gold
+          ? "radial-gradient(720px 420px at 88% 30%, rgba(245,158,11,0.38), transparent 62%), radial-gradient(560px 380px at 8% 90%, rgba(124,58,237,0.35), transparent 60%), linear-gradient(125deg,#070512 0%,#150a2e 48%,#2a1454 78%,#0b0620 100%)"
+          : "radial-gradient(720px 420px at 88% 30%, rgba(168,85,247,0.42), transparent 62%), radial-gradient(560px 380px at 8% 90%, rgba(34,211,238,0.28), transparent 60%), linear-gradient(125deg,#04061a 0%,#0d0a33 48%,#241055 78%,#070418 100%)" }}>
+        {/* particle dots */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          {particles.map(([left, top, size], i) => (
+            <span key={i} className="absolute rounded-full bg-white"
+              style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, opacity: 0.35 + (i % 4) * 0.15,
+                boxShadow: `0 0 ${size * 4}px ${gold ? "#fbbf24" : "#c084fc"}` }} />
+          ))}
+          <div className="absolute inset-2 rounded-2xl border border-white/25" />
+          <div className={`absolute inset-3.5 rounded-xl border ${gold ? "border-amber-300/30" : "border-violet-300/30"}`} />
         </div>
-        <p className="mt-3 text-sm opacity-90">has completed</p>
-        <p className="mt-1 text-lg font-bold">{cert.title}</p>
-        <p className="text-sm opacity-90">{cert.subtitle}</p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm">
-          <span>Score: <strong>{cert.score}%</strong></span>
-          <span>Date: <strong>{fmtDate(cert.issuedAt)}</strong></span>
+        {/* glowing shield, right side; smaller + faded behind text on mobile */}
+        <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-1 w-36 -translate-y-1/2 opacity-40 min-[480px]:w-44 min-[480px]:opacity-70 sm:right-6 sm:w-56 sm:opacity-100 lg:w-64">
+          <WireframeShield gold={gold} />
         </div>
-        <p className="mt-3 font-mono text-xs break-all opacity-90">Certificate ID: {cert.certId}</p>
-        <p className="mt-1 text-[11px] opacity-75">Course completion certificate from SOCShield Academy. Verify this ID on the website.</p>
+        <div className="relative px-6 py-7 text-left [text-shadow:0_1px_10px_rgba(0,0,0,0.65)] sm:max-w-[66%] sm:px-9 sm:py-9">
+          <div className="flex items-center gap-2.5">
+            <ShieldLogo className="h-9 w-9 shrink-0 drop-shadow-[0_0_10px_rgba(168,85,247,0.8)]" />
+            <p className={`font-mono text-[11px] font-bold tracking-[0.35em] uppercase ${accent}`}>SOCShield Academy</p>
+          </div>
+          <p aria-hidden="true" className="mt-5 text-2xl">{gold ? "🏆" : cert.kind === "level" ? "🎓" : "🛡️"}</p>
+          <h3 className="mt-1 text-[26px] leading-tight font-extrabold tracking-[0.08em] uppercase sm:text-4xl">
+            Course Completion<br />Certificate
+          </h3>
+          <p className={`mt-2 font-mono text-[10px] tracking-[0.4em] uppercase ${accent}`}>· Digital Certificate ·</p>
+          <p className="mt-5 text-sm text-white/85">This is to certify that</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+            <AvatarBadge avatarId={props.avatarId} avatarFrame={props.avatarFrame} size={36} name={props.name} />
+            <p className={`text-3xl font-extrabold tracking-wide underline decoration-2 underline-offset-[6px] ${gold ? "decoration-amber-300" : "decoration-violet-300"}`}>{props.name}</p>
+          </div>
+          <p className="mt-4 text-sm text-white/85">has completed</p>
+          <p className="mt-1 text-lg leading-snug font-bold sm:text-xl">{cert.title}</p>
+          <p className="mt-0.5 text-sm text-white/80">{cert.subtitle}</p>
+          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/20 pt-4 font-mono text-[13px]">
+            <span><span className={`tracking-[0.2em] uppercase ${accent}`}>Score</span><br /><strong className="text-base">{cert.score}%</strong></span>
+            <span><span className={`tracking-[0.2em] uppercase ${accent}`}>Date</span><br /><strong className="text-base">{fmtDate(cert.issuedAt)}</strong></span>
+          </div>
+          <p className="mt-4 font-mono text-xs break-all text-white/90">Certificate ID: {cert.certId}</p>
+          <p className="mt-1 text-[11px] text-white/70">Course completion certificate from SOCShield Academy. Verify this ID on the website.</p>
+        </div>
       </div>
       <div className="no-print flex flex-wrap gap-2 bg-[var(--surface)] px-4 py-3">
         <button type="button" onClick={props.onPrint} className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)]">
