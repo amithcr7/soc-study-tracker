@@ -25,7 +25,8 @@ const SYSTEM_PROMPT = [
 export async function askGemini(question: string, history: TutorTurn[]): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
-  const model = (process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  const primary = (process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  const models = [...new Set([primary, "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])];
   const contents = [
     ...history.slice(-8).map((t) => ({
       role: t.role === "assistant" ? "model" : "user",
@@ -33,29 +34,38 @@ export async function askGemini(question: string, history: TutorTurn[]): Promise
     })),
     { role: "user", parts: [{ text: question }] },
   ];
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
-      }),
-      signal: AbortSignal.timeout(20000),
-    },
-  );
-  if (!res.ok) { console.error(`Gemini API failed: HTTP ${res.status} (model ${model})`); throw new Error(`Gemini HTTP ${res.status}`); }
-  const body = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const text = (body.candidates?.[0]?.content?.parts ?? [])
-    .map((p) => p.text ?? "")
-    .join("")
-    .trim();
-  if (!text) throw new Error("Gemini returned no text");
-  return text.slice(0, 4000);
+  let lastError: Error = new Error("Gemini unavailable");
+  for (const model of models) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents,
+            generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+          }),
+          signal: AbortSignal.timeout(20000),
+        },
+      );
+      if (!res.ok) { console.error(`Gemini API failed: HTTP ${res.status} (model ${model})`); lastError = new Error(`Gemini HTTP ${res.status}`); continue; }
+      const body = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const text = (body.candidates?.[0]?.content?.parts ?? [])
+        .map((part) => part.text ?? "")
+        .join("")
+        .trim();
+      if (!text) { lastError = new Error("Gemini returned no text"); continue; }
+      return text.slice(0, 4000);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error("Gemini request failed");
+      console.error(`Gemini request failed (model ${model}): ${lastError.name}`);
+    }
+  }
+  throw lastError;
 }
 
 /* ---------- Offline tutor: keyword-matched simple-English answers ---------- */
