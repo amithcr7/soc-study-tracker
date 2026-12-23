@@ -25,7 +25,7 @@ const SYSTEM_PROMPT = [
 export async function askGemini(question: string, history: TutorTurn[]): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
-  const model = (process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  const model = (process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "");
   const contents = [
     ...history.slice(-8).map((t) => ({
       role: t.role === "assistant" ? "model" : "user",
@@ -46,7 +46,7 @@ export async function askGemini(question: string, history: TutorTurn[]): Promise
       signal: AbortSignal.timeout(20000),
     },
   );
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  if (!res.ok) { console.error(`Gemini API failed: HTTP ${res.status} (model ${model})`); throw new Error(`Gemini HTTP ${res.status}`); }
   const body = (await res.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };

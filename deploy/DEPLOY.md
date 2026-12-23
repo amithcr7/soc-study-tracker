@@ -159,7 +159,7 @@ falls back to the offline tutor automatically — nothing breaks.
 3. **Paste it into Render only:** Render dashboard → your
    `socshield-academy` service → **Environment** → **Edit** → add:
    - `GEMINI_API_KEY` = the key from step 2
-   - `GEMINI_MODEL` = `gemini-2.0-flash` (optional; change later if Google
+   - `GEMINI_MODEL` = `gemini-3.8-flash` (optional; change later if Google
      releases a newer flash model)
 
    Click **Save, rebuild, and deploy**. Never paste the API key into Git,

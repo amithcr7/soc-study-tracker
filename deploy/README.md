@@ -228,6 +228,12 @@ Avatar + frame live on the `users` row.
    (SIEM, MITRE, 4624/4625, ports, DNS, Sigma/YARA, SPL/KQL, interviews…)
    and the chat shows an "AI live" / "Offline tutor" badge. It refuses to
    help cheat in live exams/assessments. See DEPLOY.md for the free key.
+8. **🎬 Videos** — 34 free YouTube references matched to the 14 weeks
+   (Professor Messer, NetworkChuck, PowerCert, IBM Technology, Microsoft,
+   SANS DFIR, Intellipaat, Simply Cyber and others), with search + week/
+   topic filters, thumbnails, simple "watch for" notes, a home card, and
+   week videos inside every lesson. All URLs verified via web search;
+   videos open on YouTube in a new tab.
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*

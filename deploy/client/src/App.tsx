@@ -52,6 +52,7 @@ import { BrandLockup } from "./logo";
 import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
+import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -74,7 +75,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "course", label: "Course", desc: "All 99 lessons, week by week", glyph: "📚" },
@@ -84,6 +85,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
   { key: "hackathon", label: "Hackathon", desc: "Weekly timed challenge + leaderboard", glyph: "🏁" },
+  { key: "videos", label: "Videos", desc: "Free YouTube references for every week", glyph: "🎬" },
   { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories", glyph: "🏅" },
   { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates", glyph: "🎓" },
   { key: "verify", label: "Verify Certificate", desc: "Check a certificate ID is real", glyph: "✅" },
@@ -1134,7 +1136,7 @@ export function App() {
         )}
 
         {data && tab === "course" && bossWeek === null && lessonId === null && !courseQuery.trim() && (
-          <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /><MissionHomeCard token={token} onOpen={() => goTab("missions")} /></div>
+          <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /><MissionHomeCard token={token} onOpen={() => goTab("missions")} /><VideosHomeCard onOpen={() => goTab("videos")} /></div>
         )}
         {data && tab === "course" && bossWeek === null && (
           <CourseTab
@@ -1181,6 +1183,8 @@ export function App() {
         {data && tab === "hackathon" && (
           <HackathonTab token={token} name={data.user.name} onNotice={setNotice} onChanged={invalidate} />
         )}
+
+        {data && tab === "videos" && <VideosTab />}
 
         {data && tab === "badges" && (
           <>
@@ -3026,6 +3030,7 @@ function LessonView(props: {
           </div>
         )}
 
+        {week && <LessonVideos week={week.week} />}
         <LessonDiagram topicId={topic.id} />
 
         {glossary.length > 0 && (
