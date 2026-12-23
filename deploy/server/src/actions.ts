@@ -136,6 +136,7 @@ async function sendResetEmail(toEmail: string, code: string): Promise<void> {
   } catch {
     throw new Error("We could not send the email right now. Try again in a few minutes, or use your recovery code below.");
   }
+  console.log("Brevo send response status", res.status);
   if (!res.ok) {
     console.error("Brevo send failed with status", res.status);
     throw new Error("We could not send the email right now. Try again in a few minutes, or use your recovery code below.");
