@@ -755,7 +755,7 @@ export function App() {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button
               type="button"
-              aria-label="SOC Study Tracker — go to course home"
+              aria-label="SOCShield Academy — go to course home"
               onClick={() => goTab("course")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
@@ -769,7 +769,7 @@ export function App() {
                 </svg>
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[14px] font-bold min-[430px]:text-[17px]">SOC Study Tracker</span>
+                <span className="block truncate text-[14px] font-bold min-[430px]:text-[17px]">SOCShield Academy</span>
                 <span className="hidden truncate text-xs text-[var(--dim)] min-[430px]:block">
                   Become a SOC Analyst
                 </span>
@@ -1483,7 +1483,7 @@ export function App() {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
-          <p className="font-bold">SOC Study Tracker</p>
+          <p className="font-bold">SOCShield Academy</p>
           <p className="mt-1 text-sm text-[var(--dim)]">
             {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · {WEEKS.length} boss fights · daily
             quests · XP levels · Foundation → Core → Advanced · study 3+ hours a day
@@ -3232,7 +3232,7 @@ function LoggedOutShell(props: {
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
         <div className="pt-safe">
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
-            <button type="button" aria-label="SOC Study Tracker — course preview home"
+            <button type="button" aria-label="SOCShield Academy — course preview home"
               onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
               <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -3241,7 +3241,7 @@ function LoggedOutShell(props: {
                 </svg>
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[15px] font-bold sm:text-[17px]">SOC Study Tracker</span>
+                <span className="block truncate text-[15px] font-bold sm:text-[17px]">SOCShield Academy</span>
                 <span className="block truncate text-xs text-[var(--dim)]">Become a SOC Analyst</span>
               </span>
             </button>
@@ -3379,7 +3379,7 @@ function LoggedOutShell(props: {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
-          <p className="font-bold">SOC Study Tracker</p>
+          <p className="font-bold">SOCShield Academy</p>
           <p className="mt-1 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>

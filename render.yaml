@@ -1,4 +1,4 @@
-# Render Blueprint — deployable full-stack SOC Study Tracker lives in deploy/.
+# Render Blueprint — deployable full-stack SOCShield Academy lives in deploy/.
 # Database: Neon free Postgres. Set DATABASE_URL in the Render dashboard.
 services:
   - type: web

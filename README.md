@@ -1,4 +1,4 @@
-# SOC Study Tracker
+# SOCShield Academy
 
 A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
 3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.

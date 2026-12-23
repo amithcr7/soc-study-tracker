@@ -1,4 +1,4 @@
-# SOC Study Tracker — one container: Bun server + built React client.
+# SOCShield Academy — one container: Bun server + built React client.
 # Bun is used because the original app already runs on Bun (WebCrypto PBKDF2,
 # Bun.serve, TypeScript without a compile step for the server).
 FROM oven/bun:1 AS build

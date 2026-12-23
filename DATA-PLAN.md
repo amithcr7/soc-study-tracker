@@ -78,7 +78,7 @@
 
 ## Update 2026-12-23 — website navigation
 - `Why it's not looking like a website options are in bottom difficult to find it` (verbatim user feedback)
-- Removed bottom tab bar. Sticky top navbar like Udemy/Coursera: logo + "SOC Study Tracker", menu links (Course, Today, Roadmap, Practice, Terminal, Core, History) with current page highlighted, lesson search, streak/course-% pill. Mobile: ☰ hamburger opens a menu panel with search, streak summary, and big rows (label + one-line simple-English description + "You are here"). Desktop (lg+): left sidebar with today's summary and all 14 course modules (progress bars, click scrolls to and opens that module). Home is a course landing page: hero "Become a SOC Analyst", Continue Learning, "What do you want to do?" quick-link cards, path levels, module cards grid. Footer with menu links. All content/progress unchanged; no schema change.
+- Removed bottom tab bar. Sticky top navbar like Udemy/Coursera: logo + "SOCShield Academy", menu links (Course, Today, Roadmap, Practice, Terminal, Core, History) with current page highlighted, lesson search, streak/course-% pill. Mobile: ☰ hamburger opens a menu panel with search, streak summary, and big rows (label + one-line simple-English description + "You are here"). Desktop (lg+): left sidebar with today's summary and all 14 course modules (progress bars, click scrolls to and opens that module). Home is a course landing page: hero "Become a SOC Analyst", Continue Learning, "What do you want to do?" quick-link cards, path levels, module cards grid. Footer with menu links. All content/progress unchanged; no schema change.
 
 ## Update 2026-12-23 — badges
 - `Let's give some badges after the completion` (verbatim user request)

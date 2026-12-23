@@ -39,9 +39,9 @@ const health = await app(new Request("http://test/healthz"));
 check("GET /healthz ok", health.status === 200 && (await health.json()).ok === true);
 const home = await app(new Request("http://test/"));
 const homeText = await home.text();
-check("GET / serves built client", home.status === 200 && homeText.includes("SOC Study Tracker"));
+check("GET / serves built client", home.status === 200 && homeText.includes("SOCShield Academy"));
 const spa = await app(new Request("http://test/some/deep/route"));
-check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("SOC Study Tracker"));
+check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("SOCShield Academy"));
 
 // Register A
 const regA = await call("register", { name: "Amith", email: "amith@example.com", password: "password-a1" });

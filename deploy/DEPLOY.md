@@ -1,6 +1,6 @@
-# Deploy SOC Study Tracker — Render Free + Neon Free Postgres
+# Deploy SOCShield Academy — Render Free + Neon Free Postgres
 
-This folder is a self-contained full-stack version of the SOC Study Tracker:
+This folder is a self-contained full-stack version of the SOCShield Academy:
 one Render web service (Docker, Bun) serves the React client **and** the API,
 and all user data (accounts, progress, XP, badges, Knowledge Check history)
 lives in a Neon Postgres database. Total cost: **₹0** on free tiers.
@@ -54,7 +54,7 @@ The repo can be **private** — Render connects to private repos fine.
    + client build). Watch the **Logs** tab — success looks like:
    ```
    Database ready (schema checked).
-   SOC Study Tracker listening on http://0.0.0.0:10000
+   SOCShield Academy listening on http://0.0.0.0:10000
    ```
 6. Your site is live at **`https://soc-study-tracker.onrender.com`**
    (if that name is taken, Render adds a suffix, e.g.

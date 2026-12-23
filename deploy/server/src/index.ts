@@ -24,4 +24,4 @@ const server = Bun.serve({
   fetch: createApp(db, clientDistDir),
 });
 
-console.log(`SOC Study Tracker listening on http://0.0.0.0:${server.port}`);
+console.log(`SOCShield Academy listening on http://0.0.0.0:${server.port}`);
