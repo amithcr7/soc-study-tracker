@@ -26,8 +26,9 @@ Browser ──► Render web service (Docker: oven/bun)
 4. Keep this string private — it is your database password. You will paste it
    into Render in Step 3. Never commit it to GitHub.
 
-You do **not** need to create any tables. The app creates all 15 tables
-automatically on first boot (`CREATE TABLE IF NOT EXISTS`, safe every boot).
+You do **not** need to create any tables. The app creates all 18 tables
+automatically on first boot (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`, safe every boot).
+Certificates, leaderboard, avatars and the daily challenge need no extra setup.
 
 ## Step 2 — Put this code on GitHub
 

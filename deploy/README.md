@@ -184,7 +184,10 @@ drizzle/           SQL migrations (0001–0006)
 `topic_progress` (lesson completion), `study_sessions`, `study_notes`,
 `tracker_settings`, `terminal_progress`, `earned_badges`, `xp_events`,
 `daily_quests`, `boss_results` (Knowledge Check scores),
-`boss_seen_questions` (questions already attended — for no-repeat retries).
+`boss_seen_questions` (questions already attended — for no-repeat retries),
+`certificates` (issued weekly/level/final certificates), `daily_challenges`
++ `daily_challenge_state` (daily 5-question challenge, streak, freezes).
+Avatar + frame live on the `users` row.
 
 ---
 
@@ -196,6 +199,9 @@ drizzle/           SQL migrations (0001–0006)
    **80% (16/20)** to earn the badge and unlock the next week.
 4. Do the **Daily Quest**, earn **XP**, level up, and collect all **38 badges**.
 5. Practise anytime in **Practice** and **Terminal** (always open).
+6. Earn **certificates** (weekly, level, final — printable PDF + public
+   verify ID), climb the **Leaderboard**, pick a defender **avatar** in
+   Profile, and play the **Daily Challenge** (5 questions, streak + freeze).
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*

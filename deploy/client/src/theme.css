@@ -233,3 +233,12 @@ main section { animation: page-in 280ms ease both; }
   .xp-float { animation-duration: 0.01s; }
   .level-bounce, .unlock-shackle, .boss-hit { animation: none; }
 }
+
+/* Certificate printing: only the chosen certificate goes on paper/PDF. */
+@media print {
+  header, aside, footer, .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .cert-card { display: none !important; box-shadow: none !important; }
+  .cert-card.cert-printing { display: block !important; }
+  main { max-width: 100% !important; padding: 0 !important; }
+}

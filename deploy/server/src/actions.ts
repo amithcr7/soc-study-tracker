@@ -15,7 +15,7 @@ const emailSchema = z.string().trim().toLowerCase().max(120).regex(/^[^\s@]+@[^\
 const passwordSchema = z.string().min(8, "Password must be at least 8 characters.").max(128);
 const sessionSchema = z.object({ id: z.number(), date: z.string(), minutes: z.number(), kind: kindSchema, topic: z.string(), note: z.string() });
 const okResponse = z.object({ ok: z.literal(true) });
-const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean() });
+const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean(), avatarId: z.string(), avatarFrame: z.string() });
 const authResponse = z.object({ token: z.string(), user: userSchema });
 const registerResponse = z.object({ token: z.string(), user: userSchema, recoveryCode: z.string() });
 const recoveryCodeSchema = z.string().trim().min(8).max(40);
@@ -69,7 +69,7 @@ async function createSession(db: Db, userId: number): Promise<string> {
   return token;
 }
 function publicUser(u: typeof schema.users.$inferSelect) {
-  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null };
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none" };
 }
 
 /* ---------- recovery codes: shown once, only a salted hash is stored ---------- */
@@ -168,6 +168,102 @@ function defineAction<Req extends z.ZodType, Res>(def: {
 }) {
   return def;
 }
+
+/* ---------- certificates, leaderboard, avatar, daily challenge ---------- */
+export const WEEK_INFO: { week: number; level: string; title: string; topics: number }[] = [
+  { week: 1, level: "Foundation", title: "Networking I — how data travels", topics: 8 },
+  { week: 2, level: "Foundation", title: "Networking II — traffic analysis", topics: 7 },
+  { week: 3, level: "Foundation", title: "Linux for defenders", topics: 7 },
+  { week: 4, level: "Foundation", title: "Windows, Event Logs & Active Directory", topics: 7 },
+  { week: 5, level: "Foundation", title: "Security fundamentals", topics: 7 },
+  { week: 6, level: "Core", title: "SOC operations & MITRE ATT&CK", topics: 7 },
+  { week: 7, level: "Core", title: "SIEM I — Splunk & SPL", topics: 7 },
+  { week: 8, level: "Core", title: "SIEM II — Sentinel, KQL & phishing", topics: 7 },
+  { week: 9, level: "Core", title: "Home lab — Wazuh", topics: 7 },
+  { week: 10, level: "Core", title: "Incident response & detection tools", topics: 7 },
+  { week: 11, level: "Core", title: "Security+ intensive", topics: 7 },
+  { week: 12, level: "Core", title: "Resume, applications & interviews", topics: 7 },
+  { week: 13, level: "Advanced", title: "Threat hunting, detection engineering & malware", topics: 7 },
+  { week: 14, level: "Advanced", title: "DFIR, AD attacks, EDR & cloud IR", topics: 7 },
+];
+export const AVATAR_MIN_XP: Record<string, number> = {
+  shield: 0, owl: 0, fox: 0, robot: 0, cat: 0, wolf: 300,
+  dragon: 800, ninja: 1500, wizard: 2500, knight: 4000, phoenix: 6000, crown: 8500,
+};
+export const FRAME_MIN_XP: Record<string, number> = {
+  none: 0, bronze: 300, silver: 1500, gold: 4000, rainbow: 6000, royal: 8500,
+};
+const XP_LEVELS_MIN = [0, 300, 800, 1500, 2500, 4000, 6000, 8500];
+const XP_LEVEL_TITLES = ["SOC Rookie", "Log Reader", "Alert Hunter", "Threat Spotter", "Incident Handler", "SOC Analyst", "Senior Analyst", "SOC Master"];
+function levelOf(xp: number) {
+  let idx = 0;
+  XP_LEVELS_MIN.forEach((min, i) => { if (xp >= min) idx = i; });
+  return { level: idx + 1, title: XP_LEVEL_TITLES[idx] ?? "SOC Rookie" };
+}
+async function xpTotalOf(db: Db, userId: number): Promise<number> {
+  const rows = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, userId));
+  return rows.reduce((sum, r) => sum + r.xp, 0);
+}
+interface CertDef { certKey: string; kind: "week" | "level" | "final"; title: string; subtitle: string; eligible: boolean; score: number; progress: string }
+async function certDefsFor(db: Db, userId: number): Promise<CertDef[]> {
+  const progress = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
+  const done = new Set(progress.filter((r) => r.done === 1).map((r) => r.topicId));
+  const boss = await db.select().from(schema.bossResults).where(eq(schema.bossResults.userId, userId));
+  const bossByWeek = new Map(boss.map((b) => [b.week, b]));
+  const weekPassed = (w: (typeof WEEK_INFO)[number]) => {
+    const lessonsDone = Array.from({ length: w.topics }, (_, i) => `w${w.week}t${i + 1}`).every((id) => done.has(id));
+    const b = bossByWeek.get(w.week);
+    return lessonsDone && !!b?.passedAt && b.bestScore >= 16;
+  };
+  const defs: CertDef[] = WEEK_INFO.map((w) => {
+    const lessonsDone = Array.from({ length: w.topics }, (_, i) => `w${w.week}t${i + 1}`).filter((id) => done.has(id)).length;
+    const b = bossByWeek.get(w.week);
+    return {
+      certKey: `week-${w.week}`, kind: "week" as const,
+      title: `Week ${w.week}: ${w.title}`, subtitle: `${w.level} level · Knowledge Check passed`,
+      eligible: weekPassed(w), score: Math.round(((b?.bestScore ?? 0) / 20) * 100),
+      progress: `${lessonsDone}/${w.topics} lessons · Knowledge Check best ${b?.bestScore ?? 0}/20 (need 16/20)`,
+    };
+  });
+  for (const level of ["Foundation", "Core", "Advanced"]) {
+    const weeks = WEEK_INFO.filter((w) => w.level === level);
+    const passed = weeks.filter(weekPassed);
+    defs.push({
+      certKey: `level-${level.toLowerCase()}`, kind: "level",
+      title: `${level} Level Certificate`, subtitle: `Weeks ${weeks[0]?.week}–${weeks[weeks.length - 1]?.week} complete`,
+      eligible: passed.length === weeks.length,
+      score: Math.round(weeks.reduce((s, w) => s + ((bossByWeek.get(w.week)?.bestScore ?? 0) / 20) * 100, 0) / weeks.length),
+      progress: `${passed.length}/${weeks.length} weeks passed`,
+    });
+  }
+  const allPassed = WEEK_INFO.filter(weekPassed);
+  defs.push({
+    certKey: "final", kind: "final",
+    title: "SOC Analyst Course — Final Certificate", subtitle: "All 14 weeks · 99 lessons · Foundation to Advanced",
+    eligible: allPassed.length === 14,
+    score: Math.round(WEEK_INFO.reduce((s, w) => s + ((bossByWeek.get(w.week)?.bestScore ?? 0) / 20) * 100, 0) / 14),
+    progress: `${allPassed.length}/14 weeks passed`,
+  });
+  return defs;
+}
+async function certIdFor(userId: number, certKey: string): Promise<string> {
+  const hash = (await sha256Hex(`socshield-cert:${userId}:${certKey}`)).slice(0, 10).toUpperCase();
+  const tag = certKey === "final" ? "FINAL" : certKey.replace("week-", "W").replace("level-", "LV-").toUpperCase();
+  return `SSA-${tag}-${hash}`;
+}
+function istToday(): string {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+function addDays(dateKey: string, days: number): string {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+const certOut = z.object({
+  certKey: z.string(), kind: z.string(), title: z.string(), subtitle: z.string(),
+  eligible: z.boolean(), score: z.number(), progress: z.string(),
+  certId: z.string().nullable(), issuedAt: z.string().nullable(),
+});
 
 export const Actions = {
   register: defineAction({
@@ -402,6 +498,9 @@ export const Actions = {
       await db.delete(schema.bossResults).where(eq(schema.bossResults.userId, uid));
       await db.delete(schema.dailyQuests).where(eq(schema.dailyQuests.userId, uid));
       await db.delete(schema.bossSeenQuestions).where(eq(schema.bossSeenQuestions.userId, uid));
+      await db.delete(schema.certificates).where(eq(schema.certificates.userId, uid));
+      await db.delete(schema.dailyChallenges).where(eq(schema.dailyChallenges.userId, uid));
+      await db.delete(schema.dailyChallengeState).where(eq(schema.dailyChallengeState.userId, uid));
       await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, uid));
       const emailHash = await sha256Hex(user.email);
       await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
@@ -621,6 +720,184 @@ export const Actions = {
         xpAwarded = inserted[0]?.xp ?? 0;
       }
       return { completed: insertedQuest.length > 0, xpAwarded };
+    },
+  }),
+  getCertificates: defineAction({
+    description: "Lists the logged-in user's certificates; eligible ones are issued once (idempotent) with a stable certificate ID.",
+    request: z.object({ token: tokenSchema }),
+    response: z.object({ name: z.string(), avatarId: z.string(), avatarFrame: z.string(), certificates: z.array(certOut) }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const defs = await certDefsFor(db, user.id);
+      for (const def of defs) {
+        if (!def.eligible) continue;
+        await db.insert(schema.certificates).values({
+          certId: await certIdFor(user.id, def.certKey), userId: user.id,
+          certKey: def.certKey, title: def.title, score: def.score, issuedAt: new Date(),
+        }).onConflictDoNothing();
+      }
+      const issued = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, user.id));
+      const byKey = new Map(issued.map((c) => [c.certKey, c]));
+      return {
+        name: user.name, avatarId: user.avatarId ?? "shield", avatarFrame: user.avatarFrame ?? "none",
+        certificates: defs.map((d) => {
+          const c = byKey.get(d.certKey);
+          return { ...d, score: c?.score ?? d.score, certId: c?.certId ?? null, issuedAt: c ? c.issuedAt.toISOString() : null };
+        }),
+      };
+    },
+  }),
+
+  verifyCertificate: defineAction({
+    description: "Public certificate check by ID. Shows name, title, date and score only — never email or private data.",
+    request: z.object({ certId: z.string().trim().min(6).max(60) }),
+    response: z.object({
+      valid: z.boolean(), name: z.string().nullable(), title: z.string().nullable(),
+      score: z.number().nullable(), issuedAt: z.string().nullable(), certId: z.string(),
+    }),
+    async handler(db: Db, args) {
+      const id = args.certId.trim().toUpperCase();
+      const rows = await db.select().from(schema.certificates).where(eq(schema.certificates.certId, id));
+      const cert = rows[0];
+      if (!cert) return { valid: false, name: null, title: null, score: null, issuedAt: null, certId: id };
+      const owners = await db.select().from(schema.users).where(eq(schema.users.id, cert.userId));
+      return {
+        valid: true, name: owners[0]?.name ?? "Learner", title: cert.title,
+        score: cert.score, issuedAt: cert.issuedAt.toISOString(), certId: cert.certId,
+      };
+    },
+  }),
+
+  getLeaderboard: defineAction({
+    description: "Top learners by all-time XP and this-week XP (Mon-Sun, India time), plus the logged-in user's own rank. Names only, no emails.",
+    request: z.object({ token: tokenSchema }),
+    response: z.object({
+      allTime: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean() })),
+      thisWeek: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean() })),
+      myAllTimeRank: z.number(), myWeekRank: z.number(), myXp: z.number(), myWeekXp: z.number(), totalLearners: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const users = await db.select().from(schema.users);
+      const xpRows = await db.select().from(schema.xpEvents);
+      const badgeRows = await db.select().from(schema.earnedBadges);
+      const topicRows = await db.select().from(schema.topicProgress);
+      const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const dow = (istNow.getUTCDay() + 6) % 7;
+      const mondayIst = new Date(Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate() - dow));
+      const weekStartUtc = new Date(mondayIst.getTime() - 5.5 * 3600 * 1000);
+      const stats = users.map((u) => {
+        const mine = xpRows.filter((r) => r.userId === u.id);
+        const xp = mine.reduce((s, r) => s + r.xp, 0);
+        const weekXp = mine.filter((r) => r.createdAt >= weekStartUtc).reduce((s, r) => s + r.xp, 0);
+        const lv = levelOf(xp);
+        return {
+          userId: u.id, name: u.name, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none",
+          xp, weekXp, level: lv.level, levelTitle: lv.title,
+          badges: badgeRows.filter((b) => b.userId === u.id).length,
+          lessons: topicRows.filter((t) => t.userId === u.id && t.done === 1).length,
+          isMe: u.id === user.id,
+        };
+      });
+      const rankList = (key: "xp" | "weekXp") =>
+        [...stats].sort((a, b) => b[key] - a[key] || b.xp - a.xp || a.name.localeCompare(b.name))
+          .map((s, i) => ({ ...s, rank: i + 1 }));
+      const allRanked = rankList("xp");
+      const weekRanked = rankList("weekXp");
+      const strip = (rows: typeof allRanked) => rows.slice(0, 20).map(({ userId: _u, weekXp: _w, ...rest }) => rest);
+      const stripWeek = (rows: typeof weekRanked) => rows.slice(0, 20).map(({ userId: _u, weekXp, xp: _x, ...rest }) => ({ ...rest, xp: weekXp }));
+      const me = stats.find((s) => s.isMe);
+      return {
+        allTime: strip(allRanked), thisWeek: stripWeek(weekRanked),
+        myAllTimeRank: allRanked.find((r) => r.isMe)?.rank ?? 0,
+        myWeekRank: weekRanked.find((r) => r.isMe)?.rank ?? 0,
+        myXp: me?.xp ?? 0, myWeekXp: me?.weekXp ?? 0, totalLearners: users.length,
+      };
+    },
+  }),
+
+  setAvatar: defineAction({
+    description: "Saves the logged-in user's avatar and frame; locked items need enough XP.",
+    request: z.object({ token: tokenSchema, avatarId: z.string().trim().min(1).max(30), avatarFrame: z.string().trim().min(1).max(30) }),
+    response: z.object({ ok: z.literal(true), avatarId: z.string(), avatarFrame: z.string() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const avatarMin = AVATAR_MIN_XP[args.avatarId];
+      const frameMin = FRAME_MIN_XP[args.avatarFrame];
+      if (avatarMin === undefined || frameMin === undefined) throw new Error("That avatar does not exist. Pick another one.");
+      const xp = await xpTotalOf(db, user.id);
+      if (xp < avatarMin) throw new Error(`This avatar is locked. You need ${avatarMin} XP. You have ${xp} XP.`);
+      if (xp < frameMin) throw new Error(`This frame is locked. You need ${frameMin} XP. You have ${xp} XP.`);
+      await db.update(schema.users).set({ avatarId: args.avatarId, avatarFrame: args.avatarFrame }).where(eq(schema.users.id, user.id));
+      return { ok: true as const, avatarId: args.avatarId, avatarFrame: args.avatarFrame };
+    },
+  }),
+
+  getDailyChallenge: defineAction({
+    description: "Today's daily challenge status for the logged-in user: done or not, score, streak and freezes.",
+    request: z.object({ token: tokenSchema }),
+    response: z.object({
+      date: z.string(), done: z.boolean(), correct: z.number().nullable(), xpAwarded: z.number(),
+      streak: z.number(), freezes: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const date = istToday();
+      const rows = await db.select().from(schema.dailyChallenges)
+        .where(and(eq(schema.dailyChallenges.userId, user.id), eq(schema.dailyChallenges.challengeDate, date)));
+      const stateRows = await db.select().from(schema.dailyChallengeState).where(eq(schema.dailyChallengeState.userId, user.id));
+      const st = stateRows[0];
+      return {
+        date, done: rows.length > 0, correct: rows[0]?.correct ?? null,
+        xpAwarded: rows[0]?.xpAwarded ?? 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1,
+      };
+    },
+  }),
+
+  submitDailyChallenge: defineAction({
+    description: "Submits today's 5-question daily challenge once per day; awards +10 XP per correct answer and +25 bonus for 5/5, once.",
+    request: z.object({ token: tokenSchema, date: dateSchema, correct: z.number().int().min(0).max(5) }),
+    response: z.object({
+      correct: z.number(), xpAwarded: z.number(), streak: z.number(), freezes: z.number(),
+      freezeUsed: z.boolean(), freezeEarned: z.boolean(), alreadyDone: z.boolean(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      if (args.date !== istToday()) throw new Error("This challenge is for today only. Refresh the page.");
+      const existing = await db.select().from(schema.dailyChallenges)
+        .where(and(eq(schema.dailyChallenges.userId, user.id), eq(schema.dailyChallenges.challengeDate, args.date)));
+      const stateRows = await db.select().from(schema.dailyChallengeState).where(eq(schema.dailyChallengeState.userId, user.id));
+      const st = stateRows[0];
+      if (existing[0]) {
+        return { correct: existing[0].correct, xpAwarded: 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1, freezeUsed: false, freezeEarned: false, alreadyDone: true };
+      }
+      const xp = args.correct * 10 + (args.correct === 5 ? 25 : 0);
+      const inserted = await db.insert(schema.dailyChallenges).values({
+        userId: user.id, challengeDate: args.date, correct: args.correct, total: 5, xpAwarded: xp, completedAt: new Date(),
+      }).onConflictDoNothing().returning();
+      if (inserted.length === 0) {
+        return { correct: args.correct, xpAwarded: 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1, freezeUsed: false, freezeEarned: false, alreadyDone: true };
+      }
+      let xpAwarded = 0;
+      if (xp > 0) {
+        const xpRows = await db.insert(schema.xpEvents).values({
+          userId: user.id, eventKey: `daily:${args.date}`, kind: "daily-challenge", xp, backfilled: 0, createdAt: new Date(),
+        }).onConflictDoNothing().returning();
+        xpAwarded = xpRows[0]?.xp ?? 0;
+      }
+      let streak = 1;
+      let freezes = st?.freezes ?? 1;
+      let freezeUsed = false;
+      if (st?.lastDate === addDays(args.date, -1)) streak = (st.streak ?? 0) + 1;
+      else if (st?.lastDate === addDays(args.date, -2) && freezes > 0 && (st.streak ?? 0) > 0) {
+        streak = (st.streak ?? 0) + 1; freezes -= 1; freezeUsed = true;
+      }
+      let freezeEarned = false;
+      if (streak % 7 === 0 && freezes < 3) { freezes += 1; freezeEarned = true; }
+      await db.insert(schema.dailyChallengeState).values({
+        userId: user.id, streak, freezes, lastDate: args.date, updatedAt: new Date(),
+      }).onConflictDoUpdate({ target: schema.dailyChallengeState.userId, set: { streak, freezes, lastDate: args.date, updatedAt: new Date() } });
+      return { correct: args.correct, xpAwarded, streak, freezes, freezeUsed, freezeEarned, alreadyDone: false };
     },
   }),
 };

@@ -47,6 +47,7 @@ import {
 } from "./game";
 import { BOSS_NAMES } from "./boss";
 import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./auth";
+import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChallengeTab, LeaderboardTab, VerifyCertificate } from "./rewards";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -65,7 +66,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge";
 
 const NAV: { key: Tab; label: string; desc: string }[] = [
   { key: "course", label: "Course", desc: "All 99 lessons, week by week" },
@@ -74,6 +75,9 @@ const NAV: { key: Tab; label: string; desc: string }[] = [
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice" },
   { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories" },
+  { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates" },
+  { key: "leaderboard", label: "Leaderboard", desc: "Top learners by XP" },
+  { key: "challenge", label: "Daily", desc: "5 questions every day, keep your streak" },
   { key: "core", label: "Core", desc: "Key topics and free resources" },
   { key: "history", label: "History", desc: "Your study record and notes" },
 ];
@@ -846,9 +850,7 @@ export function App() {
                 onClick={() => goTab("profile")}
                 className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--surface-2)] py-1 pr-2 pl-1 ring-1 ring-[var(--border)] xl:pr-3"
               >
-                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-[var(--on-accent)]">
-                  {(data?.user.name.trim()[0] ?? "?").toUpperCase()}
-                </span>
+                <AvatarBadge avatarId={data?.user.avatarId} avatarFrame={data?.user.avatarFrame} size={32} name={data?.user.name} />
                 <span className="hidden max-w-28 truncate text-sm font-semibold xl:block">{data?.user.name ?? "Profile"}</span>
               </button>
               <button
@@ -930,9 +932,7 @@ export function App() {
                   ))}
                 </ul>
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
-                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-[var(--on-accent)]">
-                    {(data?.user.name.trim()[0] ?? "?").toUpperCase()}
-                  </span>
+                  <AvatarBadge avatarId={data?.user.avatarId} avatarFrame={data?.user.avatarFrame} size={40} name={data?.user.name} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{data?.user.name ?? "My account"}</span>
                     <span className="block truncate text-sm text-[var(--dim)]">{data?.user.email ?? ""}</span>
@@ -1127,6 +1127,9 @@ export function App() {
           />
         )}
 
+        {data && tab === "course" && bossWeek === null && lessonId === null && !courseQuery.trim() && (
+          <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /></div>
+        )}
         {data && tab === "course" && bossWeek === null && (
           <CourseTab
             doneSet={doneSet}
@@ -1420,7 +1423,21 @@ export function App() {
           </section>
         )}
 
+        {data && tab === "certificates" && (
+          <CertificatesTab token={token} onNotice={setNotice} />
+        )}
+
+        {data && tab === "leaderboard" && (
+          <LeaderboardTab token={token} />
+        )}
+
+        {data && tab === "challenge" && (
+          <DailyChallengeTab token={token} onNotice={setNotice} />
+        )}
+
         {data && tab === "profile" && (
+          <>
+          <AvatarPicker token={token} xpTotal={xp.total} avatarId={data.user.avatarId} avatarFrame={data.user.avatarFrame} onNotice={setNotice} />
           <ProfileTab
             token={token}
             user={data.user}
@@ -1435,6 +1452,7 @@ export function App() {
             onDeleted={onAccountDeleted}
             onNotice={setNotice}
           />
+          </>
         )}
 
         {data && tab === "history" && (
@@ -3225,6 +3243,7 @@ function LoggedOutShell(props: {
   onAuthView: (mode: "login" | "register" | "forgot" | null, message?: string) => void;
   onAuthed: (token: string, user: AuthUser, isNew: boolean) => void;
 }) {
+  const verifyId = new URLSearchParams(window.location.search).get("verify") ?? undefined;
   const requireLogin = (what: string) =>
     props.onAuthView("login", `🔒 Login to start learning — ${what} needs your free account, so your progress is saved only for you.`);
   return (
@@ -3279,6 +3298,7 @@ function LoggedOutShell(props: {
             {props.authMessage && (
               <p role="status" className="rounded-xl bg-[var(--surface)] px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]">{props.authMessage}</p>
             )}
+            <VerifyCertificate initialId={verifyId} />
             <div className="relative overflow-hidden rounded-3xl ring-1 ring-[var(--border)]">
               <img src={heroSoc} alt="Illustration of a SOC analyst watching security dashboards next to a glowing shield protecting connected devices"
                 className="h-[24rem] w-full object-cover sm:h-96" />

@@ -182,6 +182,55 @@ check("3rd email code request in an hour ok", reqA3.status === 200);
 const reqA4 = await call("requestEmailResetCode", { email: "amith@example.com" });
 check("4th email code request in an hour rate-limited", reqA4.status === 400 && /Too many codes/.test(reqA4.body.error ?? ""));
 
+// Certificates, leaderboard, avatar, daily challenge
+const tokenRewards: string = newPw2.body.token;
+for (let i = 1; i <= 7; i++) await call("setTopicDone", { token: tokenRewards, topicId: `w2t${i}`, done: true });
+const certsBeforeBoss = await call("getCertificates", { token: tokenRewards });
+check("no week-2 certificate before Knowledge Check pass",
+  certsBeforeBoss.body.certificates?.find((c: any) => c.certKey === "week-2")?.certId === null);
+await call("recordBossResult", { token: tokenRewards, week: 2, score: 18 });
+const certs1 = await call("getCertificates", { token: tokenRewards });
+const week1Cert = certs1.body.certificates?.find((c: any) => c.certKey === "week-2");
+check("week-2 certificate issued after lessons + 18/20", typeof week1Cert?.certId === "string"
+  && week1Cert.certId.startsWith("SSA-W2-") && week1Cert.score === 90, JSON.stringify(week1Cert));
+check("final certificate still locked", certs1.body.certificates?.find((c: any) => c.certKey === "final")?.certId === null);
+const certs2 = await call("getCertificates", { token: tokenRewards });
+check("certificate issue idempotent (same ID + date)",
+  certs2.body.certificates?.find((c: any) => c.certKey === "week-2")?.certId === week1Cert.certId
+  && certs2.body.certificates?.find((c: any) => c.certKey === "week-2")?.issuedAt === week1Cert.issuedAt);
+const verifyOk = await call("verifyCertificate", { certId: week1Cert.certId.toLowerCase() });
+check("public verify valid, name/title/score, no email", verifyOk.body.valid === true
+  && verifyOk.body.name === "Amith" && verifyOk.body.score === 90 && !JSON.stringify(verifyOk.body).includes("@"));
+const verifyBad = await call("verifyCertificate", { certId: "SSA-W1-FAKEFAKE12" });
+check("public verify invalid ID", verifyBad.body.valid === false);
+
+const board = await call("getLeaderboard", { token: tokenRewards });
+check("leaderboard ranks + my rank, no emails", board.body.totalLearners >= 2
+  && board.body.myAllTimeRank >= 1 && board.body.allTime?.[0]?.rank === 1
+  && !JSON.stringify(board.body).includes("@example.com"), JSON.stringify(board.body).slice(0, 300));
+check("leaderboard this-week XP present", typeof board.body.myWeekXp === "number" && board.body.thisWeek?.length >= 1);
+
+const avatarLocked = await call("setAvatar", { token: tokenRewards, avatarId: "crown", avatarFrame: "none" });
+check("locked avatar rejected without XP", avatarLocked.status === 400 && /locked/.test(avatarLocked.body.error ?? ""));
+const avatarOk = await call("setAvatar", { token: tokenRewards, avatarId: "owl", avatarFrame: "none" });
+check("free avatar saved", avatarOk.status === 200 && avatarOk.body.avatarId === "owl");
+const stateAvatar = await call("getState", { token: tokenRewards });
+check("avatar in getState user", stateAvatar.body.user?.avatarId === "owl");
+
+const istDate = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+const dailyStatus0 = await call("getDailyChallenge", { token: tokenRewards });
+check("daily challenge not done yet", dailyStatus0.body.done === false && dailyStatus0.body.date === istDate);
+const xpBeforeDaily = (await call("getState", { token: tokenRewards })).body.xpTotal;
+const daily1 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, correct: 5 });
+check("daily challenge 5/5 awards 75 XP, streak 1", daily1.body.xpAwarded === 75 && daily1.body.streak === 1, JSON.stringify(daily1.body));
+const daily2 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, correct: 5 });
+check("daily challenge second submit same day pays 0", daily2.body.alreadyDone === true && daily2.body.xpAwarded === 0);
+const xpAfterDaily = (await call("getState", { token: tokenRewards })).body.xpTotal;
+check("daily XP added exactly once", xpAfterDaily === xpBeforeDaily + 75, `${xpBeforeDaily} -> ${xpAfterDaily}`);
+const dailyWrongDate = await call("submitDailyChallenge", { token: tokenRewards, date: "2020-01-01", correct: 3 });
+check("daily challenge wrong date rejected", dailyWrongDate.status === 400);
+
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

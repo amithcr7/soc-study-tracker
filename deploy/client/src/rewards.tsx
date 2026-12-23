@@ -1,0 +1,505 @@
+// Certificates, leaderboard, avatars and the daily challenge.
+// Simple English everywhere. All data comes from server actions in
+// server/src/actions.ts (getCertificates, verifyCertificate,
+// getLeaderboard, setAvatar, getDailyChallenge, submitDailyChallenge).
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+import { questionBank } from "./boss-bank";
+import { istTodayKey } from "./game";
+
+/* ------------------------------- avatars ------------------------------- */
+
+export interface AvatarDef { id: string; glyph: string; label: string; minXp: number; bg: string }
+export const AVATARS: AvatarDef[] = [
+  { id: "shield", glyph: "🛡️", label: "Shield", minXp: 0, bg: "#0891b2" },
+  { id: "owl", glyph: "🦉", label: "Night Owl", minXp: 0, bg: "#7c3aed" },
+  { id: "fox", glyph: "🦊", label: "Fox", minXp: 0, bg: "#ea580c" },
+  { id: "robot", glyph: "🤖", label: "Robot", minXp: 0, bg: "#475569" },
+  { id: "cat", glyph: "🐱", label: "Cat", minXp: 0, bg: "#db2777" },
+  { id: "wolf", glyph: "🐺", label: "Wolf", minXp: 300, bg: "#334155" },
+  { id: "dragon", glyph: "🐉", label: "Dragon", minXp: 800, bg: "#15803d" },
+  { id: "ninja", glyph: "🥷", label: "Ninja", minXp: 1500, bg: "#111827" },
+  { id: "wizard", glyph: "🧙", label: "Wizard", minXp: 2500, bg: "#6d28d9" },
+  { id: "knight", glyph: "⚔️", label: "Knight", minXp: 4000, bg: "#b45309" },
+  { id: "phoenix", glyph: "🔥", label: "Phoenix", minXp: 6000, bg: "#dc2626" },
+  { id: "crown", glyph: "👑", label: "SOC Master", minXp: 8500, bg: "#ca8a04" },
+];
+export interface FrameDef { id: string; label: string; minXp: number; style: string }
+export const FRAMES: FrameDef[] = [
+  { id: "none", label: "No frame", minXp: 0, style: "transparent" },
+  { id: "bronze", label: "Bronze frame", minXp: 300, style: "#b45309" },
+  { id: "silver", label: "Silver frame", minXp: 1500, style: "#94a3b8" },
+  { id: "gold", label: "Gold frame", minXp: 4000, style: "#eab308" },
+  { id: "rainbow", label: "Rainbow frame", minXp: 6000, style: "linear-gradient(45deg,#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7)" },
+  { id: "royal", label: "Royal frame", minXp: 8500, style: "linear-gradient(45deg,#ca8a04,#fde68a,#ca8a04)" },
+];
+
+export function AvatarBadge(props: { avatarId?: string; avatarFrame?: string; size?: number; name?: string }) {
+  const def = AVATARS.find((a) => a.id === props.avatarId) ?? AVATARS[0]!;
+  const frame = FRAMES.find((f) => f.id === props.avatarFrame) ?? FRAMES[0]!;
+  const size = props.size ?? 36;
+  return (
+    <span
+      aria-label={props.name ? `${props.name} avatar: ${def.label}` : `Avatar: ${def.label}`}
+      className="inline-flex shrink-0 items-center justify-center rounded-full"
+      style={{
+        width: size, height: size, fontSize: size * 0.52, background: def.bg,
+        boxShadow: frame.id === "none" ? "none" : `0 0 0 3px ${frame.style.startsWith("linear") ? "#eab308" : frame.style}`,
+        border: frame.style.startsWith("linear") ? `3px solid transparent` : undefined,
+        backgroundImage: frame.style.startsWith("linear") ? `${frame.style}` : undefined,
+        backgroundClip: frame.style.startsWith("linear") ? "border-box" : undefined,
+      }}
+    >
+      <span aria-hidden="true" className="flex items-center justify-center rounded-full" style={{ width: size - 6, height: size - 6, background: def.bg }}>
+        {def.glyph}
+      </span>
+    </span>
+  );
+}
+
+export function AvatarPicker(props: { token: string; xpTotal: number; avatarId: string; avatarFrame: string; onNotice: (m: string) => void }) {
+  const queryClient = useQueryClient();
+  const [avatarId, setAvatarId] = useState(props.avatarId);
+  const [frameId, setFrameId] = useState(props.avatarFrame);
+  useEffect(() => { setAvatarId(props.avatarId); setFrameId(props.avatarFrame); }, [props.avatarId, props.avatarFrame]);
+  const save = useMutation({
+    mutationFn: (args: { avatarId: string; avatarFrame: string }) => api.setAvatar({ token: props.token, ...args }),
+    onSuccess: () => {
+      props.onNotice("Avatar saved. It shows in the top bar, leaderboard and certificates.");
+      queryClient.invalidateQueries({ queryKey: ["state"] });
+      queryClient.invalidateQueries({ queryKey: ["certificates"] });
+      queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+    onError: (e) => props.onNotice(e instanceof Error ? e.message : "Could not save avatar."),
+  });
+  const pick = (nextAvatar: string, nextFrame: string) => {
+    setAvatarId(nextAvatar); setFrameId(nextFrame);
+    save.mutate({ avatarId: nextAvatar, avatarFrame: nextFrame });
+  };
+  return (
+    <section aria-label="Choose your avatar" className="mt-4 rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+      <div className="flex items-center gap-3">
+        <AvatarBadge avatarId={avatarId} avatarFrame={frameId} size={52} />
+        <div>
+          <h3 className="text-lg font-bold">Your defender avatar</h3>
+          <p className="text-sm text-[var(--dim)]">Pick a face. Earn XP to unlock special avatars and frames. You have {props.xpTotal.toLocaleString()} XP.</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6">
+        {AVATARS.map((a) => {
+          const locked = props.xpTotal < a.minXp;
+          return (
+            <button key={a.id} type="button" disabled={locked || save.isPending}
+              aria-label={locked ? `${a.label} avatar, locked, need ${a.minXp} XP` : `Choose ${a.label} avatar`}
+              aria-pressed={avatarId === a.id}
+              onClick={() => pick(a.id, frameId)}
+              className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 ring-2 ${avatarId === a.id ? "ring-[var(--accent)] bg-[var(--surface-2)]" : "ring-[var(--border)]"} ${locked ? "opacity-45" : ""}`}>
+              <AvatarBadge avatarId={a.id} avatarFrame="none" size={40} />
+              <span className="text-[11px] leading-tight font-semibold">{a.label}</span>
+              <span className="text-[10px] leading-tight text-[var(--dim)]">{locked ? `🔒 ${a.minXp} XP` : avatarId === a.id ? "✓ chosen" : "open"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <h4 className="mt-4 font-bold">Frame</h4>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {FRAMES.map((f) => {
+          const locked = props.xpTotal < f.minXp;
+          return (
+            <button key={f.id} type="button" disabled={locked || save.isPending}
+              aria-label={locked ? `${f.label}, locked, need ${f.minXp} XP` : `Choose ${f.label}`}
+              aria-pressed={frameId === f.id}
+              onClick={() => pick(avatarId, f.id)}
+              className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ring-2 ${frameId === f.id ? "ring-[var(--accent)] bg-[var(--surface-2)]" : "ring-[var(--border)]"} ${locked ? "opacity-45" : ""}`}>
+              <AvatarBadge avatarId={avatarId} avatarFrame={f.id} size={26} />
+              {f.label}{locked ? ` 🔒 ${f.minXp} XP` : ""}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- certificates ----------------------------- */
+
+type Cert = {
+  certKey: string; kind: string; title: string; subtitle: string;
+  eligible: boolean; score: number; progress: string;
+  certId: string | null; issuedAt: string | null;
+};
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+}
+
+function CertificateCard(props: { cert: Cert; name: string; avatarId: string; avatarFrame: string; printing: boolean; onPrint: () => void; onNotice: (m: string) => void }) {
+  const { cert } = props;
+  const verifyUrl = cert.certId ? `${window.location.origin}${window.location.pathname}?verify=${encodeURIComponent(cert.certId)}` : "";
+  const linkedIn = cert.certId
+    ? `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(verifyUrl)}`
+    : "";
+  const copy = async (text: string, label: string) => {
+    try { await navigator.clipboard.writeText(text); props.onNotice(`${label} copied.`); }
+    catch { props.onNotice(`Copy this ${label}: ${text}`); }
+  };
+  const gold = cert.kind === "final";
+  return (
+    <article className={`cert-card ${props.printing ? "cert-printing" : ""} overflow-hidden rounded-3xl ring-1 ${gold ? "ring-[var(--amber)]" : "ring-[var(--border)]"}`}>
+      <div className="relative bg-gradient-to-br from-[#0b1e3a] via-[#0e3a5c] to-[#0891b2] px-5 py-6 text-center text-white sm:px-8">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-2xl border-2 border-white/35" />
+        <p className="text-3xl" aria-hidden="true">{gold ? "🏆" : cert.kind === "level" ? "🎓" : "🛡️"}</p>
+        <p className="mt-1 font-mono text-[11px] tracking-[0.25em] uppercase opacity-90">SOCShield Academy</p>
+        <h3 className="mt-2 text-xl font-bold sm:text-2xl">Course Completion Certificate</h3>
+        <p className="mt-3 text-sm opacity-90">This is to certify that</p>
+        <div className="mt-1 flex items-center justify-center gap-2">
+          <AvatarBadge avatarId={props.avatarId} avatarFrame={props.avatarFrame} size={34} name={props.name} />
+          <p className="text-2xl font-bold underline decoration-amber-300 decoration-2 underline-offset-4">{props.name}</p>
+        </div>
+        <p className="mt-3 text-sm opacity-90">has completed</p>
+        <p className="mt-1 text-lg font-bold">{cert.title}</p>
+        <p className="text-sm opacity-90">{cert.subtitle}</p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm">
+          <span>Score: <strong>{cert.score}%</strong></span>
+          <span>Date: <strong>{fmtDate(cert.issuedAt)}</strong></span>
+        </div>
+        <p className="mt-3 font-mono text-xs break-all opacity-90">Certificate ID: {cert.certId}</p>
+        <p className="mt-1 text-[11px] opacity-75">Course completion certificate from SOCShield Academy. Verify this ID on the website.</p>
+      </div>
+      <div className="no-print flex flex-wrap gap-2 bg-[var(--surface)] px-4 py-3">
+        <button type="button" onClick={props.onPrint} className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)]">
+          ⬇️ Download / Print PDF
+        </button>
+        <button type="button" onClick={() => copy(verifyUrl, "Verify link")} className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+          🔗 Copy verify link
+        </button>
+        <button type="button" onClick={() => copy(cert.certId ?? "", "Certificate ID")} className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+          Copy ID
+        </button>
+        <a href={linkedIn} target="_blank" rel="noreferrer" className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+          Share on LinkedIn
+        </a>
+      </div>
+    </article>
+  );
+}
+
+export function VerifyCertificate(props: { initialId?: string }) {
+  const [certId, setCertId] = useState(props.initialId ?? "");
+  const [result, setResult] = useState<{ valid: boolean; name: string | null; title: string | null; score: number | null; issuedAt: string | null; certId: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const check = async (id: string) => {
+    if (!id.trim()) { setError("Type the certificate ID first."); return; }
+    setBusy(true); setError("");
+    try { setResult(await api.verifyCertificate({ certId: id.trim() })); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not check. Try again."); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => { if (props.initialId) void check(props.initialId); }, [props.initialId]);
+  return (
+    <section aria-label="Verify a certificate" className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+      <h3 className="text-lg font-bold">🔎 Verify a certificate</h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">Anyone can check a certificate. Type the ID, for example SSA-W1-ABC1234567. No login needed.</p>
+      <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void check(certId); }}>
+        <label className="flex-1">
+          <span className="sr-only">Certificate ID</span>
+          <input value={certId} onChange={(e) => setCertId(e.target.value)} placeholder="Certificate ID"
+            className="w-full rounded-xl bg-[var(--surface-2)] px-4 py-3 font-mono text-sm ring-1 ring-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+        </label>
+        <button type="submit" disabled={busy} className="rounded-full bg-[var(--accent)] px-5 py-3 font-semibold text-[var(--on-accent)] disabled:opacity-60">
+          {busy ? "Checking…" : "Verify"}
+        </button>
+      </form>
+      {error && <p role="alert" className="mt-2 text-sm text-[var(--red)]">{error}</p>}
+      {result && (result.valid ? (
+        <div role="status" className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+          <p className="font-bold text-[var(--green)]">✅ Valid certificate</p>
+          <p className="mt-1"><strong>{result.name}</strong> — {result.title}</p>
+          <p className="text-sm text-[var(--dim)]">Score {result.score}% · Issued {fmtDate(result.issuedAt)} · ID {result.certId}</p>
+        </div>
+      ) : (
+        <p role="status" className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold text-[var(--red)]">
+          ❌ Not valid. No certificate with ID {result.certId}. Check the ID and try again.
+        </p>
+      ))}
+    </section>
+  );
+}
+
+export function CertificatesTab(props: { token: string; onNotice: (m: string) => void }) {
+  const query = useQuery({ queryKey: ["certificates", props.token], queryFn: () => api.getCertificates({ token: props.token }) });
+  const [printKey, setPrintKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!printKey) return;
+    const t = window.setTimeout(() => { window.print(); setPrintKey(null); }, 60);
+    return () => window.clearTimeout(t);
+  }, [printKey]);
+  if (query.isPending) return <p className="py-10 text-center text-[var(--dim)]">Loading your certificates…</p>;
+  if (query.error || !query.data) return <p className="py-10 text-center text-[var(--red)]">Could not load certificates. Try again.</p>;
+  const earned = query.data.certificates.filter((c) => c.certId);
+  const locked = query.data.certificates.filter((c) => !c.certId);
+  return (
+    <div className="mt-6 space-y-4">
+      <div className="no-print">
+        <h2 className="text-2xl font-bold">🎓 My certificates</h2>
+        <p className="mt-1 text-[var(--dim)]">
+          Finish all lessons in a week and pass its Knowledge Check with 80% or more to earn that week&apos;s certificate.
+          You have <strong>{earned.length}</strong> of {query.data.certificates.length} certificates.
+        </p>
+      </div>
+      {earned.length === 0 && (
+        <p className="no-print rounded-2xl bg-[var(--surface)] px-4 py-4 ring-1 ring-[var(--border)]">
+          No certificate yet. Complete Week 1 lessons, pass the Knowledge Check, and your first certificate will appear here. 💪
+        </p>
+      )}
+      {earned.map((cert) => (
+        <CertificateCard key={cert.certKey} cert={cert} name={query.data.name}
+          avatarId={query.data.avatarId} avatarFrame={query.data.avatarFrame}
+          printing={printKey === cert.certKey} onPrint={() => setPrintKey(cert.certKey)} onNotice={props.onNotice} />
+      ))}
+      <div className="no-print space-y-4">
+        <VerifyCertificate />
+        <section aria-label="Locked certificates" className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+          <h3 className="text-lg font-bold">🔒 Still to earn</h3>
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {locked.map((c) => (
+              <li key={c.certKey} className="flex items-center gap-3 py-2.5">
+                <span aria-hidden="true">{c.kind === "final" ? "🏆" : c.kind === "level" ? "🎓" : "🛡️"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{c.title}</span>
+                  <span className="block text-sm text-[var(--dim)]">{c.progress}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ leaderboard ------------------------------ */
+
+type BoardRow = { rank: number; name: string; avatarId: string; avatarFrame: string; xp: number; level: number; levelTitle: string; badges: number; lessons: number; isMe: boolean };
+
+function BoardTable(props: { title: string; rows: BoardRow[]; xpLabel: string }) {
+  const medals = ["🥇", "🥈", "🥉"];
+  return (
+    <section aria-label={props.title} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+      <h3 className="text-lg font-bold">{props.title}</h3>
+      {props.rows.length === 0 ? <p className="mt-2 text-sm text-[var(--dim)]">No learners yet.</p> : (
+        <ol className="mt-3 divide-y divide-[var(--border)]">
+          {props.rows.map((r) => (
+            <li key={`${r.rank}-${r.name}`} className={`flex items-center gap-3 rounded-xl px-2 py-2.5 ${r.isMe ? "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]" : ""}`}>
+              <span className="w-9 shrink-0 text-center font-mono font-bold">{medals[r.rank - 1] ?? `#${r.rank}`}</span>
+              <AvatarBadge avatarId={r.avatarId} avatarFrame={r.avatarFrame} size={38} name={r.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">{r.name}{r.isMe ? " (you)" : ""}</span>
+                <span className="block text-xs text-[var(--dim)]">Lv {r.level} {r.levelTitle} · 🏅 {r.badges} badges · {r.lessons} lessons</span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block font-mono font-bold">⭐ {r.xp.toLocaleString()}</span>
+                <span className="block text-[11px] text-[var(--dim)]">{props.xpLabel}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export function LeaderboardTab(props: { token: string }) {
+  const query = useQuery({ queryKey: ["leaderboard", props.token], queryFn: () => api.getLeaderboard({ token: props.token }) });
+  if (query.isPending) return <p className="py-10 text-center text-[var(--dim)]">Loading leaderboard…</p>;
+  if (query.error || !query.data) return <p className="py-10 text-center text-[var(--red)]">Could not load leaderboard. Try again.</p>;
+  const d = query.data;
+  return (
+    <div className="mt-6 space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold">🏆 Leaderboard</h2>
+        <p className="mt-1 text-[var(--dim)]">Top learners by XP. Earn XP from lessons, labs, quizzes, bosses and daily challenges.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-3xl bg-[var(--surface)] p-4 text-center ring-1 ring-[var(--accent)]">
+          <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Your all-time rank</p>
+          <p className="mt-1 text-3xl font-bold">#{d.myAllTimeRank}</p>
+          <p className="text-sm text-[var(--dim)]">of {d.totalLearners} learners · ⭐ {d.myXp.toLocaleString()} XP</p>
+        </div>
+        <div className="rounded-3xl bg-[var(--surface)] p-4 text-center ring-1 ring-[var(--border)]">
+          <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Your rank this week</p>
+          <p className="mt-1 text-3xl font-bold">#{d.myWeekRank}</p>
+          <p className="text-sm text-[var(--dim)]">⭐ {d.myWeekXp.toLocaleString()} XP this week (Mon–Sun)</p>
+        </div>
+      </div>
+      <BoardTable title="⭐ All-time top learners" rows={d.allTime} xpLabel="total XP" />
+      <BoardTable title="⚡ This week top learners" rows={d.thisWeek} xpLabel="XP this week" />
+    </div>
+  );
+}
+
+/* ---------------------------- daily challenge ---------------------------- */
+
+interface DailyQuestion { id: string; week: number; part: string; q: string; options: string[]; answer: number; hint: string; why: string }
+
+function hashSeed(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function seededShuffle<T>(arr: T[], seed: number): T[] {
+  const out = [...arr];
+  let s = seed || 1;
+  const rand = () => { s = (Math.imul(s, 1103515245) + 12345) % 2147483648; return Math.abs(s) / 2147483648; };
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/** Same 5 questions for everyone on a date: deterministic from the date. */
+export function dailyQuestions(dateKey: string): DailyQuestion[] {
+  const seed = hashSeed(`daily:${dateKey}`);
+  const weeks = seededShuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], seed).slice(0, 5);
+  return weeks.map((week, i) => {
+    const bank = questionBank(week).filter((q) => q.part === (i % 2 === 0 ? "theory" : "practical"));
+    const picked = bank[(seed + i * 7919) % bank.length]!;
+    const [q, correct, w1, w2, w3, hint, why] = picked.tuple;
+    const options = seededShuffle([correct, w1, w2, w3], seed + i * 131);
+    return { id: picked.id, week, part: picked.part, q, options, answer: options.indexOf(correct), hint, why };
+  });
+}
+
+function tomorrowCountdown(): string {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  const midnight = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + 1);
+  const ms = midnight - ist.getTime();
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return `${h}h ${m}m`;
+}
+
+export function DailyChallenge(props: { token: string; onNotice: (m: string) => void; compact?: boolean }) {
+  const queryClient = useQueryClient();
+  const date = istTodayKey();
+  const status = useQuery({ queryKey: ["daily-challenge", props.token, date], queryFn: () => api.getDailyChallenge({ token: props.token }) });
+  const questions = useMemo(() => dailyQuestions(date), [date]);
+  const [started, setStarted] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [answers, setAnswers] = useState<boolean[]>([]);
+  const [showHint, setShowHint] = useState(false);
+  const [result, setResult] = useState<{ correct: number; xpAwarded: number; streak: number; freezes: number; freezeUsed: boolean; freezeEarned: boolean } | null>(null);
+  const submit = useMutation({
+    mutationFn: (correct: number) => api.submitDailyChallenge({ token: props.token, date, correct }),
+    onSuccess: (res) => {
+      setResult(res);
+      queryClient.invalidateQueries({ queryKey: ["state"] });
+      queryClient.invalidateQueries({ queryKey: ["daily-challenge"] });
+      queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+    onError: (e) => props.onNotice(e instanceof Error ? e.message : "Could not save challenge."),
+  });
+  const done = status.data?.done || result !== null;
+  const correctShown = result?.correct ?? status.data?.correct ?? null;
+  const streak = result?.streak ?? status.data?.streak ?? 0;
+  const freezes = result?.freezes ?? status.data?.freezes ?? 1;
+  const current = questions[index];
+
+  const choose = (option: number) => {
+    if (picked !== null || !current) return;
+    setPicked(option);
+    setAnswers((a) => [...a, option === current.answer]);
+  };
+  const next = () => {
+    if (index + 1 < questions.length) { setIndex(index + 1); setPicked(null); setShowHint(false); }
+    else submit.mutate(answers.filter(Boolean).length);
+  };
+
+  return (
+    <section aria-label="Daily challenge" className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--amber)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-bold">⚡ Daily Challenge</h3>
+        <span className="text-sm font-semibold">🔥 {streak}-day streak · 🧊 {freezes} freeze{freezes === 1 ? "" : "s"}</span>
+      </div>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        5 questions every day. +10 XP for each correct answer, +25 bonus for 5/5. One try per day.
+        Miss one day? A freeze saves your streak. Earn a freeze every 7-day streak.
+      </p>
+      {status.isPending ? <p className="mt-3 text-sm text-[var(--dim)]">Loading today&apos;s challenge…</p>
+      : done && !started ? (
+        <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+          <p className="font-bold">✅ Done for today{correctShown !== null ? ` — ${correctShown}/5 correct` : ""}{result ? ` · +${result.xpAwarded} XP` : ""}</p>
+          {result?.freezeUsed && <p className="text-sm">🧊 A freeze saved your streak.</p>}
+          {result?.freezeEarned && <p className="text-sm">🎉 7-day streak — you earned a freeze!</p>}
+          <p className="text-sm text-[var(--dim)]">Next challenge in about {tomorrowCountdown()} (midnight India time).</p>
+        </div>
+      ) : !started ? (
+        <button type="button" onClick={() => setStarted(true)} className="mt-3 rounded-full bg-[var(--accent)] px-5 py-2.5 font-semibold text-[var(--on-accent)]">
+          Start today&apos;s 5 questions
+        </button>
+      ) : result ? (
+        <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+          <p className="text-lg font-bold">{result.correct === 5 ? "🏆 Perfect!" : result.correct >= 3 ? "🎉 Great work!" : "💪 Good try!"} {result.correct}/5 correct · +{result.xpAwarded} XP</p>
+          <p className="text-sm">🔥 {result.streak}-day streak · 🧊 {result.freezes} freeze{result.freezes === 1 ? "" : "s"}</p>
+          {result.freezeUsed && <p className="text-sm">🧊 A freeze saved your streak.</p>}
+          {result.freezeEarned && <p className="text-sm">🎉 7-day streak — you earned a freeze!</p>}
+          <p className="text-sm text-[var(--dim)]">Next challenge in about {tomorrowCountdown()}.</p>
+        </div>
+      ) : current ? (
+        <div className="mt-3">
+          <p className="font-mono text-xs text-[var(--dim)]">QUESTION {index + 1}/5 · WEEK {current.week} · {current.part.toUpperCase()}</p>
+          <p className="mt-1.5 font-semibold">{current.q}</p>
+          <div className="mt-3 grid gap-2">
+            {current.options.map((option, i) => {
+              const isAnswer = i === current.answer;
+              const isPicked = picked === i;
+              return (
+                <button key={i} type="button" disabled={picked !== null} onClick={() => choose(i)}
+                  aria-label={`Answer option ${i + 1}: ${option}`}
+                  className={`rounded-2xl px-4 py-3 text-left text-sm ring-1 ${
+                    picked === null ? "ring-[var(--border)] hover:bg-[var(--surface-2)]"
+                    : isAnswer ? "bg-[var(--surface-2)] font-bold ring-[var(--green)]"
+                    : isPicked ? "bg-[var(--surface-2)] ring-[var(--red)]" : "opacity-60 ring-[var(--border)]"
+                  }`}>
+                  {picked !== null && isAnswer ? "✅ " : picked !== null && isPicked ? "❌ " : ""}{option}
+                </button>
+              );
+            })}
+          </div>
+          {picked === null && (
+            <button type="button" onClick={() => setShowHint(true)} className="mt-2 text-sm font-semibold text-[var(--accent)]">💡 Show hint</button>
+          )}
+          {showHint && picked === null && <p className="mt-1 text-sm text-[var(--dim)]">Hint: {current.hint}</p>}
+          {picked !== null && (
+            <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+              <p className="font-bold">{picked === current.answer ? "✅ Correct!" : "❌ Not correct."}</p>
+              <p className="mt-1 text-sm">{current.why}</p>
+              <button type="button" onClick={next} disabled={submit.isPending}
+                className="mt-3 rounded-full bg-[var(--accent)] px-5 py-2.5 font-semibold text-[var(--on-accent)] disabled:opacity-60">
+                {index + 1 < questions.length ? "Next question" : submit.isPending ? "Saving…" : "See my result"}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function DailyChallengeTab(props: { token: string; onNotice: (m: string) => void }) {
+  return (
+    <div className="mt-6 space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold">⚡ Daily Challenge</h2>
+        <p className="mt-1 text-[var(--dim)]">Five fresh questions every day, from all 14 weeks. Keep your streak alive!</p>
+      </div>
+      <DailyChallenge token={props.token} onNotice={props.onNotice} />
+    </div>
+  );
+}

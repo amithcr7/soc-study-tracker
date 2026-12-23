@@ -15,6 +15,8 @@ export const users = pgTable("users", {
      created before recovery codes existed (they create one from Profile). */
   recoveryCodeHash: text("recovery_code_hash"),
   recoveryCodeCreatedAt: ts("recovery_code_created_at"),
+  avatarId: text("avatar_id").notNull().default("shield"),
+  avatarFrame: text("avatar_frame").notNull().default("none"),
   createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
 });
 
@@ -131,3 +133,29 @@ export const bossSeenQuestions = pgTable("boss_seen_questions", {
   week: integer("week").notNull(),
   seenAt: ts("seen_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [primaryKey({ columns: [t.userId, t.questionId] })]);
+
+export const certificates = pgTable("certificates", {
+  certId: text("cert_id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  certKey: text("cert_key").notNull(),
+  title: text("title").notNull(),
+  score: integer("score").notNull(),
+  issuedAt: ts("issued_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const dailyChallenges = pgTable("daily_challenges", {
+  userId: integer("user_id").notNull(),
+  challengeDate: text("challenge_date").notNull(),
+  correct: integer("correct").notNull(),
+  total: integer("total").notNull().default(5),
+  xpAwarded: integer("xp_awarded").notNull().default(0),
+  completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.challengeDate] })]);
+
+export const dailyChallengeState = pgTable("daily_challenge_state", {
+  userId: integer("user_id").primaryKey(),
+  streak: integer("streak").notNull().default(0),
+  freezes: integer("freezes").notNull().default(1),
+  lastDate: text("last_date"),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+});

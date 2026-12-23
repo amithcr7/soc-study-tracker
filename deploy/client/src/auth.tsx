@@ -13,7 +13,7 @@ export function saveToken(token: string | null) {
     else window.localStorage.removeItem(TOKEN_KEY);
   } catch { /* private mode */ }
 }
-export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean };
+export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean; avatarId: string; avatarFrame: string };
 export type AuthMode = "login" | "register" | "forgot";
 
 const inputCls = "mt-1.5 w-full rounded-xl bg-[var(--surface-2)] px-4 py-3 ring-1 ring-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--accent)]";
