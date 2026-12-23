@@ -15,6 +15,9 @@ export const users = pgTable("users", {
      created before recovery codes existed (they create one from Profile). */
   recoveryCodeHash: text("recovery_code_hash"),
   recoveryCodeCreatedAt: ts("recovery_code_created_at"),
+  /* Study pace chosen at register: 1, 2, or 3 (3 = 3+ hours/day).
+     Existing users default to 3, their original plan. */
+  studyPaceHours: integer("study_pace_hours").notNull().default(3),
   avatarId: text("avatar_id").notNull().default("shield"),
   avatarFrame: text("avatar_frame").notNull().default("none"),
   createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),

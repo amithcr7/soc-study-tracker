@@ -242,3 +242,18 @@ main section { animation: page-in 280ms ease both; }
   .cert-card.cert-printing { display: block !important; }
   main { max-width: 100% !important; padding: 0 !important; }
 }
+
+/* Hamburger menu drawer (all screen sizes) */
+.menu-drawer { animation: menu-slide-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes menu-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.menu-backdrop { animation: menu-fade-in 220ms ease both; }
+@keyframes menu-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-drawer, .menu-backdrop { animation: none; }
+}

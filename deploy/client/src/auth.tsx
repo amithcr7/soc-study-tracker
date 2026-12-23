@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { FIELDS } from "./fields";
+import { ShieldLogo } from "./logo";
+import { PACE_LIST, pacePlan, paceSplitText, type StudyPace } from "./study";
 
 
 export const TOKEN_KEY = "soc-study-token";
@@ -13,7 +15,35 @@ export function saveToken(token: string | null) {
     else window.localStorage.removeItem(TOKEN_KEY);
   } catch { /* private mode */ }
 }
-export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean; avatarId: string; avatarFrame: string };
+export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean; avatarId: string; avatarFrame: string; pace: StudyPace };
+
+/** Three selectable study-pace cards (1h / 2h / 3+ hours a day). */
+export function PacePicker(props: {
+  value: StudyPace;
+  onChange: (pace: StudyPace) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Choose how many hours you can study every day">
+      {PACE_LIST.map((plan) => {
+        const selected = props.value === plan.pace;
+        return (
+          <button key={plan.pace} type="button" role="radio" aria-checked={selected}
+            aria-label={`${plan.label}. ${paceSplitText(plan)}. ${plan.finishEstimate}.`}
+            disabled={props.disabled}
+            onClick={() => props.onChange(plan.pace)}
+            className={`rounded-2xl px-3.5 py-3 text-left disabled:opacity-60 ${selected ? "bg-[var(--accent)] text-[var(--on-accent)] ring-2 ring-[var(--accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--border)]"}`}>
+            <span className="block font-bold">{plan.pace === 3 ? "🚀 " : plan.pace === 2 ? "⚖️ " : "🐢 "}{plan.label}</span>
+            <span className={`mt-1 block text-[13px] leading-snug ${selected ? "" : "text-[var(--dim)]"}`}>{paceSplitText(plan)}</span>
+            <span className={`mt-1 block text-[13px] font-semibold ${selected ? "" : "text-[var(--accent)]"}`}>{plan.finishEstimate}</span>
+            <span className={`mt-1 block text-[12px] leading-snug ${selected ? "" : "text-[var(--dim)]"}`}>{plan.blurb}</span>
+            {selected && <span className="mt-1.5 block text-[13px] font-bold">✓ Selected</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 export type AuthMode = "login" | "register" | "forgot";
 
 const inputCls = "mt-1.5 w-full rounded-xl bg-[var(--surface-2)] px-4 py-3 ring-1 ring-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--accent)]";
@@ -88,6 +118,7 @@ export function AuthPage(props: {
   const isRegister = props.mode === "register";
   const isForgot = props.mode === "forgot";
   const [name, setName] = useState("");
+  const [pace, setPace] = useState<StudyPace>(3);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -135,7 +166,7 @@ export function AuthPage(props: {
     setBusy(true);
     try {
       if (isRegister) {
-        const res = await api.register({ name: name.trim(), email: email.trim(), password });
+        const res = await api.register({ name: name.trim(), email: email.trim(), password, pace });
         setPendingAuth({ token: res.token, user: res.user });
         setShownCode(res.recoveryCode);
       } else if (emailRequestStep) {
@@ -168,9 +199,7 @@ export function AuthPage(props: {
       <button type="button" aria-label="Back to course preview" onClick={props.onBack}
         className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">← Course preview</button>
       <div className="mt-4 rounded-3xl bg-[var(--surface)] p-6 ring-1 ring-[var(--border)]">
-        <div aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent)] text-3xl text-[var(--on-accent)]">
-          {shownCode ? "🗝️" : isRegister ? "🎓" : isForgot ? "🔑" : "👋"}
-        </div>
+        <ShieldLogo className="h-14 w-14 drop-shadow-[0_4px_10px_rgba(8,145,178,0.45)]" />
         <h2 className="mt-4 text-2xl font-bold">
           {shownCode
             ? pendingAuth ? "Save your recovery code" : "Password changed ✅ Save your new recovery code"
@@ -292,6 +321,13 @@ export function AuthPage(props: {
             </span>
           </label>
           )}
+          {isRegister && (
+            <div>
+              <p className={labelCls}>How many hours can you study every day?</p>
+              <p className="mt-0.5 mb-2 text-[13px] font-normal text-[var(--dim)]">Pick one. You can change it anytime in your Profile. Your daily mission will match your choice.</p>
+              <PacePicker value={pace} onChange={setPace} disabled={busy} />
+            </div>
+          )}
           {(isRegister || (isForgot && !emailRequestStep)) && (
             <label className={labelCls}>{isForgot ? "Type new password again" : "Type password again"}
               <input type={showPassword ? "text" : "password"} aria-label="Confirm password"
@@ -367,6 +403,7 @@ export function ProfileTab(props: {
   onLogout: () => void;
   onDeleted: () => void;
   onNotice: (msg: string) => void;
+  onPaceChange?: () => void;
 }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -382,6 +419,24 @@ export function ProfileTab(props: {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pace, setPace] = useState<StudyPace>(props.user.pace ?? 3);
+  const [paceBusy, setPaceBusy] = useState(false);
+  const [paceError, setPaceError] = useState("");
+  const changePace = async (next: StudyPace) => {
+    if (next === pace || paceBusy) return;
+    const prev = pace;
+    setPace(next);
+    setPaceError("");
+    setPaceBusy(true);
+    try {
+      await api.setStudyPace({ token: props.token, pace: next });
+      props.onNotice(`⏱️ Study pace changed to ${pacePlan(next).label}. Your Today mission now uses ${paceSplitText(pacePlan(next))}.`);
+      props.onPaceChange?.();
+    } catch (err) {
+      setPace(prev);
+      setPaceError(err instanceof Error ? err.message : "Could not change pace. Try again.");
+    } finally { setPaceBusy(false); }
+  };
   const memberSince = new Date(props.user.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   const initial = (props.user.name.trim()[0] ?? "?").toUpperCase();
 
@@ -436,6 +491,7 @@ export function ProfileTab(props: {
     ["🏅 Badges", `${props.badgesEarned}/${props.badgesTotal}`],
     ["📚 Lessons done", `${props.lessonsDone}/${props.lessonsTotal}`],
     ["🔥 Streak", `${props.streak} day${props.streak === 1 ? "" : "s"}`],
+    ["⏱️ Study pace", pacePlan(pace).label],
     ["🎂 Member since", memberSince],
   ];
 
@@ -461,6 +517,18 @@ export function ProfileTab(props: {
         <button type="button" aria-label="Logout of your account" onClick={props.onLogout}
           className="mt-5 w-full rounded-full py-3 font-bold ring-1 ring-[var(--border)]">Logout</button>
         <p className="mt-2 text-center text-[13px] text-[var(--dim)]">Your progress stays saved. Login again anytime to continue.</p>
+      </div>
+
+      <div className="rounded-3xl bg-[var(--surface)] p-6 ring-1 ring-[var(--border)]">
+        <h3 className="text-lg font-bold">⏱️ Study pace</h3>
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          How many hours can you study every day? Your Today mission, timer and daily goal change to match. You can change this anytime — your progress stays safe.
+        </p>
+        <div className="mt-4">
+          <PacePicker value={pace} onChange={changePace} disabled={paceBusy} />
+        </div>
+        {paceBusy && <p role="status" className="mt-2 text-sm font-semibold text-[var(--dim)]">Saving your pace…</p>}
+        {paceError && <p role="alert" className="mt-2 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold text-[var(--red)]">{paceError}</p>}
       </div>
 
       <div className="rounded-3xl bg-[var(--surface)] p-6 ring-1 ring-[var(--border)]">

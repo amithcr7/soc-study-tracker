@@ -84,3 +84,62 @@ export function currentWeek(startDate: string | null): number | null {
   if (diffDays < 0) return null;
   return Math.min(12, Math.floor(diffDays / 7) + 1);
 }
+
+/* ---------- study pace: 1h / 2h / 3+ hours a day ---------- */
+export type StudyPace = 1 | 2 | 3;
+
+export interface PacePlan {
+  pace: StudyPace;
+  label: string;
+  short: string;
+  blocks: Record<Kind, number>;
+  totalMinutes: number;
+  finishEstimate: string;
+  /** Days to finish the whole 99-lesson course at this pace (simple calc). */
+  courseDays: number;
+  blurb: string;
+}
+
+export const PACE_PLANS: Record<StudyPace, PacePlan> = {
+  1: {
+    pace: 1, label: "1 hour a day", short: "1h/day",
+    blocks: { learn: 30, lab: 20, revise: 10 }, totalMinutes: 60,
+    finishEstimate: "Finish in about 6 months", courseDays: 182,
+    blurb: "Slow and steady. Good if you have a job or college.",
+  },
+  2: {
+    pace: 2, label: "2 hours a day", short: "2h/day",
+    blocks: { learn: 60, lab: 45, revise: 15 }, totalMinutes: 120,
+    finishEstimate: "Finish in about 3.5 months", courseDays: 105,
+    blurb: "Balanced pace. Learn, practise, revise every day.",
+  },
+  3: {
+    pace: 3, label: "3+ hours a day", short: "3+h/day",
+    blocks: { learn: 90, lab: 90, revise: 30 }, totalMinutes: 210,
+    finishEstimate: "Finish in about 14 weeks", courseDays: 98,
+    blurb: "Fast track. Best if SOC is your main goal now.",
+  },
+};
+
+export const PACE_LIST: PacePlan[] = [PACE_PLANS[1], PACE_PLANS[2], PACE_PLANS[3]];
+
+export function pacePlan(pace: number | undefined | null): PacePlan {
+  return pace === 1 || pace === 2 ? PACE_PLANS[pace] : PACE_PLANS[3];
+}
+
+export function paceSplitText(plan: PacePlan): string {
+  return `${plan.blocks.learn}m learn · ${plan.blocks.lab}m lab · ${plan.blocks.revise}m revise`;
+}
+
+/** Simple estimated finish date from remaining lessons at this pace. */
+export function estimatedFinish(plan: PacePlan, lessonsDone: number, lessonsTotal: number): { dateLabel: string; daysLeft: number } {
+  const remaining = Math.max(0, lessonsTotal - lessonsDone);
+  if (remaining === 0) return { dateLabel: "Course complete 🎉", daysLeft: 0 };
+  const daysLeft = Math.max(1, Math.ceil((remaining / lessonsTotal) * plan.courseDays));
+  const d = new Date();
+  d.setDate(d.getDate() + daysLeft);
+  return {
+    dateLabel: d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+    daysLeft,
+  };
+}

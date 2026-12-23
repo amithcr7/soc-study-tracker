@@ -231,6 +231,25 @@ const dailyWrongDate = await call("submitDailyChallenge", { token: tokenRewards,
 check("daily challenge wrong date rejected", dailyWrongDate.status === 400);
 
 
+// Study pace: register choice, default, change, invalid
+check("register without pace defaults to 3+ hours", regA.body.user?.pace === 3, JSON.stringify(regA.body.user));
+const regPace = await call("register", { name: "Pace One", email: "pace1@example.com", password: "password-p1", pace: 1 });
+check("register with pace 1 saved", regPace.status === 200 && regPace.body.user?.pace === 1, JSON.stringify(regPace.body));
+const statePace1 = await call("getState", { token: regPace.body.token });
+check("getState pace 1 + daily target 60", statePace1.body.user?.pace === 1 && statePace1.body.settings?.dailyTargetMinutes === 60, JSON.stringify(statePace1.body.settings));
+const paceChange = await call("setStudyPace", { token: regPace.body.token, pace: 2 });
+check("change pace to 2 syncs target 120", paceChange.status === 200 && paceChange.body.pace === 2 && paceChange.body.dailyTargetMinutes === 120);
+const statePace2 = await call("getState", { token: regPace.body.token });
+check("getState after pace change shows 2 / 120", statePace2.body.user?.pace === 2 && statePace2.body.settings?.dailyTargetMinutes === 120);
+const paceBad = await call("setStudyPace", { token: regPace.body.token, pace: 5 });
+check("invalid pace 5 rejected", paceBad.status === 400 && /1 hour, 2 hours, or 3\+ hours/.test(paceBad.body.error ?? ""), JSON.stringify(paceBad.body));
+const regBadPace = await call("register", { name: "Bad Pace", email: "badpace@example.com", password: "password-p2", pace: 0 });
+check("register invalid pace rejected", regBadPace.status === 400);
+const paceBadType = await call("setStudyPace", { token: regPace.body.token, pace: "2" });
+check("pace as string rejected", paceBadType.status === 400);
+const statePaceStill = await call("getState", { token: regPace.body.token });
+check("pace unchanged after invalid tries", statePaceStill.body.user?.pace === 2);
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

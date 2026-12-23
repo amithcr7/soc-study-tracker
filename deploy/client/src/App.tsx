@@ -48,11 +48,16 @@ import {
 import { BOSS_NAMES } from "./boss";
 import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./auth";
 import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChallengeTab, LeaderboardTab, VerifyCertificate } from "./rewards";
+import { BrandLockup } from "./logo";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
 import {
   KIND_LABEL,
+  estimatedFinish,
+  pacePlan,
+  paceSplitText,
+  type StudyPace,
   currentStreak,
   currentWeek,
   fmtHours,
@@ -68,18 +73,18 @@ import {
 type State = ApiResponse<typeof api, "getState">;
 type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge";
 
-const NAV: { key: Tab; label: string; desc: string }[] = [
-  { key: "course", label: "Course", desc: "All 99 lessons, week by week" },
-  { key: "today", label: "Today", desc: "Your daily 3+ hour plan and timer" },
-  { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off" },
-  { key: "practice", label: "Practice", desc: "Games, quiz and flashcards" },
-  { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice" },
-  { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories" },
-  { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates" },
-  { key: "leaderboard", label: "Leaderboard", desc: "Top learners by XP" },
-  { key: "challenge", label: "Daily", desc: "5 questions every day, keep your streak" },
-  { key: "core", label: "Core", desc: "Key topics and free resources" },
-  { key: "history", label: "History", desc: "Your study record and notes" },
+const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
+  { key: "course", label: "Course", desc: "All 99 lessons, week by week", glyph: "📚" },
+  { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
+  { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
+  { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
+  { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
+  { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories", glyph: "🏅" },
+  { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates", glyph: "🎓" },
+  { key: "leaderboard", label: "Leaderboard", desc: "Top learners by XP", glyph: "🏆" },
+  { key: "challenge", label: "Daily", desc: "5 questions every day, keep your streak", glyph: "⚡" },
+  { key: "core", label: "Core", desc: "Key topics and free resources", glyph: "🎯" },
+  { key: "history", label: "History", desc: "Your study record and notes", glyph: "📈" },
 ];
 
 const KINDS: Kind[] = ["learn", "lab", "revise"];
@@ -244,6 +249,14 @@ export function App() {
   });
   const [tab, setTab] = useState<Tab>("course");
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
+  }, [menuOpen]);
   const [courseQuery, setCourseQuery] = useState("");
   const [terminalKind, setTerminalKind] = useState<TerminalKind>("linux");
   const [lessonId, setLessonId] = useState<string | null>(null);
@@ -481,7 +494,8 @@ export function App() {
   }, [data]);
   const bossSeenCount = (weekNum: number) => bossSeenByWeek.get(weekNum)?.size ?? 0;
   const sessions = data?.sessions ?? [];
-  const target = data?.settings.dailyTargetMinutes ?? 210;
+  const pace = pacePlan(data?.user.pace);
+  const target = pace.totalMinutes;
   const today = todayKey();
   const todayMinutes = minutesOn(sessions, today);
   const streak = currentStreak(sessions);
@@ -763,41 +777,9 @@ export function App() {
               onClick={() => goTab("course")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]"
-              >
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-                  <path d="M12 3l7 2.5V11c0 4.6-3 8.1-7 10-4-1.9-7-5.4-7-10V5.5L12 3z" />
-                  <path d="M9 11.5l2 2 4-4.5" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[14px] font-bold min-[430px]:text-[17px]">SOCShield Academy</span>
-                <span className="hidden truncate text-xs text-[var(--dim)] min-[430px]:block">
-                  Become a SOC Analyst
-                </span>
-              </span>
+              <BrandLockup subtitle="Become a SOC Analyst" nameClassName="text-[14px] min-[430px]:text-[17px]" subtitleClassName="hidden min-[430px]:block" />
             </button>
 
-            <nav aria-label="Main menu" className="ml-2 hidden items-center gap-0.5 lg:flex">
-              {NAV.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-label={`Go to ${item.label}: ${item.desc}`}
-                  aria-current={tab === item.key ? "page" : undefined}
-                  onClick={() => goTab(item.key)}
-                  className={`rounded-full px-2 py-2 text-[13px] font-semibold whitespace-nowrap xl:px-2.5 xl:text-sm ${
-                    tab === item.key
-                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                      : "text-[var(--dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </nav>
 
             <div className="ml-auto flex items-center gap-2">
               <form
@@ -855,20 +837,31 @@ export function App() {
               </button>
               <button
                 type="button"
-                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-label={menuOpen ? "Close menu" : "Open menu — all sections"}
                 aria-expanded={menuOpen}
+                aria-haspopup="dialog"
+                aria-controls="main-menu-panel"
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl ring-1 ring-[var(--border)] lg:hidden"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-2xl ring-1 ring-[var(--border)] hover:ring-2 hover:ring-[var(--accent)]"
               >
                 <span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span>
               </button>
             </div>
           </div>
 
-          {/* Mobile menu — big tap targets, plain-English descriptions */}
+          {/* Hamburger menu — slide-in panel on every screen size */}
           {menuOpen && (
-            <nav aria-label="Mobile menu" className="border-t border-[var(--border)] lg:hidden">
-              <div className="mx-auto w-full max-w-7xl px-4 py-3">
+            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Main menu">
+              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}
+                className="menu-backdrop absolute inset-0 h-full w-full cursor-default bg-black/50" />
+              <nav id="main-menu-panel" aria-label="Main menu"
+                className="menu-drawer absolute top-0 right-0 flex h-full w-[min(24rem,92vw)] flex-col overflow-y-auto bg-[var(--surface)] shadow-2xl">
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+                <BrandLockup subtitle="Menu — pick a section" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
+                <button type="button" aria-label="Close menu" autoFocus onClick={() => setMenuOpen(false)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ring-1 ring-[var(--border)]">✕</button>
+              </div>
+              <div className="px-4 py-3 pb-safe">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -908,6 +901,7 @@ export function App() {
                           tab === item.key ? "bg-[var(--surface-2)]" : ""
                         }`}
                       >
+                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-lg">{item.glyph}</span>
                         <span className="min-w-0 flex-1">
                           <span
                             className={`block text-base font-bold ${
@@ -939,13 +933,14 @@ export function App() {
                   </span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 pb-1">
-                  <button type="button" aria-label="Go to my profile" onClick={() => goTab("profile")}
-                    className="rounded-full py-2.5 font-semibold ring-1 ring-[var(--border)]">👤 My profile</button>
+                  <button type="button" aria-label="Go to my profile" aria-current={tab === "profile" ? "page" : undefined} onClick={() => goTab("profile")}
+                    className={`rounded-full py-2.5 font-semibold ring-1 ring-[var(--border)] ${tab === "profile" ? "bg-[var(--accent)] text-[var(--on-accent)]" : ""}`}>👤 My profile</button>
                   <button type="button" aria-label="Logout of your account" onClick={doLogout}
                     className="rounded-full py-2.5 font-semibold text-[var(--red)] ring-1 ring-[var(--border)]">Logout</button>
                 </div>
               </div>
-            </nav>
+              </nav>
+            </div>
           )}
         </div>
       </header>
@@ -1132,6 +1127,7 @@ export function App() {
         )}
         {data && tab === "course" && bossWeek === null && (
           <CourseTab
+            pace={data.user.pace}
             doneSet={doneSet}
             bossPassedWeeks={bossPassedWeeks}
             bossByWeek={bossByWeek}
@@ -1206,6 +1202,7 @@ export function App() {
             }
             xp={xp}
             data={data}
+            pace={data.user.pace}
             target={target}
             todayMinutes={todayMinutes}
             nextTopicTitle={nextTopic?.title}
@@ -1451,6 +1448,7 @@ export function App() {
             onLogout={doLogout}
             onDeleted={onAccountDeleted}
             onNotice={setNotice}
+            onPaceChange={invalidate}
           />
           </>
         )}
@@ -1501,10 +1499,10 @@ export function App() {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
-          <p className="font-bold">SOCShield Academy</p>
-          <p className="mt-1 text-sm text-[var(--dim)]">
+          <BrandLockup subtitle="Become a SOC Analyst" />
+          <p className="mt-2 text-sm text-[var(--dim)]">
             {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · {WEEKS.length} boss fights · daily
-            quests · XP levels · Foundation → Core → Advanced · study 3+ hours a day
+            quests · XP levels · Foundation → Core → Advanced · study 1, 2 or 3+ hours a day — your choice
           </p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             {NAV.map((item) => (
@@ -1547,6 +1545,7 @@ function TodayTab(props: {
   bossPendingWeek?: Week;
   onFightBoss: (week: number) => void;
   data: State;
+  pace: StudyPace;
   target: number;
   todayMinutes: number;
   nextTopicTitle?: string;
@@ -1560,12 +1559,9 @@ function TodayTab(props: {
   onSaveSettings: (args: { dailyTargetMinutes: number; startDate: string | null }) => void;
 }) {
   const { data, target, todayMinutes } = props;
+  const plan = pacePlan(props.pace);
   const today = todayKey();
-  const blockTargets: Record<Kind, number> = {
-    learn: Math.round((target * 3) / 7),
-    lab: Math.round((target * 3) / 7),
-    revise: target - 2 * Math.round((target * 3) / 7),
-  };
+  const blockTargets: Record<Kind, number> = { ...plan.blocks };
   const pct = Math.min(100, Math.round((todayMinutes / target) * 100));
   const remaining = Math.max(0, target - todayMinutes);
   const week7 = last7Days(data.sessions);
@@ -1640,7 +1636,7 @@ function TodayTab(props: {
             </div>
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold">Today's mission</h2>
+            <h2 className="text-lg font-bold">Today's mission · {plan.label}</h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
               {pct >= 100
                 ? "Target smashed. Anything more is bonus reps."
@@ -1649,8 +1645,7 @@ function TodayTab(props: {
                   : `${fmtMinutes(remaining)} to go. ${pct}% of today's ${fmtMinutes(target)} done.`}
             </p>
             <p className="mt-2 font-mono text-xs text-[var(--dim)]">
-              {fmtMinutes(blockTargets.learn)} learn · {fmtMinutes(blockTargets.lab)} lab ·{" "}
-              {fmtMinutes(blockTargets.revise)} revise
+              {paceSplitText(plan)} · daily goal {fmtMinutes(target)}
             </p>
           </div>
         </div>
@@ -1757,10 +1752,14 @@ function TodayTab(props: {
                   : "ring-1 ring-[var(--border)] text-[var(--dim)]"
               }`}
             >
-              {KIND_LABEL[kind]}
+              {KIND_LABEL[kind]} · {fmtMinutes(blockTargets[kind])}
             </button>
           ))}
         </div>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Timer preset for your pace: {KIND_LABEL[timerKind]} block goal is {fmtMinutes(blockTargets[timerKind])}
+          {seconds > 0 ? ` · ${Math.min(100, Math.round((seconds / 60 / blockTargets[timerKind]) * 100))}% of the block done` : ""}.
+        </p>
         <p className="mt-4 text-center font-mono text-5xl font-semibold tabular-nums" aria-label={`Elapsed ${timerLabel}`}>
           {timerLabel}
         </p>
@@ -1807,7 +1806,7 @@ function TodayTab(props: {
         </div>
       </div>
 
-      <QuickLog onLog={props.onLog} logging={props.logging} />
+      <QuickLog key={plan.pace} defaultMinutes={plan.blocks.learn} onLog={props.onLog} logging={props.logging} />
 
       <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
         <h3 className="font-bold">Last 7 days</h3>
@@ -1837,8 +1836,9 @@ function TodayTab(props: {
       </div>
 
       <SettingsForm
-        key={`${data.settings.dailyTargetMinutes}-${data.settings.startDate ?? ""}`}
-        initialTarget={data.settings.dailyTargetMinutes}
+        key={`${plan.pace}-${data.settings.startDate ?? ""}`}
+        pace={props.pace}
+        initialTarget={target}
         initialStart={data.settings.startDate}
         onSave={props.onSaveSettings}
       />
@@ -1846,8 +1846,8 @@ function TodayTab(props: {
   );
 }
 
-function QuickLog(props: { onLog: (args: LogArgs) => void; logging: boolean }) {
-  const [minutes, setMinutes] = useState("90");
+function QuickLog(props: { defaultMinutes: number; onLog: (args: LogArgs) => void; logging: boolean }) {
+  const [minutes, setMinutes] = useState(String(props.defaultMinutes));
   const [kind, setKind] = useState<Kind>("learn");
   const [date, setDate] = useState(todayKey());
   const [topic, setTopic] = useState("");
@@ -1934,6 +1934,7 @@ function QuickLog(props: { onLog: (args: LogArgs) => void; logging: boolean }) {
 }
 
 function SettingsForm(props: {
+  pace: StudyPace;
   initialTarget: number;
   initialStart: string | null;
   onSave: (args: { dailyTargetMinutes: number; startDate: string | null }) => void;
@@ -1979,8 +1980,8 @@ function SettingsForm(props: {
         </label>
       </div>
       <p className="mt-2 text-xs text-[var(--dim)]">
-        210 minutes = your 3.5h split (90 learn + 90 lab + 30 revise). The start date sets which
-        roadmap week you're in.
+        Your pace is {pacePlan(props.pace).label} ({paceSplitText(pacePlan(props.pace))} = {pacePlan(props.pace).totalMinutes} minutes).
+        Change pace anytime in Profile. The start date sets which roadmap week you're in.
       </p>
       {error && <p className="mt-2 text-sm text-[var(--red)]">{error}</p>}
       <button
@@ -2180,6 +2181,7 @@ function LevelPill({ level }: { level: Level }) {
 }
 
 function CourseTab(props: {
+  pace: StudyPace;
   doneSet: Set<string>;
   bossPassedWeeks: Set<number>;
   bossByWeek: Map<number, { bestScore: number; attempts: number; passedAt: string | null }>;
@@ -2288,7 +2290,7 @@ function CourseTab(props: {
             </h2>
             <p className="mt-1 max-w-md text-sm leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
               {doneSet.size === 0
-                ? "Day 1 starts now, analyst. Networking first, then logs, SIEM, hunting and DFIR — 3+ hours a day."
+                ? `Day 1 starts now, analyst. Networking first, then logs, SIEM, hunting and DFIR — ${pacePlan(props.pace).label}.`
                 : pct >= 100
                   ? "Course complete — SOC ready! 🏆"
                   : `${doneSet.size} lessons done. Keep going — one lesson, one lab, one day at a time.`}
@@ -2394,8 +2396,11 @@ function CourseTab(props: {
           />
         </div>
         <p className="mt-2 font-mono text-xs text-[var(--dim)]">
-          {doneSet.size}/{ALL_TOPICS.length} lessons · {pct}% · daily split: 90m learn · 90m lab ·
-          30m revise
+          {doneSet.size}/{ALL_TOPICS.length} lessons · {pct}% · ⏱️ {pacePlan(props.pace).label} · daily split: {paceSplitText(pacePlan(props.pace))}
+        </p>
+        <p className="mt-1.5 text-sm font-semibold text-[var(--accent)]">
+          🎯 At this pace you can finish by {estimatedFinish(pacePlan(props.pace), doneSet.size, ALL_TOPICS.length).dateLabel}
+          {doneSet.size < ALL_TOPICS.length ? ` (about ${estimatedFinish(pacePlan(props.pace), doneSet.size, ALL_TOPICS.length).daysLeft} days left, ${ALL_TOPICS.length - doneSet.size} lessons to go)` : ""}
         </p>
       </div>
 
@@ -2406,7 +2411,7 @@ function CourseTab(props: {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {(
             [
-              ["today", "Today's plan", "Your 3+ hour day: learn, lab, revise — with a focus timer."],
+              ["today", "Today's plan", `Your ${pacePlan(props.pace).label} day: ${paceSplitText(pacePlan(props.pace))} — with a focus timer.`],
               ["practice", "Practice games", "Triage simulator, quiz, flashcards and match-the-port."],
               ["terminal", "Practice terminals", "Linux, Windows and SIEM missions on a real attack story."],
               ["roadmap", "14-week roadmap", "See the full plan and tick topics off as you finish them."],
@@ -3244,6 +3249,20 @@ function LoggedOutShell(props: {
   onAuthed: (token: string, user: AuthUser, isNew: boolean) => void;
 }) {
   const verifyId = new URLSearchParams(window.location.search).get("verify") ?? undefined;
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
+  }, [menuOpen]);
+  const pickSection = (key: Tab) => {
+    setMenuOpen(false);
+    if (key === "course") props.onAuthView(null);
+    else requireLogin(NAV.find((n) => n.key === key)?.label ?? "This section");
+  };
   const requireLogin = (what: string) =>
     props.onAuthView("login", `🔒 Login to start learning — ${what} needs your free account, so your progress is saved only for you.`);
   return (
@@ -3253,34 +3272,78 @@ function LoggedOutShell(props: {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button type="button" aria-label="SOCShield Academy — course preview home"
               onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
-              <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]">
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-                  <path d="M12 3l7 2.5V11c0 4.6-3 8.1-7 10-4-1.9-7-5.4-7-10V5.5L12 3z" />
-                  <path d="M9 11.5l2 2 4-4.5" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[15px] font-bold sm:text-[17px]">SOCShield Academy</span>
-                <span className="block truncate text-xs text-[var(--dim)]">Become a SOC Analyst</span>
-              </span>
+              <BrandLockup subtitle="Become a SOC Analyst" />
             </button>
-            <nav aria-label="Main menu (login needed)" className="ml-2 hidden items-center gap-0.5 lg:flex">
-              {NAV.map((item) => (
-                <button key={item.key} type="button"
-                  aria-label={`${item.label}: ${item.desc}. Login to open`}
-                  onClick={() => (item.key === "course" ? props.onAuthView(null) : requireLogin(item.label))}
-                  className={`rounded-full px-2 py-2 text-[13px] font-semibold whitespace-nowrap xl:px-2.5 xl:text-sm ${item.key === "course" && !props.authView ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"}`}>
-                  {item.label}
-                </button>
-              ))}
-            </nav>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Login to your account" onClick={() => props.onAuthView("login")}
                 className="min-h-11 rounded-full px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)] sm:px-4 sm:text-base">Login</button>
               <button type="button" aria-label="Register a free account" onClick={() => props.onAuthView("register")}
-                className="min-h-11 rounded-full bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] sm:px-4 sm:text-base">Register</button>
+                className="hidden min-h-11 rounded-full bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] min-[430px]:block sm:px-4 sm:text-base">Register</button>
+              <button type="button" aria-label={menuOpen ? "Close menu" : "Open menu — all sections"}
+                aria-expanded={menuOpen} aria-haspopup="dialog" aria-controls="main-menu-panel"
+                onClick={() => setMenuOpen((o) => !o)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-2xl ring-1 ring-[var(--border)] hover:ring-2 hover:ring-[var(--accent)]">
+                <span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span>
+              </button>
             </div>
           </div>
+          {menuOpen && (
+            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Main menu">
+              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}
+                className="menu-backdrop absolute inset-0 h-full w-full cursor-default bg-black/50" />
+              <nav id="main-menu-panel" aria-label="Main menu"
+                className="menu-drawer absolute top-0 right-0 flex h-full w-[min(24rem,92vw)] flex-col overflow-y-auto bg-[var(--surface)] shadow-2xl">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+                  <BrandLockup subtitle="Menu — pick a section" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
+                  <button type="button" aria-label="Close menu" autoFocus onClick={() => setMenuOpen(false)}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ring-1 ring-[var(--border)]">✕</button>
+                </div>
+                <div className="px-4 py-3 pb-safe">
+                  <p className="rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
+                    🔒 Lessons need a free account, so your progress is saved only for you.
+                  </p>
+                  <ul className="mt-2 divide-y divide-[var(--border)]">
+                    {NAV.map((item) => {
+                      const current = item.key === "course" && !props.authView;
+                      return (
+                        <li key={item.key}>
+                          <button type="button"
+                            aria-label={`${item.label}: ${item.desc}${item.key === "course" ? "" : ". Login to open"}`}
+                            aria-current={current ? "page" : undefined}
+                            onClick={() => pickSection(item.key)}
+                            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left ${current ? "bg-[var(--surface-2)]" : ""}`}>
+                            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-lg">{item.glyph}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block text-base font-bold ${current ? "text-[var(--accent)]" : ""}`}>{item.label}</span>
+                              <span className="block text-sm text-[var(--dim)]">{item.desc}</span>
+                            </span>
+                            {current ? (
+                              <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)]">You are here</span>
+                            ) : item.key !== "course" ? (
+                              <LockIcon className="h-4 w-4 shrink-0 text-[var(--dim)]" />
+                            ) : (
+                              <span aria-hidden="true" className="shrink-0 text-lg text-[var(--dim)]">›</span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" aria-label="Login to your account" aria-current={props.authView === "login" ? "page" : undefined}
+                      onClick={() => { setMenuOpen(false); props.onAuthView("login"); }}
+                      className={`rounded-full py-2.5 font-bold ring-1 ring-[var(--border)] ${props.authView === "login" ? "bg-[var(--accent)] text-[var(--on-accent)]" : ""}`}>Login</button>
+                    <button type="button" aria-label="Register a free account" aria-current={props.authView === "register" ? "page" : undefined}
+                      onClick={() => { setMenuOpen(false); props.onAuthView("register"); }}
+                      className={`rounded-full py-2.5 font-bold ${props.authView === "register" ? "ring-2 ring-[var(--accent)]" : ""} bg-[var(--accent)] text-[var(--on-accent)]`}>Register free</button>
+                  </div>
+                  <button type="button" aria-label="Forgot password? Reset it with an email code or your recovery code"
+                    onClick={() => { setMenuOpen(false); props.onAuthView("forgot"); }}
+                    className="mt-2 w-full rounded-full py-2.5 font-semibold text-[var(--dim)] ring-1 ring-[var(--border)]">Forgot password?</button>
+                </div>
+              </nav>
+            </div>
+          )}
         </div>
       </header>
 
@@ -3309,7 +3372,7 @@ function LoggedOutShell(props: {
                 </p>
                 <h2 className="mt-1 text-3xl leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-5xl">Become a SOC Analyst</h2>
                 <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
-                  Networking first, then logs, SIEM, hunting and DFIR — 3+ hours a day, step by step.
+                  Networking first, then logs, SIEM, hunting and DFIR — study 1, 2 or 3+ hours a day, your choice, step by step.
                   Register free and your lessons, XP, badges and streak are saved only for you.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
@@ -3399,8 +3462,8 @@ function LoggedOutShell(props: {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
-          <p className="font-bold">SOCShield Academy</p>
-          <p className="mt-1 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
+          <BrandLockup subtitle="Become a SOC Analyst" />
+          <p className="mt-2 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
             <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>

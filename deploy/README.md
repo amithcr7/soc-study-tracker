@@ -1,7 +1,7 @@
 # SOCShield Academy
 
 A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
-3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.
+1, 2 or 3+ hours/day study pace (chosen at register, changeable in Profile) study plan to become a SOC (Security Operations Center) Analyst.
 It works like a course website (Udemy/Coursera style): lessons, labs, quizzes,
 badges, XP levels, daily quests, practice games, and built-in terminals —
 all in **simple English**, with advanced content.

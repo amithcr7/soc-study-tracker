@@ -15,7 +15,11 @@ const emailSchema = z.string().trim().toLowerCase().max(120).regex(/^[^\s@]+@[^\
 const passwordSchema = z.string().min(8, "Password must be at least 8 characters.").max(128);
 const sessionSchema = z.object({ id: z.number(), date: z.string(), minutes: z.number(), kind: kindSchema, topic: z.string(), note: z.string() });
 const okResponse = z.object({ ok: z.literal(true) });
-const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean(), avatarId: z.string(), avatarFrame: z.string() });
+export const paceSchema = z.union([z.literal(1), z.literal(2), z.literal(3)], { error: "Choose 1 hour, 2 hours, or 3+ hours a day." });
+export type StudyPace = z.infer<typeof paceSchema>;
+/* Daily target minutes for each pace: 1h, 2h, 3+ (90+90+30). */
+export const PACE_TARGET_MINUTES: Record<StudyPace, number> = { 1: 60, 2: 120, 3: 210 };
+const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean(), avatarId: z.string(), avatarFrame: z.string(), pace: paceSchema });
 const authResponse = z.object({ token: z.string(), user: userSchema });
 const registerResponse = z.object({ token: z.string(), user: userSchema, recoveryCode: z.string() });
 const recoveryCodeSchema = z.string().trim().min(8).max(40);
@@ -69,7 +73,8 @@ async function createSession(db: Db, userId: number): Promise<string> {
   return token;
 }
 function publicUser(u: typeof schema.users.$inferSelect) {
-  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none" };
+  const pace: StudyPace = u.studyPaceHours === 1 || u.studyPaceHours === 2 ? u.studyPaceHours : 3;
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none", pace };
 }
 
 /* ---------- recovery codes: shown once, only a salted hash is stored ---------- */
@@ -267,8 +272,8 @@ const certOut = z.object({
 
 export const Actions = {
   register: defineAction({
-    description: "Creates a new account with name, email and password, logs the user in with their own empty progress, and returns a one-time recovery code to save for forgot-password resets.",
-    request: z.object({ name: z.string().trim().min(2, "Write your name (at least 2 letters).").max(60), email: emailSchema, password: passwordSchema }),
+    description: "Creates a new account with name, email, password and study pace (1, 2 or 3+ hours a day; default 3), logs the user in with their own empty progress, and returns a one-time recovery code to save for forgot-password resets.",
+    request: z.object({ name: z.string().trim().min(2, "Write your name (at least 2 letters).").max(60), email: emailSchema, password: passwordSchema, pace: paceSchema.default(3) }),
     response: registerResponse,
     async handler(db: Db, args) {
       const existing = await db.select().from(schema.users).where(eq(schema.users.email, args.email));
@@ -277,10 +282,12 @@ export const Actions = {
       const inserted = await db.insert(schema.users).values({
         name: args.name, email: args.email, passwordHash: await hashPassword(args.password),
         recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)),
-        recoveryCodeCreatedAt: new Date(), createdAt: new Date(),
+        recoveryCodeCreatedAt: new Date(), createdAt: new Date(), studyPaceHours: args.pace,
       }).returning().catch(() => { throw new Error("This email is already registered. Please login instead."); });
       const user = inserted[0];
       if (!user) throw new Error("Could not create your account. Try again.");
+      await db.insert(schema.trackerSettings).values({ userId: user.id, dailyTargetMinutes: PACE_TARGET_MINUTES[args.pace], startDate: null })
+        .onConflictDoUpdate({ target: schema.trackerSettings.userId, set: { dailyTargetMinutes: PACE_TARGET_MINUTES[args.pace] } });
       const token = await createSession(db, user.id);
       return { token, user: publicUser(user), recoveryCode };
     },
@@ -551,7 +558,7 @@ export const Actions = {
         terminalDoneIds: terminalProgress.filter((p) => p.done === 1).map((p) => p.missionId),
         badges: badgeRows.map((b) => ({ badgeId: b.badgeId, earnedAt: b.earnedAt.toISOString() })),
         notes: notes.map((n) => ({ id: n.id, text: n.text, created_at: n.createdAt.toISOString() })),
-        settings: { dailyTargetMinutes: settings?.dailyTargetMinutes ?? 210, startDate: settings?.startDate ?? null },
+        settings: { dailyTargetMinutes: PACE_TARGET_MINUTES[publicUser(user).pace], startDate: settings?.startDate ?? null },
         xpTotal: xpRows.reduce((sum, r) => sum + r.xp, 0),
         xpEvents: xpRows.map((r) => ({ eventKey: r.eventKey, kind: r.kind, xp: r.xp, backfilled: r.backfilled === 1, createdAt: r.createdAt.toISOString() })),
         bossResults: bossRows.map((r) => ({ week: r.week, bestScore: r.bestScore, lastScore: r.lastScore, attempts: r.attempts, passedAt: r.passedAt ? r.passedAt.toISOString() : null })),
@@ -653,6 +660,20 @@ export const Actions = {
       await db.insert(schema.trackerSettings).values({ userId: user.id, dailyTargetMinutes: args.dailyTargetMinutes, startDate: args.startDate })
         .onConflictDoUpdate({ target: schema.trackerSettings.userId, set: { dailyTargetMinutes: args.dailyTargetMinutes, startDate: args.startDate } });
       return { ok: true };
+    },
+  }),
+
+  setStudyPace: defineAction({
+    description: "Changes the logged-in user's study pace (1, 2 or 3+ hours a day) and syncs the daily target minutes to match.",
+    request: z.object({ token: tokenSchema, pace: paceSchema }),
+    response: z.object({ ok: z.literal(true), pace: paceSchema, dailyTargetMinutes: z.number() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      await db.update(schema.users).set({ studyPaceHours: args.pace }).where(eq(schema.users.id, user.id));
+      const dailyTargetMinutes = PACE_TARGET_MINUTES[args.pace];
+      await db.insert(schema.trackerSettings).values({ userId: user.id, dailyTargetMinutes, startDate: null })
+        .onConflictDoUpdate({ target: schema.trackerSettings.userId, set: { dailyTargetMinutes } });
+      return { ok: true as const, pace: args.pace, dailyTargetMinutes };
     },
   }),
 
