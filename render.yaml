@@ -2,21 +2,6 @@
 # Database: Neon free Postgres. Set DATABASE_URL in the Render dashboard.
 services:
   - type: web
-    name: soc-study-tracker
-    runtime: docker
-    plan: free
-    region: singapore
-    rootDir: deploy
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    healthCheckPath: /healthz
-    autoDeploy: true
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: NODE_ENV
-        value: production
-  - type: web
     name: socshield-academy
     runtime: docker
     plan: free
