@@ -71,7 +71,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "course", label: "Course", desc: "All 99 lessons, week by week", glyph: "📚" },
@@ -81,6 +81,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories", glyph: "🏅" },
   { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates", glyph: "🎓" },
+  { key: "verify", label: "Verify Certificate", desc: "Check a certificate ID is real", glyph: "✅" },
   { key: "leaderboard", label: "Leaderboard", desc: "Top learners by XP", glyph: "🏆" },
   { key: "challenge", label: "Daily", desc: "5 questions every day, keep your streak", glyph: "⚡" },
   { key: "core", label: "Core", desc: "Key topics and free resources", glyph: "🎯" },
@@ -1422,6 +1423,10 @@ export function App() {
 
         {data && tab === "certificates" && (
           <CertificatesTab token={token} onNotice={setNotice} />
+        )}
+
+        {data && tab === "verify" && (
+          <VerifyCertificate />
         )}
 
         {data && tab === "leaderboard" && (
@@ -3250,6 +3255,7 @@ function LoggedOutShell(props: {
 }) {
   const verifyId = new URLSearchParams(window.location.search).get("verify") ?? undefined;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showVerify, setShowVerify] = useState(Boolean(verifyId));
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
@@ -3260,7 +3266,8 @@ function LoggedOutShell(props: {
   }, [menuOpen]);
   const pickSection = (key: Tab) => {
     setMenuOpen(false);
-    if (key === "course") props.onAuthView(null);
+    if (key === "course") { setShowVerify(false); props.onAuthView(null); }
+    else if (key === "verify") { setShowVerify(true); props.onAuthView(null); setTimeout(() => document.getElementById("verify-certificate")?.scrollIntoView({ behavior: "smooth" }), 50); }
     else requireLogin(NAV.find((n) => n.key === key)?.label ?? "This section");
   };
   const requireLogin = (what: string) =>
@@ -3308,7 +3315,7 @@ function LoggedOutShell(props: {
                       return (
                         <li key={item.key}>
                           <button type="button"
-                            aria-label={`${item.label}: ${item.desc}${item.key === "course" ? "" : ". Login to open"}`}
+                            aria-label={`${item.label}: ${item.desc}${item.key === "course" || item.key === "verify" ? "" : ". Login to open"}`}
                             aria-current={current ? "page" : undefined}
                             onClick={() => pickSection(item.key)}
                             className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left ${current ? "bg-[var(--surface-2)]" : ""}`}>
@@ -3319,7 +3326,7 @@ function LoggedOutShell(props: {
                             </span>
                             {current ? (
                               <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)]">You are here</span>
-                            ) : item.key !== "course" ? (
+                            ) : item.key !== "course" && item.key !== "verify" ? (
                               <LockIcon className="h-4 w-4 shrink-0 text-[var(--dim)]" />
                             ) : (
                               <span aria-hidden="true" className="shrink-0 text-lg text-[var(--dim)]">›</span>
@@ -3361,7 +3368,7 @@ function LoggedOutShell(props: {
             {props.authMessage && (
               <p role="status" className="rounded-xl bg-[var(--surface)] px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]">{props.authMessage}</p>
             )}
-            <VerifyCertificate initialId={verifyId} />
+            {showVerify && <div id="verify-certificate"><VerifyCertificate initialId={verifyId} /></div>}
             <div className="relative overflow-hidden rounded-3xl ring-1 ring-[var(--border)]">
               <img src={heroSoc} alt="Illustration of a SOC analyst watching security dashboards next to a glowing shield protecting connected devices"
                 className="h-[24rem] w-full object-cover sm:h-96" />
