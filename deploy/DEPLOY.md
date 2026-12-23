@@ -26,9 +26,9 @@ Browser ──► Render web service (Docker: oven/bun)
 4. Keep this string private — it is your database password. You will paste it
    into Render in Step 3. Never commit it to GitHub.
 
-You do **not** need to create any tables. The app creates all 21 tables
+You do **not** need to create any tables. The app creates all 22 tables
 automatically on first boot (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`, safe every boot).
-Certificates, leaderboard, avatars, the daily challenge, the SOC Mission game, the weekly Hackathon Challenge and the Pro Hackathon (3-phase SOC loop, `pro_hackathon_results`) need no extra setup.
+Certificates, leaderboard, avatars, the daily challenge, the SOC Mission game, the weekly Hackathon Challenge the Pro Hackathon (3-phase SOC loop, `pro_hackathon_results`) and the AI Tutor chatbot need no extra setup (the tutor works offline until you add a free Gemini key, below).
 
 ## Step 2 — Put this code on GitHub
 
@@ -106,6 +106,7 @@ bun run typecheck
   code shown at registration. The email reply is identical whether or not
   the email has an account, so it cannot be used to probe registered emails.
 - `BREVO_API_KEY` lives only in Render's environment settings — never in Git.
+- `GEMINI_API_KEY` (AI Tutor) lives only in Render's environment settings — never in Git or chat. Tutor questions/answers are not stored; only a per-user daily count (`ai_tutor_usage`, max 30/day) is kept.
 
 
 ## Email password reset with Brevo (free, ~5 minutes)
@@ -144,3 +145,32 @@ Notes:
 - With a free-mail sender (Gmail etc.), Brevo may rewrite the From address
   to an `@brevosend.com` address; that is normal. A custom domain with
   SPF/DKIM authentication (Brevo → Domains) improves inbox delivery later.
+
+## AI Tutor with Google Gemini (free, ~3 minutes)
+
+The floating 🤖 AI Tutor works with **no setup**: without a key it answers
+from a built-in offline knowledge base (common SOC topics, simple English)
+and shows an "Offline tutor" badge. Add a free Gemini key and it answers
+any SOC doubt with real AI ("AI live" badge). If the API ever fails, it
+falls back to the offline tutor automatically — nothing breaks.
+
+1. Go to **https://aistudio.google.com** → sign in with a Google account.
+2. Click **Get API key** → **Create API key** → copy the key.
+3. **Paste it into Render only:** Render dashboard → your
+   `socshield-academy` service → **Environment** → **Edit** → add:
+   - `GEMINI_API_KEY` = the key from step 2
+   - `GEMINI_MODEL` = `gemini-2.0-flash` (optional; change later if Google
+     releases a newer flash model)
+
+   Click **Save, rebuild, and deploy**. Never paste the API key into Git,
+   chat, or code — only into Render's Environment tab.
+4. **Test it:** open the site → login → tap **🤖 AI Tutor** → ask
+   "What is SIEM?" The badge should say **✨ AI live**.
+
+Notes:
+
+- Login is required to chat (logged-out visitors see a login prompt), and
+  each user gets **30 tutor questions per day** to protect the free quota.
+- The tutor is instructed to use very simple English, stay on SOC/cyber/IT
+  career topics, and refuse help cheating in live exams/assessments.
+- Questions and answers are **not stored** in the database.

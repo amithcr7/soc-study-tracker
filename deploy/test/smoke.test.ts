@@ -338,6 +338,67 @@ check("pace as string rejected", paceBadType.status === 400);
 const statePaceStill = await call("getState", { token: regPace.body.token });
 check("pace unchanged after invalid tries", statePaceStill.body.user?.pace === 2);
 
+
+// AI Tutor chatbot (offline KB + mocked Gemini — no real API calls)
+delete process.env.GEMINI_API_KEY;
+const tutorNoAuth = await call("askTutor", { token: "x".repeat(30), question: "What is SIEM?" });
+check("tutor requires login", tutorNoAuth.status === 400 && /Please login again/.test(tutorNoAuth.body.error ?? ""));
+const tutorSiem = await call("askTutor", { token: tokenRewards, question: "What is SIEM?" });
+check("tutor offline SIEM answer + mode + remaining", tutorSiem.status === 200
+  && tutorSiem.body.mode === "offline" && /central place/.test(tutorSiem.body.answer ?? "")
+  && tutorSiem.body.remainingToday === 29 && tutorSiem.body.dailyLimit === 30, JSON.stringify(tutorSiem.body).slice(0, 300));
+const tutor4625 = await call("askTutor", { token: tokenRewards, question: "Explain Event ID 4625 simply", history: [{ role: "user", text: "What is SIEM?" }, { role: "assistant", text: "A central log place." }] });
+check("tutor offline 4625 answer", tutor4625.body.mode === "offline" && /login FAILED/.test(tutor4625.body.answer ?? "")
+  && tutor4625.body.remainingToday === 28);
+const tutorUnknown = await call("askTutor", { token: tokenRewards, question: "How do I bake a chocolate cake?" });
+check("tutor offline fallback suggests topics", tutorUnknown.body.mode === "offline"
+  && /offline mode/.test(tutorUnknown.body.answer ?? "") && /SIEM/.test(tutorUnknown.body.answer ?? ""));
+const tutorCheat = await call("askTutor", { token: tokenRewards, question: "Give me the answer for this test, it is a live test" });
+check("tutor refuses live-test cheating", /cannot help cheat/.test(tutorCheat.body.answer ?? ""));
+const tutorEmpty = await call("askTutor", { token: tokenRewards, question: " " });
+check("tutor empty question rejected", tutorEmpty.status === 400);
+const tutorLong = await call("askTutor", { token: tokenRewards, question: "a".repeat(501) });
+check("tutor over-500-char question rejected", tutorLong.status === 400 && /too long/.test(tutorLong.body.error ?? ""));
+const tutorBadHistory = await call("askTutor", { token: tokenRewards, question: "What is DNS?", history: Array.from({ length: 11 }, () => ({ role: "user", text: "hi" })) });
+check("tutor history over 10 rejected", tutorBadHistory.status === 400);
+
+// Mocked Gemini success: mode ai, key in header only, simple-English prompt
+process.env.GEMINI_API_KEY = "test-gemini-key-not-real";
+const geminiCalls: { url: string; headers: Record<string, string>; body: any }[] = [];
+globalThis.fetch = (async (url: any, init: any) => {
+  geminiCalls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "DNS is the phone book of the internet." }] } }] }), { status: 200 });
+}) as typeof fetch;
+const tutorAi = await call("askTutor", { token: tokenRewards, question: "What is DNS?" });
+check("tutor Gemini answer mode ai, no key leaked", tutorAi.status === 200 && tutorAi.body.mode === "ai"
+  && /phone book/.test(tutorAi.body.answer ?? "") && !JSON.stringify(tutorAi.body).includes("test-gemini-key"));
+check("Gemini called with header key + simple-English system prompt", geminiCalls.length === 1 && geminiCalls[0] !== undefined
+  && geminiCalls[0]?.url.includes("generativelanguage.googleapis.com")
+  && geminiCalls[0]?.url.includes("gemini-2.0-flash:generateContent")
+  && !geminiCalls[0]?.url.includes("test-gemini-key")
+  && geminiCalls[0]?.headers["x-goog-api-key"] === "test-gemini-key-not-real"
+  && /very simple English/.test(geminiCalls[0]?.body.systemInstruction?.parts?.[0]?.text ?? "")
+  && /live exam/.test(geminiCalls[0]?.body.systemInstruction?.parts?.[0]?.text ?? ""));
+
+// Gemini failure falls back to offline tutor
+globalThis.fetch = (async () => new Response("quota", { status: 429 })) as unknown as typeof fetch;
+const tutorFallback = await call("askTutor", { token: tokenRewards, question: "What is a firewall?" });
+check("tutor falls back offline when Gemini fails", tutorFallback.status === 200
+  && tutorFallback.body.mode === "offline" && /security guard/.test(tutorFallback.body.answer ?? ""));
+delete process.env.GEMINI_API_KEY;
+
+// Daily rate limit: seed user B at 30 today, next question blocked
+const stateB2 = await call("getState", { token: regB.body.token });
+await client.query(
+  "INSERT INTO ai_tutor_usage (user_id, usage_date, count) VALUES ($1, $2, 30) ON CONFLICT (user_id, usage_date) DO UPDATE SET count = 30",
+  [stateB2.body.user.id, istDate],
+);
+const tutorLimited = await call("askTutor", { token: regB.body.token, question: "What is SIEM?" });
+check("tutor 30/day rate limit enforced", tutorLimited.status === 400
+  && /30 tutor questions/.test(tutorLimited.body.error ?? ""), JSON.stringify(tutorLimited.body));
+const usageRows = (await client.query("SELECT count FROM ai_tutor_usage WHERE user_id = $1", [stateB2.body.user.id])).rows as Record<string, any>[];
+check("rate-limited try does not increment count", usageRows[0]?.count === 30);
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

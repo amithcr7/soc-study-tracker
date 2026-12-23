@@ -19,5 +19,13 @@ services:
         sync: false
       - key: BREVO_SENDER_EMAIL
         sync: false
+      # AI Tutor (optional): free Gemini key from Google AI Studio
+      # (aistudio.google.com -> Get API key). Paste only in Render ->
+      # Environment, never in Git/chat. Without it, the tutor answers
+      # from its built-in offline knowledge base. See DEPLOY.md.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
       - key: NODE_ENV
         value: production

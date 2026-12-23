@@ -180,6 +180,13 @@ CREATE TABLE IF NOT EXISTS pro_hackathon_results (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_pro_hackathon_score ON pro_hackathon_results (best_score);
+CREATE TABLE IF NOT EXISTS ai_tutor_usage (
+  user_id INTEGER NOT NULL,
+  usage_date TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, usage_date)
+);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_email_reset_codes_email ON email_reset_codes (email_hash, created_at);

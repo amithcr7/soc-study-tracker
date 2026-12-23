@@ -200,3 +200,12 @@ export const proHackathonResults = pgTable("pro_hackathon_results", {
   completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
   updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
 });
+
+/* AI Tutor daily rate limit: one row per user per day (IST date key).
+   Only the count is stored — questions and answers are never saved. */
+export const aiTutorUsage = pgTable("ai_tutor_usage", {
+  userId: integer("user_id").notNull(),
+  usageDate: text("usage_date").notNull(),
+  count: integer("count").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.usageDate] })]);

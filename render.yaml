@@ -18,5 +18,9 @@ services:
         sync: false
       - key: BREVO_SENDER_EMAIL
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
       - key: NODE_ENV
         value: production

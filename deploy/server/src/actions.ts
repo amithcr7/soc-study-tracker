@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "./db";
 import * as schema from "./schema";
+import { askGemini, offlineTutorAnswer, TUTOR_DAILY_LIMIT } from "./tutor";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -581,6 +582,7 @@ export const Actions = {
       await db.delete(schema.missionResults).where(eq(schema.missionResults.userId, uid));
       await db.delete(schema.hackathonResults).where(eq(schema.hackathonResults.userId, uid));
       await db.delete(schema.proHackathonResults).where(eq(schema.proHackathonResults.userId, uid));
+      await db.delete(schema.aiTutorUsage).where(eq(schema.aiTutorUsage.userId, uid));
       await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, uid));
       const emailHash = await sha256Hex(user.email);
       await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
@@ -1215,6 +1217,49 @@ export const Actions = {
         score: args.score, grade, bestScore, bestGrade, attempts,
         firstCompletion: !existing, xpAwarded, leaderboard: board, myRank, totalPlayers,
       };
+    },
+  }),
+  askTutor: defineAction({
+    description: "AI Tutor chatbot: answers SOC/cyber doubts in very simple English. Uses Google Gemini when GEMINI_API_KEY is set on the server; otherwise (or if the API fails) answers from a built-in offline knowledge base. Login required, max 30 questions per user per day (IST), question max 500 characters. Questions/answers are not stored.",
+    request: z.object({
+      token: tokenSchema,
+      question: z.string().trim().min(2, "Write your question first.").max(500, "Question is too long. Keep it under 500 characters."),
+      history: z.array(z.object({
+        role: z.enum(["user", "assistant"]),
+        text: z.string().trim().min(1).max(1000),
+      })).max(10).default([]),
+    }),
+    response: z.object({
+      answer: z.string(), mode: z.enum(["ai", "offline"]),
+      remainingToday: z.number(), dailyLimit: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const today = istToday();
+      // Atomic daily counter: insert 1, or increment only while under the
+      // limit. No row back = limit already reached.
+      const counted = await db.insert(schema.aiTutorUsage).values({
+        userId: user.id, usageDate: today, count: 1, updatedAt: new Date(),
+      }).onConflictDoUpdate({
+        target: [schema.aiTutorUsage.userId, schema.aiTutorUsage.usageDate],
+        set: { count: sql`${schema.aiTutorUsage.count} + 1`, updatedAt: new Date() },
+        where: sql`${schema.aiTutorUsage.count} < ${TUTOR_DAILY_LIMIT}`,
+      }).returning();
+      const used = counted[0]?.count;
+      if (used == null) {
+        throw new Error(`You used all ${TUTOR_DAILY_LIMIT} tutor questions for today. Come back tomorrow, or revise today's lesson in the Course tab.`);
+      }
+      let answer: string;
+      let mode: "ai" | "offline";
+      try {
+        answer = await askGemini(args.question, args.history);
+        mode = "ai";
+      } catch {
+        // No key, API down, timeout, blocked reply: offline tutor answers.
+        answer = offlineTutorAnswer(args.question);
+        mode = "offline";
+      }
+      return { answer, mode, remainingToday: Math.max(0, TUTOR_DAILY_LIMIT - used), dailyLimit: TUTOR_DAILY_LIMIT };
     },
   }),
 };

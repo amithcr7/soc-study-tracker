@@ -189,7 +189,8 @@ drizzle/           SQL migrations (0001–0006)
 + `daily_challenge_state` (daily 5-question challenge, streak, freezes),
 `mission_results` (SOC Mission game best score/grade per mission),
 `hackathon_results` (weekly Hackathon best score per week, Monday IST reset),
-`pro_hackathon_results` (Pro Hackathon all-time best score/grade/time).
+`pro_hackathon_results` (Pro Hackathon all-time best score/grade/time),
+`ai_tutor_usage` (AI Tutor daily question count per user — questions/answers are never stored).
 Avatar + frame live on the `users` row.
 
 ---
@@ -219,6 +220,14 @@ Avatar + frame live on the `users` row.
    matrix True Positives 35% + False Positive Reduction 25% + Speed
    MTTD/MTTR 25% + MITRE/Remediation 15% = /1000, all-time leaderboard,
    XP once on first finish, +2 badges.
+7. Tap the floating **🤖 AI Tutor** button anytime and ask SOC doubts in
+   simple English (suggested-question chips, typing indicator, clear chat).
+   Login required, 30 questions/user/day. With a free `GEMINI_API_KEY`
+   set on the server it answers with Google Gemini AI; without a key (or
+   if the API fails) a built-in offline tutor answers common SOC topics
+   (SIEM, MITRE, 4624/4625, ports, DNS, Sigma/YARA, SPL/KQL, interviews…)
+   and the chat shows an "AI live" / "Offline tutor" badge. It refuses to
+   help cheat in live exams/assessments. See DEPLOY.md for the free key.
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*

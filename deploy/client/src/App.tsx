@@ -51,6 +51,7 @@ import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChalle
 import { BrandLockup } from "./logo";
 import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
+import { AiTutor } from "./tutor";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -1548,8 +1549,10 @@ export function App() {
               className="py-1 text-sm font-semibold text-[var(--dim)]">Logout</button>
           </nav>
           {data && <p className="mt-3 text-sm text-[var(--dim)]">Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> ({data.user.email}) — your progress is yours only.</p>}
-        </div>
+          <AiTutor token={token} userName={data?.user.name} />
+    </div>
       </footer>
+      <AiTutor token={token} userName={data?.user.name} />
     </div>
   );
 }
@@ -3495,8 +3498,10 @@ function LoggedOutShell(props: {
             <button type="button" aria-label="Footer: forgot password" onClick={() => props.onAuthView("forgot")} className="py-1 text-sm font-semibold text-[var(--dim)]">Forgot password?</button>
             <button type="button" aria-label="Footer: course preview" onClick={() => props.onAuthView(null)} className="py-1 text-sm font-semibold text-[var(--dim)]">Course preview</button>
           </nav>
-        </div>
+          <AiTutor token={null} onLogin={() => props.onAuthView("login", "🤖 Login to ask the AI Tutor your SOC doubts in simple English.")} />
+    </div>
       </footer>
+      <AiTutor token={null} onLogin={() => props.onAuthView("login", "🤖 Login to ask the AI Tutor your SOC doubts in simple English.")} />
     </div>
   );
 }
