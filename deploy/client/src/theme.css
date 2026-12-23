@@ -1,0 +1,235 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+/* Safe-area utilities (were provided by the tailwindcss-safe-area plugin
+   in the Muse Space build; plain CSS here so the build is standalone). */
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #e3e9f2;
+  --text: #0e1626;
+  --dim: #55637a;
+  --border: #d3dbe8;
+  --accent: #0891b2;
+  --on-accent: #ffffff;
+  --amber: #b45309;
+  --green: #15803d;
+  --red: #dc2626;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1220;
+    --surface: #121c2e;
+    --surface-2: #1a2740;
+    --text: #e8eef8;
+    --dim: #93a3bd;
+    --border: #26344f;
+    --accent: #22d3ee;
+    --on-accent: #06222b;
+    --amber: #f59e0b;
+    --green: #4ade80;
+    --red: #f87171;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+/* Interactive layer: confetti, flip cards, pop-in, shake, pulse */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 50;
+}
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  animation-name: confetti-fall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+}
+.flip-scene { perspective: 900px; }
+.flip-inner {
+  display: block;
+  position: relative;
+  height: 190px;
+  transform-style: preserve-3d;
+  transition: transform 550ms cubic-bezier(0.2, 0.7, 0.3, 1.2);
+}
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1.25rem;
+  padding: 1rem;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back { transform: rotateY(180deg); }
+.pop-in { animation: pop-in 350ms ease both; }
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.shake { animation: shake 400ms ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  55% { transform: translateX(5px); }
+  80% { transform: translateX(-3px); }
+}
+.pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-layer { display: none; }
+  .pop-in, .shake, .pulse-dot { animation: none; }
+  .flip-inner { transition: none; }
+}
+
+/* Gamification animations: XP bar, floating +XP, flame, boss, unlock */
+.xp-bar-fill {
+  background: linear-gradient(90deg, #f59e0b, #facc15, #4ade80);
+  background-size: 200% 100%;
+  transition: width 900ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: xp-shimmer 2.4s linear infinite;
+}
+@keyframes xp-shimmer {
+  from { background-position: 0% 0; }
+  to { background-position: 200% 0; }
+}
+.xp-float-layer {
+  position: fixed;
+  right: 1rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.xp-float {
+  display: inline-block;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: #b45309;
+  color: #fff7e0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: 0 8px 24px rgba(180, 83, 9, 0.45);
+  opacity: 0;
+  animation: xp-float-up 2.6s ease forwards;
+}
+.xp-float-label { font-family: var(--font-sans); font-weight: 600; font-size: 0.8rem; opacity: 0.9; }
+@keyframes xp-float-up {
+  0% { opacity: 0; transform: translateY(14px) scale(0.9); }
+  12% { opacity: 1; transform: translateY(0) scale(1.06); }
+  22% { transform: translateY(-4px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-52px) scale(0.98); }
+}
+.flame {
+  display: inline-block;
+  transform-origin: 50% 85%;
+  animation: flame-flicker 0.9s ease-in-out infinite alternate;
+}
+@keyframes flame-flicker {
+  from { transform: scale(1) rotate(-3deg); }
+  to { transform: scale(1.14) rotate(3deg); }
+}
+.level-bounce { display: inline-block; animation: level-bounce 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes level-bounce {
+  0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.unlock-shackle { display: inline-block; animation: unlock-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes unlock-pop {
+  0% { transform: scale(0.4) rotate(-16deg); opacity: 0; }
+  55% { transform: scale(1.22) rotate(8deg); opacity: 1; }
+  75% { transform: scale(0.95) rotate(-4deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.boss-idle { animation: boss-bob 2.2s ease-in-out infinite; }
+@keyframes boss-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.boss-hit { animation: boss-hit 0.45s ease; }
+@keyframes boss-hit {
+  0% { transform: translateX(0) scale(1); filter: brightness(1); }
+  30% { transform: translateX(-7px) scale(0.94) rotate(-4deg); filter: brightness(2.2); }
+  60% { transform: translateX(5px) rotate(3deg); }
+  100% { transform: translateX(0) scale(1); filter: brightness(1); }
+}
+.boss-cta { animation: boss-cta-pulse 1.6s ease-in-out infinite; }
+@keyframes boss-cta-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+.quest-card { animation: pop-in 350ms ease both; }
+main section { animation: page-in 280ms ease both; }
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-bar-fill, .flame, .boss-idle, .boss-cta, .quest-card, main section { animation: none; }
+  .xp-float { animation-duration: 0.01s; }
+  .level-bounce, .unlock-shackle, .boss-hit { animation: none; }
+}

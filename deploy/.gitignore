@@ -1,0 +1,8 @@
+node_modules/
+client/dist/
+.env
+*.db
+*.db-shm
+*.db-wal
+.tsbuildinfo*
+client/src/assets/*.webp

@@ -1,0 +1,118 @@
+import { integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+
+/* Multi-user accounts (Postgres port of the original SQLite schema).
+   Every progress table carries user_id; real users always have id >= 1.
+   Timestamps are timestamptz; the app always writes explicit Date values. */
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  /* Salted PBKDF2 hash of the one-time recovery code; null for accounts
+     created before recovery codes existed (they create one from Profile). */
+  recoveryCodeHash: text("recovery_code_hash"),
+  recoveryCodeCreatedAt: ts("recovery_code_created_at"),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const authSessions = pgTable("auth_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: integer("user_id").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const loginAttempts = pgTable("login_attempts", {
+  emailHash: text("email_hash").primaryKey(),
+  fails: integer("fails").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/* Failed forgot-password tries, tracked by hashed email like loginAttempts. */
+export const passwordResetAttempts = pgTable("password_reset_attempts", {
+  emailHash: text("email_hash").primaryKey(),
+  fails: integer("fails").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const studySessions = pgTable("study_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().default(0),
+  date: text("date").notNull(),
+  minutes: integer("minutes").notNull(),
+  kind: text("kind", { enum: ["learn", "lab", "revise"] }).notNull(),
+  topic: text("topic").notNull().default(""),
+  note: text("note").notNull().default(""),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const topicProgress = pgTable("topic_progress", {
+  userId: integer("user_id").notNull().default(0),
+  topicId: text("topic_id").notNull(),
+  done: integer("done").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.topicId] })]);
+
+export const studyNotes = pgTable("study_notes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().default(0),
+  text: text("text").notNull(),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+export const trackerSettings = pgTable("tracker_settings", {
+  userId: integer("user_id").primaryKey(),
+  dailyTargetMinutes: integer("daily_target_minutes").notNull().default(210),
+  startDate: text("start_date"),
+});
+
+export const terminalProgress = pgTable("terminal_progress", {
+  userId: integer("user_id").notNull().default(0),
+  missionId: text("mission_id").notNull(),
+  done: integer("done").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.missionId] })]);
+
+export const earnedBadges = pgTable("earned_badges", {
+  userId: integer("user_id").notNull().default(0),
+  badgeId: text("badge_id").notNull(),
+  earnedAt: ts("earned_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.badgeId] })]);
+
+export const xpEvents = pgTable("xp_events", {
+  userId: integer("user_id").notNull().default(0),
+  eventKey: text("event_key").notNull(),
+  kind: text("kind").notNull(),
+  xp: integer("xp").notNull(),
+  backfilled: integer("backfilled").notNull().default(0),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.eventKey] })]);
+
+export const bossResults = pgTable("boss_results", {
+  userId: integer("user_id").notNull().default(0),
+  week: integer("week").notNull(),
+  bestScore: integer("best_score").notNull().default(0),
+  lastScore: integer("last_score").notNull().default(0),
+  attempts: integer("attempts").notNull().default(0),
+  passedAt: ts("passed_at"),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.week] })]);
+
+export const dailyQuests = pgTable("daily_quests", {
+  userId: integer("user_id").notNull().default(0),
+  questDate: text("quest_date").notNull(),
+  questId: text("quest_id").notNull(),
+  completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.questDate] })]);
+
+export const bossSeenQuestions = pgTable("boss_seen_questions", {
+  userId: integer("user_id").notNull().default(0),
+  questionId: text("question_id").notNull(),
+  week: integer("week").notNull(),
+  seenAt: ts("seen_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.questionId] })]);

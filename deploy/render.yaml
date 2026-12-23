@@ -1,0 +1,16 @@
+# Render Blueprint — one free web service (Docker) serving the React
+# client + API. The database lives on Neon (free Postgres); set
+# DATABASE_URL in the Render dashboard (sync: false = never committed).
+services:
+  - type: web
+    name: soc-study-tracker
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
