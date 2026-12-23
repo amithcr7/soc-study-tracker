@@ -26,9 +26,9 @@ Browser ──► Render web service (Docker: oven/bun)
 4. Keep this string private — it is your database password. You will paste it
    into Render in Step 3. Never commit it to GitHub.
 
-You do **not** need to create any tables. The app creates all 20 tables
+You do **not** need to create any tables. The app creates all 21 tables
 automatically on first boot (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`, safe every boot).
-Certificates, leaderboard, avatars, the daily challenge, the SOC Mission game and the Hackathon Challenge need no extra setup.
+Certificates, leaderboard, avatars, the daily challenge, the SOC Mission game, the weekly Hackathon Challenge and the Pro Hackathon (3-phase SOC loop, `pro_hackathon_results`) need no extra setup.
 
 ## Step 2 — Put this code on GitHub
 

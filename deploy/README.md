@@ -188,7 +188,8 @@ drizzle/           SQL migrations (0001–0006)
 `certificates` (issued weekly/level/final certificates), `daily_challenges`
 + `daily_challenge_state` (daily 5-question challenge, streak, freezes),
 `mission_results` (SOC Mission game best score/grade per mission),
-`hackathon_results` (weekly Hackathon best score per week, Monday IST reset).
+`hackathon_results` (weekly Hackathon best score per week, Monday IST reset),
+`pro_hackathon_results` (Pro Hackathon all-time best score/grade/time).
 Avatar + frame live on the `users` row.
 
 ---
@@ -199,7 +200,7 @@ Avatar + frame live on the `users` row.
 2. Study with the **Today** mission: 90 min Learn + 90 min Lab + 30 min Revise.
 3. Finish all lessons in a week → take the **Knowledge Check** → score
    **80% (16/20)** to earn the badge and unlock the next week.
-4. Do the **Daily Quest**, earn **XP**, level up, and collect all **43 badges**.
+4. Do the **Daily Quest**, earn **XP**, level up, and collect all **45 badges**.
 5. Practise anytime in **Practice** and **Terminal** (always open).
 6. Earn **certificates** (weekly, level, final — printable PDF + public
    verify ID), climb the **Leaderboard**, pick a defender **avatar** in
@@ -207,7 +208,17 @@ Avatar + frame live on the `users` row.
    and stop attacks in **SOC Missions** (8 incident missions, one-by-one
    unlock, timer, attacker health, incident report, grade S/A/B/C), and
    race the weekly **Hackathon Challenge** (30-min mixed run, /1000,
-   weekly leaderboard, Monday reset, XP once per week).
+   weekly leaderboard, Monday reset, XP once per week), and play the
+   **Pro Hackathon** (Hackathon page → Pro tab): a 3-phase SOC loop —
+   Phase 1 detection engineering (write Sigma/SPL/KQL/YARA/Python from
+   noisy logs), Phase 2 broken-playbook debugging (noisy SIEM, hanging
+   regex, crashing threat-intel script, broad rule), Phase 3 live attack
+   injection/IR (brute force→lateral movement, DNS tunnelling, ransomware
+   C2). Duration 45 min / 2 h / 4 h, pause-safe timer, forgiving pattern
+   validators with partial credit (user code is never executed), scoring
+   matrix True Positives 35% + False Positive Reduction 25% + Speed
+   MTTD/MTTR 25% + MITRE/Remediation 15% = /1000, all-time leaderboard,
+   XP once on first finish, +2 badges.
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*

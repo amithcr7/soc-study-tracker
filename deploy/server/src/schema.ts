@@ -188,3 +188,15 @@ export const hackathonResults = pgTable("hackathon_results", {
   completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
   updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [primaryKey({ columns: [t.userId, t.weekKey] })]);
+
+/* Pro Hackathon (3-phase SOC loop): all-time best per user.
+   XP paid once on first completion via xp_events key pro-hackathon:first. */
+export const proHackathonResults = pgTable("pro_hackathon_results", {
+  userId: integer("user_id").primaryKey(),
+  bestScore: integer("best_score").notNull().default(0),
+  bestGrade: text("best_grade").notNull().default("C"),
+  attempts: integer("attempts").notNull().default(0),
+  bestTimeSeconds: integer("best_time_seconds"),
+  completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+});

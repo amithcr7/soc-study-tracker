@@ -564,6 +564,8 @@ export function App() {
         socMissionsCompleted: data?.missionResults?.length ?? 0,
         hackathonWeeks: data?.hackathon?.weeksPlayed ?? 0,
         hackathonBest: data?.hackathon?.bestScore ?? 0,
+        proHackathonAttempts: data?.proHackathon?.attempts ?? 0,
+        proHackathonBest: data?.proHackathon?.bestScore ?? 0,
         persisted: persistedBadges,
       }),
     [doneSet, data, sessions, bossPassedWeeks, persistedBadges],

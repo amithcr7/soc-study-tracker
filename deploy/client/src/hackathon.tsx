@@ -4,6 +4,7 @@ import { api } from "./api";
 import { MISSIONS } from "./missions";
 import { bossQuestions } from "./boss";
 import { AvatarBadge } from "./rewards";
+import { ProHackathonTab } from "./pro-hackathon";
 
 /* Hackathon Challenge: one timed run every week (resets Monday, India time).
    20 challenges = 8 SOC mission decisions + 8 quiz questions (Knowledge
@@ -130,7 +131,7 @@ function useCountdown(resetAt: string | undefined): string {
   return `${d}d ${h}h ${m}m ${s}s`;
 }
 
-export function HackathonTab(props: { token: string; name: string; onNotice: (m: string) => void; onChanged: () => void }) {
+function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: string) => void; onChanged: () => void }) {
   const queryClient = useQueryClient();
   const q = useQuery({ queryKey: ["hackathon", props.token], queryFn: () => api.getHackathon({ token: props.token }) });
   const countdown = useCountdown(q.data?.resetAt);
@@ -345,5 +346,24 @@ export function HackathonTab(props: { token: string; name: string; onNotice: (m:
         </>
       )}
     </section>
+  );
+}
+
+export function HackathonTab(props: { token: string; name: string; onNotice: (m: string) => void; onChanged: () => void }) {
+  const [mode, setMode] = useState<"weekly" | "pro">("weekly");
+  return (
+    <div className="mt-6">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hackathon mode">
+        <button type="button" role="tab" aria-selected={mode === "weekly"} onClick={() => setMode("weekly")}
+          className={`min-h-12 rounded-full px-5 py-3 font-bold ring-1 ${mode === "weekly" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-transparent" : "ring-[var(--border)]"}`}>
+          🏁 Weekly Hackathon
+        </button>
+        <button type="button" role="tab" aria-selected={mode === "pro"} onClick={() => setMode("pro")}
+          className={`min-h-12 rounded-full px-5 py-3 font-bold ring-1 ${mode === "pro" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-transparent" : "ring-[var(--border)]"}`}>
+          🏆 Pro Hackathon · 3-Phase SOC Loop
+        </button>
+      </div>
+      {mode === "weekly" ? <WeeklyHackathonTab {...props} /> : <ProHackathonTab {...props} />}
+    </div>
   );
 }

@@ -291,6 +291,33 @@ check("hackathon score over 1000 rejected", hackBad.status === 400);
 const stateHack = await call("getState", { token: tokenRewards });
 check("getState hackathon summary", stateHack.body.hackathon?.weeksPlayed === 1 && stateHack.body.hackathon?.bestScore === 920);
 
+// Pro Hackathon (3-phase SOC loop)
+const pro0 = await call("getProHackathon", { token: tokenRewards });
+check("pro hackathon starts empty", pro0.body.myBest === null && pro0.body.totalPlayers === 0, JSON.stringify(pro0.body));
+const xpBeforePro = (await call("getState", { token: tokenRewards })).body.xpTotal;
+const pro1 = await call("submitProHackathon", { token: tokenRewards, score: 940, timeSeconds: 2400, durationMinutes: 45 });
+check("pro grade S awards 500 XP once, rank 1", pro1.body.grade === "S" && pro1.body.xpAwarded === 500
+  && pro1.body.firstCompletion === true && pro1.body.myRank === 1, JSON.stringify(pro1.body).slice(0, 300));
+const proReplay = await call("submitProHackathon", { token: tokenRewards, score: 700, timeSeconds: 3000, durationMinutes: 120 });
+check("pro replay pays 0 XP, best kept, attempts 2", proReplay.body.xpAwarded === 0
+  && proReplay.body.bestScore === 940 && proReplay.body.bestGrade === "S"
+  && proReplay.body.attempts === 2 && proReplay.body.firstCompletion === false, JSON.stringify(proReplay.body).slice(0, 300));
+const xpAfterPro = (await call("getState", { token: tokenRewards })).body.xpTotal;
+check("pro XP added exactly once", xpAfterPro === xpBeforePro + 500, `${xpBeforePro} -> ${xpAfterPro}`);
+const proB = await call("submitProHackathon", { token: regB.body.token, score: 810, timeSeconds: 3600, durationMinutes: 240 });
+check("pro second player rank 2, grade A 400 XP", proB.body.myRank === 2 && proB.body.grade === "A"
+  && proB.body.xpAwarded === 400 && proB.body.totalPlayers === 2, JSON.stringify(proB.body).slice(0, 300));
+const proBoard = await call("getProHackathon", { token: tokenRewards });
+check("pro leaderboard sorted, no emails", proBoard.body.leaderboard?.[0]?.score === 940
+  && proBoard.body.leaderboard?.[1]?.score === 810
+  && !JSON.stringify(proBoard.body).includes("@example.com"));
+const proBad = await call("submitProHackathon", { token: tokenRewards, score: 1001, timeSeconds: 60, durationMinutes: 45 });
+check("pro score over 1000 rejected", proBad.status === 400);
+const proBadDur = await call("submitProHackathon", { token: tokenRewards, score: 500, timeSeconds: 60, durationMinutes: 60 });
+check("pro invalid duration rejected", proBadDur.status === 400);
+const statePro = await call("getState", { token: tokenRewards });
+check("getState pro hackathon summary", statePro.body.proHackathon?.attempts === 2 && statePro.body.proHackathon?.bestScore === 940);
+
 
 // Study pace: register choice, default, change, invalid
 check("register without pace defaults to 3+ hours", regA.body.user?.pace === 3, JSON.stringify(regA.body.user));

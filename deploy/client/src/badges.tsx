@@ -34,6 +34,8 @@ export interface BadgeInput {
   socMissionsCompleted?: number;
   hackathonWeeks?: number;
   hackathonBest?: number;
+  proHackathonAttempts?: number;
+  proHackathonBest?: number;
   /** badgeId -> ISO date, from the server */
   persisted: Map<string, string>;
 }
@@ -207,6 +209,16 @@ function rawBadges(input: BadgeInput): RawBadge[] {
       id: "hackathon-s", name: "Hackathon Champion", glyph: "👑", tier: "gold",
       group: "Hackathon", current: Math.min(input.hackathonBest ?? 0, 900), total: 900, unit: "best score",
       how: "Score 900/1000 (Grade S) in a Hackathon Challenge.",
+    },
+    {
+      id: "pro-hackathon-first", name: "Pro Hackathon Finisher", glyph: "🏆", tier: "silver",
+      group: "Hackathon", current: Math.min(input.proHackathonAttempts ?? 0, 1), total: 1, unit: "pro run",
+      how: "Finish the Pro Hackathon 3-phase SOC loop (detection, debugging, live IR).",
+    },
+    {
+      id: "pro-hackathon-s", name: "Pro Hackathon Champion", glyph: "👑", tier: "gold",
+      group: "Hackathon", current: Math.min(input.proHackathonBest ?? 0, 900), total: 900, unit: "best score",
+      how: "Score 900/1000 (Grade S) in the Pro Hackathon.",
     },
   ];
   return list;

@@ -170,6 +170,16 @@ CREATE TABLE IF NOT EXISTS hackathon_results (
   PRIMARY KEY (user_id, week_key)
 );
 CREATE INDEX IF NOT EXISTS idx_hackathon_week ON hackathon_results (week_key, best_score);
+CREATE TABLE IF NOT EXISTS pro_hackathon_results (
+  user_id INTEGER PRIMARY KEY,
+  best_score INTEGER NOT NULL DEFAULT 0,
+  best_grade TEXT NOT NULL DEFAULT 'C',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  best_time_seconds INTEGER,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pro_hackathon_score ON pro_hackathon_results (best_score);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_email_reset_codes_email ON email_reset_codes (email_hash, created_at);
