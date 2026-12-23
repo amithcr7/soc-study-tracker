@@ -199,3 +199,11 @@ drizzle/           SQL migrations (0001–0006)
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*
+16. **"Can we add login and register" → multi-user** — anyone can register
+    (name/email/password); each person has completely separate progress,
+    XP, badges, streak, module locks, Knowledge Check history, terminal
+    missions and notes. Passwords stored as salted PBKDF2 hashes, sessions
+    as hashed tokens, 15-minute lockout after repeated wrong logins,
+    Profile page with stats/change password/delete account. Course preview
+    for logged-out visitors; lessons open after login. No password-reset
+    email yet (stated on the register page).

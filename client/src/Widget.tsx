@@ -2,13 +2,26 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { ALL_TOPICS } from "./curriculum";
 import { currentStreak, fmtMinutes, last7Days, minutesOn, todayKey } from "./study";
-import { Progress, WidgetFrame } from "./widget-kit";
+import { Progress, Status, WidgetFrame } from "./widget-kit";
 import { istTodayKey, questForDate, xpState } from "./game";
+import { loadToken } from "./auth";
 
 export function Widget() {
-  const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  const token = loadToken();
+  const state = useQuery({
+    queryKey: ["state", token],
+    queryFn: () => api.getState({ token: token ?? "" }),
+    enabled: token !== null,
+  });
   const data = state.data;
 
+  if (!token || state.error) {
+    return (
+      <WidgetFrame>
+        <Status label="SOC Tracker" state="🔒 Login" detail="Open the app and login to see your streak, XP and daily quest." />
+      </WidgetFrame>
+    );
+  }
   if (!data) {
     return (
       <WidgetFrame>

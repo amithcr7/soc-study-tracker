@@ -47,6 +47,7 @@ import {
   type XpLevel,
 } from "./game";
 import { BOSS_NAMES } from "./boss";
+import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./auth";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -65,7 +66,7 @@ import {
 const FIELDS = actionFields<typeof Actions>();
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile";
 
 const NAV: { key: Tab; label: string; desc: string }[] = [
   { key: "course", label: "Course", desc: "All 99 lessons, week by week" },
@@ -229,7 +230,15 @@ function LockedModuleCard(props: {
 
 export function App() {
   const queryClient = useQueryClient();
-  const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  const [authToken, setAuthToken] = useState<string | null>(() => loadToken());
+  const [authView, setAuthView] = useState<"login" | "register" | null>(null);
+  const [authMessage, setAuthMessage] = useState("");
+  const token = authToken ?? "";
+  const state = useQuery({
+    queryKey: ["state", authToken],
+    queryFn: () => api.getState({ token }),
+    enabled: authToken !== null,
+  });
   const [tab, setTab] = useState<Tab>("course");
   const [menuOpen, setMenuOpen] = useState(false);
   const [courseQuery, setCourseQuery] = useState("");
@@ -329,13 +338,13 @@ export function App() {
 
   const logSession = useMutation({
     mutationFn: (args: { date: string; minutes: number; kind: Kind; topic: string; note: string }) =>
-      api.logSession(args),
+      api.logSession({ ...args, token }),
     onSuccess: () => setNotice("Session logged. Keep going."),
     onError,
     onSettled: invalidate,
   });
   const deleteSession = useMutation({
-    mutationFn: (id: number) => api.deleteSession({ id }),
+    mutationFn: (id: number) => api.deleteSession({ token, id }),
     onSuccess: () => setNotice("Session deleted."),
     onError,
     onSettled: invalidate,
@@ -349,6 +358,7 @@ export function App() {
   const awardXpMutation = useMutation({
     mutationFn: (events: XpEventInput[]) =>
       api.awardXp({
+        token,
         events: events.map((e) => ({
           eventKey: e.eventKey,
           kind: e.kind,
@@ -385,7 +395,7 @@ export function App() {
   ) => awardXp([{ eventKey, kind, label }]);
 
   const setTopicDone = useMutation({
-    mutationFn: (args: { topicId: string; done: boolean }) => api.setTopicDone(args),
+    mutationFn: (args: { topicId: string; done: boolean }) => api.setTopicDone({ ...args, token }),
     onSuccess: (_data, args) => {
       if (args.done) {
         celebrate();
@@ -410,7 +420,7 @@ export function App() {
     onSettled: invalidate,
   });
   const setMissionDone = useMutation({
-    mutationFn: (missionId: string) => api.setMissionDone({ missionId, done: true }),
+    mutationFn: (missionId: string) => api.setMissionDone({ token, missionId, done: true }),
     onSuccess: (_data, missionId) => {
       celebrate();
       awardXp([{ eventKey: `mission:${missionId}`, kind: "mission", label: "Terminal mission complete" }]);
@@ -419,24 +429,24 @@ export function App() {
     onSettled: invalidate,
   });
   const awardBadges = useMutation({
-    mutationFn: (badgeIds: string[]) => api.awardBadges({ badgeIds }),
+    mutationFn: (badgeIds: string[]) => api.awardBadges({ token, badgeIds }),
     onError,
     onSettled: invalidate,
   });
   const addNote = useMutation({
-    mutationFn: (text: string) => api.addNote({ text }),
+    mutationFn: (text: string) => api.addNote({ token, text }),
     onSuccess: () => setNotice("Note saved."),
     onError,
     onSettled: invalidate,
   });
   const deleteNote = useMutation({
-    mutationFn: (id: number) => api.deleteNote({ id }),
+    mutationFn: (id: number) => api.deleteNote({ token, id }),
     onError,
     onSettled: invalidate,
   });
   const updateSettings = useMutation({
     mutationFn: (args: { dailyTargetMinutes: number; startDate: string | null }) =>
-      api.updateSettings(args),
+      api.updateSettings({ ...args, token }),
     onSuccess: () => setNotice("Plan settings saved."),
     onError,
     onSettled: invalidate,
@@ -619,7 +629,7 @@ export function App() {
     questClaiming.current.add(questDate);
     const oldTotal = data.xpTotal;
     api
-      .completeDailyQuest({ date: questDate, questId: quest.id })
+      .completeDailyQuest({ token, date: questDate, questId: quest.id })
       .then((res) => {
         if (res.completed && res.xpAwarded > 0) {
           pushXpFloat(res.xpAwarded, "Daily quest complete");
@@ -635,7 +645,7 @@ export function App() {
 
   const finishBoss = async (weekNum: number, score: number) => {
     const oldTotal = dataRef.current?.xpTotal ?? 0;
-    const res = await api.recordBossResult({ week: weekNum, score });
+    const res = await api.recordBossResult({ token, week: weekNum, score });
     if (res.firstPass) {
       celebrate();
       if (res.xpAwarded > 0) {
@@ -661,9 +671,79 @@ export function App() {
     };
   };
 
+  const resetUserUi = () => {
+    badgesInitialized.current = false;
+    awardingBadges.current.clear();
+    awardingXp.current.clear();
+    questClaiming.current.clear();
+    setBadgeQueue([]);
+    setLevelUpQueue([]);
+    setUnlockWeek(null);
+    setLessonId(null);
+    setBossWeek(null);
+    setTab("course");
+    setMenuOpen(false);
+    setCourseQuery("");
+  };
+  const onAuthed = (newToken: string, user: AuthUser, isNew: boolean) => {
+    saveToken(newToken);
+    resetUserUi();
+    setAuthToken(newToken);
+    setAuthView(null);
+    setAuthMessage("");
+    setNotice(isNew
+      ? `🎉 Welcome, ${user.name}! Your account is ready — Week 1 is open. Complete Lesson 1 to earn your first XP and badge.`
+      : `👋 Welcome back, ${user.name}! Your progress is exactly where you left it.`);
+    window.scrollTo({ top: 0 });
+  };
+  const doLogout = () => {
+    const old = authToken;
+    saveToken(null);
+    resetUserUi();
+    setAuthToken(null);
+    setAuthView(null);
+    setAuthMessage("You are logged out. Your progress is saved — login anytime to continue.");
+    queryClient.removeQueries({ queryKey: ["state"] });
+    if (old) api.logout({ token: old }).catch(() => undefined);
+    window.scrollTo({ top: 0 });
+  };
+  const onAccountDeleted = () => {
+    saveToken(null);
+    resetUserUi();
+    setAuthToken(null);
+    setAuthView(null);
+    setAuthMessage("Your account and all progress were deleted. You can register again anytime.");
+    queryClient.removeQueries({ queryKey: ["state"] });
+    window.scrollTo({ top: 0 });
+  };
+  /* Expired/invalid saved session: go back to login with a simple message. */
+  useEffect(() => {
+    if (!authToken || !state.error) return;
+    const msg = state.error instanceof Error ? state.error.message : "";
+    if (msg.toLowerCase().includes("login")) {
+      saveToken(null);
+      resetUserUi();
+      setAuthToken(null);
+      setAuthView("login");
+      setAuthMessage("Your login expired. Please login again to continue.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.error, authToken]);
+
   const popupBadge = badgeQueue[0]
     ? badges.find((b) => b.id === badgeQueue[0])
     : undefined;
+
+  if (!authToken) {
+    return (
+      <LoggedOutShell
+        authView={authView}
+        authMessage={authMessage}
+        onAuthView={(mode, message) => { setAuthView(mode); setAuthMessage(message ?? ""); window.scrollTo({ top: 0 }); }}
+        onAuthed={onAuthed}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -690,8 +770,8 @@ export function App() {
                 </svg>
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[17px] font-bold">SOC Study Tracker</span>
-                <span className="block truncate text-xs text-[var(--dim)]">
+                <span className="block truncate text-[14px] font-bold min-[430px]:text-[17px]">SOC Study Tracker</span>
+                <span className="hidden truncate text-xs text-[var(--dim)] min-[430px]:block">
                   Become a SOC Analyst
                 </span>
               </span>
@@ -740,7 +820,7 @@ export function App() {
                 type="button"
                 aria-label={`Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP${xp.next ? `, ${xp.toNext} XP to next level` : ""}. Open badges and XP page`}
                 onClick={() => goTab("badges")}
-                className="min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm font-semibold whitespace-nowrap ring-1 ring-[var(--amber)]"
+                className="min-h-11 rounded-full bg-[var(--surface-2)] px-2 py-1.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-[var(--amber)] sm:px-3 sm:text-sm"
               >
                 <span aria-hidden="true">{xp.current.glyph} </span>
                 Lv {xp.current.level}
@@ -761,6 +841,17 @@ export function App() {
               >
                 <StreakFlame streak={streak} /> · {roadmapPct}%
               </span>
+              <button
+                type="button"
+                aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
+                onClick={() => goTab("profile")}
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--surface-2)] py-1 pr-2 pl-1 ring-1 ring-[var(--border)] xl:pr-3"
+              >
+                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-[var(--on-accent)]">
+                  {(data?.user.name.trim()[0] ?? "?").toUpperCase()}
+                </span>
+                <span className="hidden max-w-28 truncate text-sm font-semibold xl:block">{data?.user.name ?? "Profile"}</span>
+              </button>
               <button
                 type="button"
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -839,6 +930,21 @@ export function App() {
                     </li>
                   ))}
                 </ul>
+                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-[var(--on-accent)]">
+                    {(data?.user.name.trim()[0] ?? "?").toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{data?.user.name ?? "My account"}</span>
+                    <span className="block truncate text-sm text-[var(--dim)]">{data?.user.email ?? ""}</span>
+                  </span>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2 pb-1">
+                  <button type="button" aria-label="Go to my profile" onClick={() => goTab("profile")}
+                    className="rounded-full py-2.5 font-semibold ring-1 ring-[var(--border)]">👤 My profile</button>
+                  <button type="button" aria-label="Logout of your account" onClick={doLogout}
+                    className="rounded-full py-2.5 font-semibold text-[var(--red)] ring-1 ring-[var(--border)]">Logout</button>
+                </div>
               </div>
             </nav>
           )}
@@ -1009,7 +1115,7 @@ export function App() {
             seenAt={bossSeenByWeek.get(bossWeek) ?? new Map()}
             onMarkSeen={(questionIds) => {
               api
-                .markBossQuestionsSeen({ week: bossWeek, questionIds })
+                .markBossQuestionsSeen({ token, week: bossWeek, questionIds })
                 .then(() => invalidate())
                 .catch(onError);
             }}
@@ -1315,6 +1421,23 @@ export function App() {
           </section>
         )}
 
+        {data && tab === "profile" && (
+          <ProfileTab
+            token={token}
+            user={data.user}
+            xpTotal={xp.total}
+            levelLabel={`Lv ${xp.current.level} ${xp.current.title}`}
+            badgesEarned={earnedBadgeCount}
+            badgesTotal={badges.length}
+            lessonsDone={doneSet.size}
+            lessonsTotal={ALL_TOPICS.length}
+            streak={streak}
+            onLogout={doLogout}
+            onDeleted={onAccountDeleted}
+            onNotice={setNotice}
+          />
+        )}
+
         {data && tab === "history" && (
           <HistoryTab
             data={data}
@@ -1381,7 +1504,12 @@ export function App() {
                 {item.label}
               </button>
             ))}
+            <button type="button" aria-label="Footer: go to my profile" onClick={() => goTab("profile")}
+              className={`py-1 text-sm font-semibold ${tab === "profile" ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>Profile</button>
+            <button type="button" aria-label="Footer: logout" onClick={doLogout}
+              className="py-1 text-sm font-semibold text-[var(--dim)]">Logout</button>
           </nav>
+          {data && <p className="mt-3 text-sm text-[var(--dim)]">Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> ({data.user.email}) — your progress is yours only.</p>}
         </div>
       </footer>
     </div>
@@ -3088,5 +3216,179 @@ function LessonView(props: {
           ))}
       </div>
     </section>
+  );
+}
+
+/* ---------- Logged-out landing: course preview, login to learn ---------- */
+function LoggedOutShell(props: {
+  authView: "login" | "register" | null;
+  authMessage: string;
+  onAuthView: (mode: "login" | "register" | null, message?: string) => void;
+  onAuthed: (token: string, user: AuthUser, isNew: boolean) => void;
+}) {
+  const requireLogin = (what: string) =>
+    props.onAuthView("login", `🔒 Login to start learning — ${what} needs your free account, so your progress is saved only for you.`);
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
+        <div className="pt-safe">
+          <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
+            <button type="button" aria-label="SOC Study Tracker — course preview home"
+              onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
+              <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                  <path d="M12 3l7 2.5V11c0 4.6-3 8.1-7 10-4-1.9-7-5.4-7-10V5.5L12 3z" />
+                  <path d="M9 11.5l2 2 4-4.5" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[15px] font-bold sm:text-[17px]">SOC Study Tracker</span>
+                <span className="block truncate text-xs text-[var(--dim)]">Become a SOC Analyst</span>
+              </span>
+            </button>
+            <nav aria-label="Main menu (login needed)" className="ml-2 hidden items-center gap-0.5 lg:flex">
+              {NAV.map((item) => (
+                <button key={item.key} type="button"
+                  aria-label={`${item.label}: ${item.desc}. Login to open`}
+                  onClick={() => (item.key === "course" ? props.onAuthView(null) : requireLogin(item.label))}
+                  className={`rounded-full px-2 py-2 text-[13px] font-semibold whitespace-nowrap xl:px-2.5 xl:text-sm ${item.key === "course" && !props.authView ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"}`}>
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <button type="button" aria-label="Login to your account" onClick={() => props.onAuthView("login")}
+                className="min-h-11 rounded-full px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)] sm:px-4 sm:text-base">Login</button>
+              <button type="button" aria-label="Register a free account" onClick={() => props.onAuthView("register")}
+                className="min-h-11 rounded-full bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] sm:px-4 sm:text-base">Register</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl px-4">
+        {props.authView ? (
+          <AuthPage
+            mode={props.authView}
+            message={props.authMessage || undefined}
+            onModeChange={(mode) => props.onAuthView(mode)}
+            onAuthed={props.onAuthed}
+            onBack={() => props.onAuthView(null)}
+          />
+        ) : (
+          <section className="mt-6 space-y-5 pb-14">
+            {props.authMessage && (
+              <p role="status" className="rounded-xl bg-[var(--surface)] px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]">{props.authMessage}</p>
+            )}
+            <div className="relative overflow-hidden rounded-3xl ring-1 ring-[var(--border)]">
+              <img src={heroSoc} alt="Illustration of a SOC analyst watching security dashboards next to a glowing shield protecting connected devices"
+                className="h-[24rem] w-full object-cover sm:h-96" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/70 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
+                <p className="font-mono text-[11px] font-semibold tracking-widest text-cyan-200 uppercase [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+                  {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · simple English · free account
+                </p>
+                <h2 className="mt-1 text-3xl leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-5xl">Become a SOC Analyst</h2>
+                <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
+                  Networking first, then logs, SIEM, hunting and DFIR — 3+ hours a day, step by step.
+                  Register free and your lessons, XP, badges and streak are saved only for you.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  <button type="button" aria-label="Register free and start Week 1" onClick={() => props.onAuthView("register")}
+                    className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Register free — start Week 1 🚀</button>
+                  <button type="button" aria-label="Login and continue learning" onClick={() => props.onAuthView("login")}
+                    className="min-h-12 rounded-full bg-white/15 px-6 py-3 font-bold text-white ring-1 ring-white/60 backdrop-blur">Login — continue ▶</button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                ["📚", `${ALL_TOPICS.length} lessons`, "Simple English, step-by-step labs"],
+                ["⚔️", "Boss quiz every week", "Score 80% to unlock the next week"],
+                ["⭐", "XP, levels & badges", "Daily quest and streak flame"],
+                ["💻", "Built-in terminals", "Linux, Windows & SIEM practice"],
+              ].map(([glyph, title, desc]) => (
+                <button key={title} type="button" aria-label={`${title}. ${desc}. Login to start`}
+                  onClick={() => requireLogin(title ?? "This")}
+                  className="rounded-2xl bg-[var(--surface)] p-4 text-left ring-1 ring-[var(--border)]">
+                  <span aria-hidden="true" className="text-2xl">{glyph}</span>
+                  <span className="mt-1 block font-bold">{title}</span>
+                  <span className="block text-sm text-[var(--dim)]">{desc}</span>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold">Course modules — preview</h3>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                See everything you will learn. Lessons open after free registration — Week 1 first, each next week unlocks when you finish the one before and beat its boss.
+              </p>
+              <div className="mt-4 grid items-start gap-3 md:grid-cols-2">
+                {WEEKS.map((w) => (
+                  <article key={w.week} className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+                    <button type="button" aria-label={`Week ${w.week}: ${w.title}. Login to start learning`}
+                      onClick={() => requireLogin(`Week ${w.week}`)} className="block w-full px-4 py-3.5 text-left">
+                      <WeekBanner week={w.week} title={w.title} pct={0} compact />
+                      <span className="mt-3 flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-mono text-xs text-[var(--dim)]">WEEK {w.week} · {w.phase.toUpperCase()} · {w.level.toUpperCase()}</span>
+                          <span className="block font-semibold">{w.title}</span>
+                          <span className="block text-sm text-[var(--dim)]">{w.focus}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-xs font-semibold text-[var(--dim)] ring-1 ring-[var(--border)]">
+                          <LockIcon className="h-4 w-4" /> Login
+                        </span>
+                      </span>
+                    </button>
+                    <ul className="space-y-0.5 px-3 pb-3" aria-label={`Week ${w.week} lesson preview`}>
+                      {w.topics.map((t, i) => (
+                        <li key={t.id}>
+                          <button type="button" aria-label={`Lesson preview: ${t.title}. Login to start learning`}
+                            onClick={() => requireLogin("Lessons")}
+                            className="flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-[var(--surface-2)]">
+                            <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ring-1 ring-[var(--border)]">{i + 1}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="font-medium">{t.title}</span>
+                              <span className="block text-sm text-[var(--dim)]">{t.detail}</span>
+                            </span>
+                            <LockIcon className="mt-1 h-4 w-4 shrink-0 text-[var(--dim)]" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-3xl bg-[var(--surface)] p-6 text-center ring-1 ring-[var(--border)]">
+              <p className="text-xl font-bold">Your progress, only yours 🔒</p>
+              <p className="mx-auto mt-1 max-w-lg text-sm leading-relaxed text-[var(--dim)]">
+                Every learner gets their own account — own lessons, XP, badges, streak, module locks and Knowledge Check questions. Nobody can see or change your progress.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                <button type="button" aria-label="Register a free account now" onClick={() => props.onAuthView("register")}
+                  className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Register free</button>
+                <button type="button" aria-label="Login to your account now" onClick={() => props.onAuthView("login")}
+                  className="min-h-12 rounded-full px-6 py-3 font-bold ring-1 ring-[var(--border)]">Login</button>
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
+          <p className="font-bold">SOC Study Tracker</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
+          <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
+            <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>
+            <button type="button" aria-label="Footer: course preview" onClick={() => props.onAuthView(null)} className="py-1 text-sm font-semibold text-[var(--dim)]">Course preview</button>
+          </nav>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -43,6 +43,13 @@
       "when": 1798008237913,
       "tag": "0006_boss_seen_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798009098722,
+      "tag": "0007_multi_user_accounts",
+      "breakpoints": true
     }
   ]
 }
