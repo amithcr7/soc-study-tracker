@@ -1,26 +1,201 @@
 # SOC Study Tracker
 
-A personal SOC Analyst learning platform built for a 3+ hours/day study plan.
+A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
+3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.
+It works like a course website (Udemy/Coursera style): lessons, labs, quizzes,
+badges, XP levels, daily quests, practice games, and built-in terminals —
+all in **simple English**, with advanced content.
 
-## What's inside
+- **Live app:** Muse Space `soc-study-tracker`
+- **Source code:** private GitHub repo `amithcr7/soc-study-tracker`
+- **Created:** 23 December 2026, improved step by step from Amith's feedback
 
-- **99 lessons across 14 weeks** — Foundation (Weeks 1-5) → Core (6-12) → Advanced (13-14)
-- Every lesson in **simple English**: "Explain like I'm new" summary, real-life example, hard-words glossary, key concepts, worked examples/commands, step-by-step hands-on lab, quiz + interview question with hint and model answer
-- **Advanced topics**: threat hunting, detection engineering, Sigma rules, YARA, malware analysis, DFIR, AD attack detection (Kerberoasting, Pass-the-Hash, DCSync, Golden Ticket), EDR investigation, cloud IR (AWS/Azure)
-- **Practice tab**: log-triage simulator, MCQ quiz, flashcards, match-the-port game, OSI layer explorer
-- **Built-in terminals**: simulated Linux, Windows PowerShell, and SIEM (Splunk SPL + Sentinel KQL) terminals with 24 guided missions following one attack story (brute-force → backdoor user → crypto miner)
-- **Tracker**: daily 3.5-hour mission (90m Learn + 90m Lab + 30m Revise), focus timer, streaks, session log, revision notes
+---
 
-## Tech
+## What is inside (content)
 
-TypeScript + React client, TypeScript server actions, SQLite (Drizzle migrations in `drizzle/`).
+### The course — 99 lessons, 14 weeks, 3 levels
 
-Note: banner images (`client/src/assets/*.webp`) are not included in this repo snapshot.
+| Level | Weeks | Topics |
+|---|---|---|
+| Foundation | 1 | Networking I — how data travels (OSI/TCP-IP, ports, DNS, DHCP) |
+| Foundation | 2 | Networking II — traffic analysis (Wireshark, protocols) |
+| Foundation | 3 | Linux for defenders (CLI, permissions, logs) |
+| Foundation | 4 | Windows, Event Logs & Active Directory |
+| Foundation | 5 | Security fundamentals (malware, phishing, CIA triad) |
+| Core | 6 | SOC operations & MITRE ATT&CK |
+| Core | 7 | SIEM I — Splunk & SPL |
+| Core | 8 | SIEM II — Microsoft Sentinel, KQL & phishing analysis |
+| Core | 9 | Home lab — Wazuh |
+| Core | 10 | Incident response & detection tools |
+| Core | 11 | Security+ intensive |
+| Core | 12 | Resume, applications & interviews |
+| Advanced | 13 | Threat hunting, detection engineering (Sigma, YARA) & malware analysis |
+| Advanced | 14 | DFIR, AD attack detection, EDR & cloud IR (AWS/Azure) |
 
-## Update — 23 Dec 2026
-- Website-style top navbar (no bottom tabs), mobile hamburger menu, desktop module sidebar
-- 38 earnable badges with unlock celebrations
-- Sequential module locking: next week unlocks after completing the current week
-- XP + 8 levels (SOC Rookie → SOC Master), rotating daily quest, animations
-- Weekly Knowledge Check (Boss Quiz): 10 theory + 10 practical questions, 80% (16/20) to pass
-- 100-question bank per week (50 theory + 50 practical); retries always draw fresh, never-attended questions
+Advanced topics include Kerberoasting, AS-REP roasting, Pass-the-Hash, DCSync,
+Golden Ticket, EDR investigation, and cloud incident response.
+
+### Every lesson contains
+
+- **"Explain like I'm new"** — simple summary with a real-life example/analogy
+- **Hard-words glossary** — difficult words explained in simple English
+- **Key concepts** and worked examples with real commands/queries
+- **Advanced deep-dive** — real SOC scenario, detection logic, analyst pitfalls
+- **Hands-on lab** — numbered step-by-step instructions, checkbox per step,
+  "What you should see" expected output, and "If you get stuck" help
+- **Quiz + interview question** — simple English, hint button, simple answer
+  first, then the technical answer
+
+### Practice and games
+
+- Log-triage simulator (8 alerts: True Positive / False Positive)
+- 10-question MCQ quiz with instant feedback
+- Flip flashcards (ports, Event IDs, key words)
+- Match-the-port game and OSI layer explorer
+- Tappable diagrams: OSI layers, TCP handshake, DNS flow, ports-as-doors,
+  phishing red flags, MITRE ATT&CK grid, SIEM alert flow, kill chain, IR cycle
+
+### Built-in terminals (simulated, safe — nothing real runs)
+
+- **Linux terminal** — `grep`, `ps`, `ss`, `chmod`, `find`, `journalctl`, pipes
+- **Windows PowerShell terminal** — `Get-WinEvent` (Event IDs 4624/4625/4720),
+  `Get-Process`, `netstat`
+- **SIEM terminal** — Splunk SPL + Microsoft Sentinel KQL on practice logs
+- **24 guided missions** following one attack story: 2 AM brute-force →
+  success → backdoor user → crypto miner on port 4444
+- Command history, Tab completion, hints, check-my-answer, tap-to-run chips
+
+### Study tracker
+
+- Daily 3.5-hour mission: **90 min Learn + 90 min Lab + 30 min Revise**
+- Focus timer, streaks, session log, revision notes, history
+- Home-screen widget: today's minutes, streak, next topic
+- Curated external courses (free first): Professor Messer Security+, Cisco
+  NetAcad, Microsoft Learn SC-900, TryHackMe, LetsDefend, Splunk;
+  Coursera/Udemy/Simplilearn labelled paid
+
+---
+
+## Changes Amith asked for (changelog, 23 Dec 2026)
+
+1. **"Build all my 3+ hrs in one place like website"** — first version: Today
+   mission, focus timer, 12-week roadmap, 6 core pillars, history, widget.
+2. **"There is no content / study material like Simplilearn, Udemy, Coursera"**
+   — real in-app course: 85 full lessons with concepts, examples, labs,
+   quizzes, and curated external course links.
+3. **"Full advanced"** — expanded to **99 lessons / 14 weeks**
+   (Foundation → Core → Advanced) with advanced deep-dives, SOC scenarios,
+   detection queries, and harder interview questions.
+4. **"Questions are tough to understand and hands-on lab too"** — simple
+   English rewrite of everything: simple summaries, glossaries, step-by-step
+   labs with expected output, hints, simple answers before technical ones.
+5. **"Add some images and a bit interacting website"** — illustrated banners,
+   tappable diagrams, Practice page with games, completion celebrations.
+6. **"Can you add built-in terminals"** — Linux, PowerShell, and SIEM
+   practice terminals with 24 missions.
+7. **"I need to push this GitHub"** — source pushed to the private repo
+   `amithcr7/soc-study-tracker` (initial commit `b52b7d1`).
+8. **"Access from any network"** — Amith chose a public link (anyone with the
+   link can open it; its progress data is a separate copy). Publishing is
+   done by Amith from the Space's Share link screen.
+9. **"Why it's not looking like a website, options are in bottom"** — bottom
+   tab bar removed; sticky **top navbar** (Course, Today, Roadmap, Practice,
+   Terminal, Core, History), search, streak; mobile ☰ hamburger menu with
+   big labelled rows; desktop sidebar with all 14 modules; course landing
+   home page with Continue Learning and module cards.
+10. **"Let's give some badges after the completion"** — **38 badges**:
+    first lesson, lesson milestones (10/25/50/99), one per week (14),
+    Foundation/Core/Advanced levels, full-course trophy, streaks
+    (3/7/14/30 days), study hours (10/50/100), terminal missions, practice
+    games. Bronze/silver/gold medals, locked progress, earned dates,
+    celebration popup on unlock.
+11. **"Modules should be locked, only once the first is completed second
+    should be unlocked"** — sequential locking: Week 1 open, each next week
+    unlocks only after the previous week is fully completed. Locked modules
+    show a lock + "Complete Week X to unlock"; completed modules stay open
+    for revision.
+12. **"Let's make more interesting" → "Add all"** — XP + 8 levels
+    (SOC Rookie → Log Reader → Alert Hunter → Threat Spotter → Incident
+    Handler → SOC Analyst → Senior Analyst → SOC Master), rotating
+    **Daily Quest** (+75 XP), and animations (+XP popups, unlock and
+    level-up celebrations, streak flame).
+13. **"Knowledge check after every week's completion, they need get 80%"** —
+    weekly **Knowledge Check (Boss Quiz)** after finishing a week's lessons;
+    **80% to pass**, only then the week badge is earned and the next week
+    unlocks. Below 80%: score, topics to revise with lesson links, retry.
+14. **"Add 10 theory questions and 10 practical knowledge questions"** —
+    each Knowledge Check = **20 questions**: Part 1 Theory (10 concept
+    questions) + Part 2 Practical (10 real-work questions: read a log,
+    choose the command/query, first action on an alert, spot phishing).
+    Pass mark 80% = **16/20**. Separate theory/practical scores.
+15. **"When user retries, questions should not be same which he attended
+    earlier"** — **100-question bank per week** (50 theory + 50 practical,
+    1,400 total). Attended questions are remembered; every retry draws only
+    fresh, never-attended questions (first 5 attempts are 100% new). After
+    all 100 are seen, a new round starts with the oldest questions.
+    Module cards show best score and "Questions seen: X/100".
+
+Latest pushed commit: `e9b0e09` (43 files).
+
+---
+
+## Languages and technology used to create it
+
+| Part | Technology |
+|---|---|
+| Main language | **TypeScript** (JavaScript with types) |
+| Frontend (website UI) | **React 19** + React DOM, **Tailwind CSS 4** for styling |
+| Data fetching | TanStack React Query |
+| Charts | Recharts |
+| Backend | TypeScript server actions (Muse Space runtime, Bun) |
+| Database | **SQLite** with **Drizzle ORM**; SQL migrations in `drizzle/` |
+| Validation | Zod |
+| Package manager / runtime | **Bun** 1.3 |
+| Content | Lessons, question banks, and terminal missions written as TypeScript data files |
+| Images | Generated banner illustrations (`.webp`, not included in the GitHub snapshot) |
+
+### Project structure
+
+```
+client/src/
+  App.tsx          main website UI (navbar, pages, routing)
+  curriculum.ts    14 weeks, topics, 6 core pillars, external courses
+  lessons.ts       lesson content (concepts, examples, labs, quizzes)
+  advanced.ts      advanced deep-dives, scenarios, detection logic
+  simple.ts        simple-English summaries, glossaries, lab steps
+  interactive.tsx  diagrams and practice games
+  terminals.tsx    Linux / PowerShell / SIEM practice terminals
+  badges.tsx       38 badges and unlock celebrations
+  game.tsx         XP, levels, daily quest, animations
+  boss.ts          Knowledge Check (Boss Quiz) logic
+  boss-bank.ts     theory question bank (50 per week)
+  boss-practical.ts practical question bank (50 per week)
+  study.ts         tracker helpers (streaks, progress)
+  Widget.tsx       home-screen widget
+server/src/
+  actions.ts       server actions (save/load progress, XP, badges, quests)
+  schema.ts        database tables
+drizzle/           SQL migrations (0001–0006)
+```
+
+### Database tables
+
+`topic_progress` (lesson completion), `study_sessions`, `study_notes`,
+`tracker_settings`, `terminal_progress`, `earned_badges`, `xp_events`,
+`daily_quests`, `boss_results` (Knowledge Check scores),
+`boss_seen_questions` (questions already attended — for no-repeat retries).
+
+---
+
+## How to use it
+
+1. Open **Course** → start Week 1, Lesson 1 (OSI vs TCP/IP).
+2. Study with the **Today** mission: 90 min Learn + 90 min Lab + 30 min Revise.
+3. Finish all lessons in a week → take the **Knowledge Check** → score
+   **80% (16/20)** to earn the badge and unlock the next week.
+4. Do the **Daily Quest**, earn **XP**, level up, and collect all **38 badges**.
+5. Practise anytime in **Practice** and **Terminal** (always open).
+
+*Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
+content, real practice — one week at a time.*
