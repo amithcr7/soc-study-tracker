@@ -2,7 +2,7 @@
 // Simple English everywhere. All data comes from server actions in
 // server/src/actions.ts (getCertificates, verifyCertificate,
 // getLeaderboard, setAvatar, getDailyChallenge, submitDailyChallenge).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { questionBank } from "./boss-bank";
@@ -191,6 +191,132 @@ function WireframeShield({ gold }: { gold: boolean }) {
   );
 }
 
+
+/** Interactive water droplets over the certificate: translucent droplets
+ *  float/rise with highlights, move away from the pointer, and clicks/taps
+ *  make ripple rings. Lightweight canvas, no libraries. Static when the
+ *  user prefers reduced motion; hidden in print. */
+function DropletLayer({ gold, pointerRef, ripplesRef }: {
+  gold: boolean;
+  pointerRef: React.RefObject<{ x: number; y: number; active: boolean }>;
+  ripplesRef: React.RefObject<{ x: number; y: number; r: number; a: number }[]>;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tint = gold ? "251,191,36" : "125,211,252";
+    const rim = gold ? "253,224,171" : "196,181,253";
+    let w = 0, h = 0, raf = 0, visible = true, tick = 0;
+    type Drop = { x: number; y: number; r: number; speed: number; phase: number; ox: number; oy: number };
+    let drops: Drop[] = [];
+    const seed = () => {
+      const n = Math.max(14, Math.min(30, Math.round(w / 26)));
+      drops = Array.from({ length: n }, (_, i) => ({
+        x: ((i * 37.7) % 100) / 100 * w,
+        y: ((i * 53.3) % 100) / 100 * h,
+        r: 3 + ((i * 7) % 9),
+        speed: 0.12 + ((i * 13) % 10) / 45,
+        phase: i * 1.37, ox: 0, oy: 0,
+      }));
+    };
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = rect.width; h = rect.height;
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!drops.length) seed();
+      if (reduced) draw();
+    };
+    const drawDrop = (d: Drop) => {
+      const x = d.x + d.ox + Math.sin(tick / 55 + d.phase) * 3;
+      const y = d.y + d.oy;
+      const scale = 1 + Math.min(0.55, Math.hypot(d.ox, d.oy) / 60);
+      const r = d.r * scale;
+      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+      g.addColorStop(0, "rgba(255,255,255,0.75)");
+      g.addColorStop(0.35, `rgba(${tint},0.28)`);
+      g.addColorStop(1, `rgba(${tint},0.05)`);
+      ctx.beginPath();
+      // teardrop: pointed top, round bottom
+      ctx.moveTo(x, y - r * 1.35);
+      ctx.bezierCurveTo(x + r * 0.85, y - r * 0.25, x + r, y + r * 0.35, x + r * 0.72, y + r * 0.8);
+      ctx.bezierCurveTo(x + r * 0.35, y + r * 1.15, x - r * 0.35, y + r * 1.15, x - r * 0.72, y + r * 0.8);
+      ctx.bezierCurveTo(x - r, y + r * 0.35, x - r * 0.85, y - r * 0.25, x, y - r * 1.35);
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = `rgba(${rim},0.65)`; ctx.lineWidth = 1; ctx.stroke();
+      // bright highlight
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.34, y - r * 0.28, r * 0.2, r * 0.34, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
+    };
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      // ripple rings
+      const ripples = ripplesRef.current ?? [];
+      for (const rp of ripples) {
+        for (let k = 0; k < 3; k++) {
+          const rr = rp.r - k * 9;
+          if (rr <= 0) continue;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rr, rr * 0.42, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${tint},${Math.max(0, rp.a - k * 0.14)})`;
+          ctx.lineWidth = 1.6; ctx.stroke();
+        }
+      }
+      for (const d of drops) drawDrop(d);
+    };
+    const step = () => {
+      tick++;
+      const ptr = pointerRef.current;
+      for (const d of drops) {
+        d.y -= d.speed;
+        if (d.y < -18) { d.y = h + 18; d.x = Math.random() * w; }
+        let tx = 0, ty = 0;
+        if (ptr?.active) {
+          const dx = d.x - ptr.x, dy = d.y - ptr.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.1 && dist < 95) {
+            const force = (95 - dist) / 95 * 34;
+            tx = dx / dist * force; ty = dy / dist * force;
+          }
+        }
+        d.ox += (tx - d.ox) * 0.08;
+        d.oy += (ty - d.oy) * 0.08;
+      }
+      const ripples = ripplesRef.current;
+      if (ripples) {
+        for (const rp of ripples) { rp.r += 1.9; rp.a -= 0.012; }
+        ripplesRef.current = ripples.filter((rp) => rp.a > 0 && rp.r < 130);
+        // gentle ambient ripple now and then
+        if (tick % 260 === 0 && w > 0) {
+          ripplesRef.current.push({ x: Math.random() * w, y: h * (0.55 + Math.random() * 0.4), r: 4, a: 0.4 });
+        }
+      }
+      draw();
+      if (visible) raf = requestAnimationFrame(step);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+    const io = new IntersectionObserver((entries) => {
+      const nowVisible = entries[0]?.isIntersecting ?? true;
+      if (nowVisible && !visible && !reduced) { visible = true; raf = requestAnimationFrame(step); }
+      visible = nowVisible;
+      if (!visible) cancelAnimationFrame(raf);
+    });
+    io.observe(canvas);
+    if (!reduced) raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+  }, [gold, pointerRef, ripplesRef]);
+  return <canvas ref={canvasRef} aria-hidden="true" className="cert-droplets pointer-events-none absolute inset-0 h-full w-full" />;
+}
+
 function CertificateCard(props: { cert: Cert; name: string; avatarId: string; avatarFrame: string; printing: boolean; onPrint: () => void; onNotice: (m: string) => void }) {
   const { cert } = props;
   const verifyUrl = cert.certId ? `${window.location.origin}${window.location.pathname}?verify=${encodeURIComponent(cert.certId)}` : "";
@@ -203,13 +329,39 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
   };
   const gold = cert.kind === "final";
   const accent = gold ? "text-amber-300" : "text-cyan-300";
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef({ x: -999, y: -999, active: false });
+  const ripplesRef = useRef<{ x: number; y: number; r: number; a: number }[]>([]);
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const onPointerMove = (e: React.PointerEvent) => {
+    const el = surfaceRef.current; if (!el) return;
+    const rect = el.getBoundingClientRect();
+    pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
+    // subtle parallax tilt, mouse only
+    if (e.pointerType === "mouse" && !reducedMotion()) {
+      const px = (e.clientX - rect.left) / rect.width - 0.5;
+      const py = (e.clientY - rect.top) / rect.height - 0.5;
+      el.style.transform = `perspective(1100px) rotateY(${(px * 5).toFixed(2)}deg) rotateX(${(-py * 5).toFixed(2)}deg)`;
+    }
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    const el = surfaceRef.current; if (!el || reducedMotion()) return;
+    const rect = el.getBoundingClientRect();
+    ripplesRef.current.push({ x: e.clientX - rect.left, y: e.clientY - rect.top, r: 5, a: 0.75 });
+  };
+  const onPointerLeave = () => {
+    pointerRef.current.active = false;
+    if (surfaceRef.current) surfaceRef.current.style.transform = "";
+  };
   const particles = [
     [6,18,3],[12,72,2],[22,34,2],[34,86,3],[46,14,2],[58,64,2],[70,26,3],[82,80,2],[92,42,3],[16,52,2],[88,12,2],[64,90,2],
   ] as const;
   return (
     <article className={`cert-card ${props.printing ? "cert-printing" : ""} overflow-hidden rounded-3xl ring-1 ${gold ? "ring-amber-400/70" : "ring-violet-400/50"}`}
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
-      <div className="relative overflow-hidden text-white"
+      <div ref={surfaceRef} onPointerMove={onPointerMove} onPointerDown={onPointerDown} onPointerLeave={onPointerLeave}
+        title="Move or tap — the water droplets react 💧"
+        className="cert-tilt relative overflow-hidden text-white"
         style={{ background: gold
           ? "radial-gradient(720px 420px at 88% 30%, rgba(245,158,11,0.38), transparent 62%), radial-gradient(560px 380px at 8% 90%, rgba(124,58,237,0.35), transparent 60%), linear-gradient(125deg,#070512 0%,#150a2e 48%,#2a1454 78%,#0b0620 100%)"
           : "radial-gradient(720px 420px at 88% 30%, rgba(168,85,247,0.42), transparent 62%), radial-gradient(560px 380px at 8% 90%, rgba(34,211,238,0.28), transparent 60%), linear-gradient(125deg,#04061a 0%,#0d0a33 48%,#241055 78%,#070418 100%)" }}>
@@ -223,8 +375,9 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
           <div className="absolute inset-2 rounded-2xl border border-white/25" />
           <div className={`absolute inset-3.5 rounded-xl border ${gold ? "border-amber-300/30" : "border-violet-300/30"}`} />
         </div>
+        <DropletLayer gold={gold} pointerRef={pointerRef} ripplesRef={ripplesRef} />
         {/* glowing shield, right side; smaller + faded behind text on mobile */}
-        <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-1 w-36 -translate-y-1/2 opacity-40 min-[480px]:w-44 min-[480px]:opacity-70 sm:right-6 sm:w-56 sm:opacity-100 lg:w-64">
+        <div aria-hidden="true" className="cert-shield-pulse pointer-events-none absolute top-1/2 right-1 w-36 -translate-y-1/2 opacity-40 min-[480px]:w-44 min-[480px]:opacity-70 sm:right-6 sm:w-56 sm:opacity-100 lg:w-64">
           <WireframeShield gold={gold} />
         </div>
         <div className="relative px-6 py-7 text-left [text-shadow:0_1px_10px_rgba(0,0,0,0.65)] sm:max-w-[66%] sm:px-9 sm:py-9">
@@ -266,6 +419,7 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
         <a href={linkedIn} target="_blank" rel="noreferrer" className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
           Share on LinkedIn
         </a>
+        <span className="cert-hint ml-auto self-center text-xs text-[var(--dim)]">💧 Move or tap the certificate — droplets react</span>
       </div>
     </article>
   );

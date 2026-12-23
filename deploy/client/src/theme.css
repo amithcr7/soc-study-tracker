@@ -258,3 +258,20 @@ main section { animation: page-in 280ms ease both; }
 @media (prefers-reduced-motion: reduce) {
   .menu-drawer, .menu-backdrop { animation: none; }
 }
+
+/* Interactive certificate: water droplets, shield glow pulse, tilt */
+.cert-tilt { transition: transform 180ms ease-out; will-change: transform; }
+.cert-shield-pulse { animation: cert-shield-pulse 3.6s ease-in-out infinite; }
+@keyframes cert-shield-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cert-tilt { transition: none; transform: none !important; }
+  .cert-shield-pulse { animation: none; }
+}
+@media print {
+  .cert-droplets, .cert-hint { display: none !important; }
+  .cert-tilt { transform: none !important; transition: none !important; }
+  .cert-shield-pulse { animation: none !important; filter: none !important; }
+}
