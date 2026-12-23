@@ -226,7 +226,7 @@ export function AuthPage(props: {
           {isRegister && (
             <label className={labelCls}>Your name
               <input {...FIELDS.register.name} aria-label="Your name" autoComplete="name" value={name}
-                onChange={(e) => setName(e.target.value)} placeholder="e.g. Amith" className={inputCls} />
+                onChange={(e) => setName(e.target.value)} placeholder="Enter your full name" className={inputCls} />
             </label>
           )}
           <label className={labelCls}>Email
