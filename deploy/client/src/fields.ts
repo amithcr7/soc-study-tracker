@@ -31,6 +31,14 @@ export const FIELDS = {
     recoveryCode: { name: "recoveryCode", type: "text", minLength: 8, maxLength: 40, required: true } satisfies FieldAttrs,
     newPassword: password("newPassword", 8),
   },
+  requestEmailResetCode: {
+    email: email("email"),
+  },
+  resetPasswordWithEmailCode: {
+    email: email("email"),
+    code: { name: "code", type: "text", minLength: 6, maxLength: 6, inputMode: "numeric", required: true } satisfies FieldAttrs,
+    newPassword: password("newPassword", 8),
+  },
   changePassword: {
     currentPassword: password("currentPassword"),
     newPassword: password("newPassword", 8),

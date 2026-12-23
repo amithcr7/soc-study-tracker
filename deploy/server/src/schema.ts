@@ -40,6 +40,21 @@ export const passwordResetAttempts = pgTable("password_reset_attempts", {
   updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/* Email forgot-password codes: only a salted PBKDF2 hash of the 6-digit
+   code is stored, never the code itself. Rows are also written for unknown
+   emails (user_id null, dummy hash, nothing sent) so rate limiting and
+   responses do not reveal whether an account exists. */
+export const emailResetCodes = pgTable("email_reset_codes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  emailHash: text("email_hash").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  usedAt: ts("used_at"),
+  createdAt: ts("created_at").notNull().$defaultFn(() => new Date()),
+});
+
 export const studySessions = pgTable("study_sessions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().default(0),

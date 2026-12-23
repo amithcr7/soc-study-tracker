@@ -26,7 +26,7 @@ Browser ──► Render web service (Docker: oven/bun)
 4. Keep this string private — it is your database password. You will paste it
    into Render in Step 3. Never commit it to GitHub.
 
-You do **not** need to create any tables. The app creates all 14 tables
+You do **not** need to create any tables. The app creates all 15 tables
 automatically on first boot (`CREATE TABLE IF NOT EXISTS`, safe every boot).
 
 ## Step 2 — Put this code on GitHub
@@ -99,5 +99,47 @@ bun run typecheck
   (600,000 iterations); session tokens are stored hashed with 30-day expiry.
 - Repeated wrong logins / reset tries lock for 15 minutes.
 - `DATABASE_URL` lives only in Render's environment settings — never in Git.
-- There is no email service: forgot-password uses the one-time recovery
-  code shown at registration (same as the Muse Space version).
+- Forgot password works two ways: a 6-digit code sent by email (Brevo,
+  below; 15-minute expiry, one use, max 5 wrong tries, max 3 codes per
+  email per hour, only a salted hash stored) **or** the one-time recovery
+  code shown at registration. The email reply is identical whether or not
+  the email has an account, so it cannot be used to probe registered emails.
+- `BREVO_API_KEY` lives only in Render's environment settings — never in Git.
+
+
+## Email password reset with Brevo (free, ~5 minutes)
+
+Without this, users who forget their password must use their recovery code.
+With it, "Forgot password?" emails them a 6-digit code, like normal websites.
+Brevo's free plan sends 300 emails/day — far more than password resets need.
+
+1. Go to **https://www.brevo.com** → **Sign up free** (Google login is
+   easiest). No card needed. Brevo may take a short time to approve the
+   account for sending.
+2. **Verify a sender email:** Brevo dashboard → **Settings → Senders,
+   Domains, IPs → Senders → Add a sender**. Enter your name and the email
+   address reset emails should come from (your own Gmail works to start).
+   Brevo emails you a confirmation link — click it. This exact address
+   becomes `BREVO_SENDER_EMAIL`.
+3. **Create an API key:** Brevo dashboard → your profile menu → **SMTP &
+   API → API Keys → Generate a new API key**. Name it `socshield-academy`
+   and copy the key (shown once). This becomes `BREVO_API_KEY`.
+4. **Paste both into Render:** Render dashboard → your `socshield-academy`
+   service → **Environment** → **Edit** → add:
+   - `BREVO_API_KEY` = the key from step 3
+   - `BREVO_SENDER_EMAIL` = the verified sender email from step 2
+
+   Click **Save, rebuild, and deploy**. Never paste the API key into Git,
+   chat, or code — only into Render's Environment tab.
+5. **Test it:** open the site → Login → **Forgot password?** → type your
+   account email → **Send code to my email**. The code should arrive within
+   a minute (check spam too). Reset with it, then login with the new
+   password.
+
+Notes:
+
+- If the two variables are missing, the site says email reset is not set
+  up yet and offers the recovery-code method instead — nothing breaks.
+- With a free-mail sender (Gmail etc.), Brevo may rewrite the From address
+  to an `@brevosend.com` address; that is normal. A custom domain with
+  SPF/DKIM authentication (Brevo → Domains) improves inbox delivery later.

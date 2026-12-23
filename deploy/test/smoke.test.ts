@@ -107,6 +107,85 @@ check("daily quest awards 75 XP", quest.body.completed === true && quest.body.xp
 const badges = await call("awardBadges", { token: newPw.body.token, badgeIds: ["first-step"] });
 check("badge awarded", badges.body.newlyAwarded?.includes("first-step"));
 
+// Email password reset (Brevo mocked — no real key, no real email)
+delete process.env.BREVO_API_KEY;
+delete process.env.BREVO_SENDER_EMAIL;
+const noBrevo = await call("requestEmailResetCode", { email: "amith@example.com" });
+check("email reset without Brevo env gives friendly setup error", noBrevo.status === 400 && /not set up yet/.test(noBrevo.body.error ?? "") && /recovery code/.test(noBrevo.body.error ?? ""));
+
+process.env.BREVO_API_KEY = "test-brevo-key-not-real";
+process.env.BREVO_SENDER_EMAIL = "sender@example.com";
+const sentEmails: { url: string; headers: Record<string, string>; body: any }[] = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (url: any, init: any) => {
+  sentEmails.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
+  return new Response(JSON.stringify({ messageId: "test" }), { status: 201 });
+}) as typeof fetch;
+const codeFromEmail = (i: number) => (sentEmails[i]?.body.textContent as string).match(/code is: (\d{6})/)?.[1] ?? "";
+
+const reqA = await call("requestEmailResetCode", { email: "amith@example.com" });
+check("email code request generic ok", reqA.status === 200 && /If this email has an account, we sent/.test(reqA.body.message ?? ""));
+check("Brevo API called with api-key header + sender", sentEmails.length === 1
+  && sentEmails[0]?.url === "https://api.brevo.com/v3/smtp/email"
+  && sentEmails[0]?.headers["api-key"] === "test-brevo-key-not-real"
+  && sentEmails[0]?.body.sender?.name === "SOCShield Academy"
+  && sentEmails[0]?.body.sender?.email === "sender@example.com"
+  && sentEmails[0]?.body.to?.[0]?.email === "amith@example.com");
+const emailCodeA = codeFromEmail(0);
+check("emailed code is 6 digits", /^\d{6}$/.test(emailCodeA));
+const storedRows = (await client.query("SELECT code_hash, attempts, used_at FROM email_reset_codes ORDER BY id DESC LIMIT 1")).rows as Record<string, any>[];
+check("only salted hash of email code stored", typeof storedRows[0]?.code_hash === "string"
+  && storedRows[0].code_hash.startsWith("pbkdf2$") && !storedRows[0].code_hash.includes(emailCodeA));
+
+const reqUnknown = await call("requestEmailResetCode", { email: "nobody@example.com" });
+check("unknown email gets same generic reply, no email sent", reqUnknown.status === 200
+  && reqUnknown.body.message === reqA.body.message && sentEmails.length === 1);
+
+// Wrong tries lock the code (user B, so A's code stays usable)
+await call("requestEmailResetCode", { email: "priya@example.com" });
+const emailCodeB = codeFromEmail(1);
+const wrongCodeB = emailCodeB === "000000" ? "111111" : "000000";
+let lastWrong: any;
+for (let i = 0; i < 5; i++) {
+  lastWrong = await call("resetPasswordWithEmailCode", { email: "priya@example.com", code: wrongCodeB, newPassword: "hacked-pass-1" });
+}
+check("5 wrong email-code tries lock the code", lastWrong.status === 400 && /Too many wrong tries/.test(lastWrong.body.error ?? ""));
+const lockedCorrect = await call("resetPasswordWithEmailCode", { email: "priya@example.com", code: emailCodeB, newPassword: "hacked-pass-1" });
+check("correct code rejected after lock", lockedCorrect.status === 400);
+
+// A: one wrong try, then correct code resets
+const wrongCodeA = emailCodeA === "000000" ? "111111" : "000000";
+const wrongA = await call("resetPasswordWithEmailCode", { email: "amith@example.com", code: wrongCodeA, newPassword: "email-password-a3" });
+check("wrong email code rejected (generic)", wrongA.status === 400 && /wrong or expired/.test(wrongA.body.error ?? ""));
+const emailReset = await call("resetPasswordWithEmailCode", { email: "amith@example.com", code: emailCodeA, newPassword: "email-password-a3" });
+check("correct email code resets + new recovery code issued", emailReset.status === 200
+  && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(emailReset.body.recoveryCode ?? ""));
+const oldPw2 = await call("login", { email: "amith@example.com", password: "new-password-a2" });
+check("old password fails after email reset", oldPw2.status === 400);
+const newPw2 = await call("login", { email: "amith@example.com", password: "email-password-a3" });
+check("new password works after email reset", newPw2.status === 200);
+const reuseEmail = await call("resetPasswordWithEmailCode", { email: "amith@example.com", code: emailCodeA, newPassword: "another-pass-4" });
+check("email code cannot be reused", reuseEmail.status === 400);
+const sessionBeforeEmailReset = await call("getState", { token: newPw.body.token });
+check("email reset logged out old sessions", sessionBeforeEmailReset.status === 400);
+
+// Expired code fails
+await call("requestEmailResetCode", { email: "amith@example.com" });
+const expiredCode = codeFromEmail(2);
+await client.query("UPDATE email_reset_codes SET expires_at = now() - interval '1 minute' WHERE id = (SELECT max(id) FROM email_reset_codes)");
+const expiredTry = await call("resetPasswordWithEmailCode", { email: "amith@example.com", code: expiredCode, newPassword: "another-pass-5" });
+check("expired email code rejected", expiredTry.status === 400 && /wrong or expired/.test(expiredTry.body.error ?? ""));
+
+// Rate limit: A has asked 2 times this hour; 3rd ok, 4th blocked
+const reqA3 = await call("requestEmailResetCode", { email: "amith@example.com" });
+check("3rd email code request in an hour ok", reqA3.status === 200);
+const reqA4 = await call("requestEmailResetCode", { email: "amith@example.com" });
+check("4th email code request in an hour rate-limited", reqA4.status === 400 && /Too many codes/.test(reqA4.body.error ?? ""));
+
+globalThis.fetch = realFetch;
+delete process.env.BREVO_API_KEY;
+delete process.env.BREVO_SENDER_EMAIL;
+
 await client.close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

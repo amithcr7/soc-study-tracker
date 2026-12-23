@@ -12,5 +12,12 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      # Brevo email password reset (optional but recommended): create a free
+      # Brevo account, verify a sender email, make an API key, and paste both
+      # values in Render -> Environment. Never commit real values. See DEPLOY.md.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
       - key: NODE_ENV
         value: production

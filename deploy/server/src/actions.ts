@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "./db";
 import * as schema from "./schema";
@@ -91,6 +91,57 @@ function newRecoveryCode(): string {
 function normalizeRecoveryCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
+/* ---------- email reset codes via Brevo (env-configured, optional) ---------- */
+/* BREVO_API_KEY + BREVO_SENDER_EMAIL are set in Render's Environment tab,
+   never in Git. Without them, email reset reports "not set up yet" and the
+   recovery-code method remains the way in. */
+function brevoConfig(): { apiKey: string; senderEmail: string } | null {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
+  return apiKey && senderEmail ? { apiKey, senderEmail } : null;
+}
+function newEmailCode(): string {
+  // Rejection sampling so every 6-digit code (000000-999999) is equally likely.
+  for (;;) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+    if (n < 4294000000) return String(n % 1000000).padStart(6, "0");
+  }
+}
+async function sendResetEmail(toEmail: string, code: string): Promise<void> {
+  const cfg = brevoConfig();
+  if (!cfg) throw new Error("Email reset is not set up yet. Use your recovery code below instead.");
+  let res: Response;
+  try {
+    res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": cfg.apiKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "SOCShield Academy", email: cfg.senderEmail },
+        to: [{ email: toEmail }],
+        subject: "Your SOCShield Academy password reset code",
+        textContent:
+          `Hello,\n\nYour SOCShield Academy password reset code is: ${code}\n\n` +
+          "Type this code on the Forgot password page to make a new password. " +
+          "The code works for 15 minutes and only one time.\n\n" +
+          "If you did not ask for this code, ignore this email. Your password stays the same.\n\n— SOCShield Academy",
+        htmlContent:
+          `<p>Hello,</p><p>Your SOCShield Academy password reset code is:</p>` +
+          `<p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>` +
+          `<p>Type this code on the Forgot password page to make a new password. ` +
+          `The code works for 15 minutes and only one time.</p>` +
+          `<p>If you did not ask for this code, ignore this email. Your password stays the same.</p>` +
+          `<p>— SOCShield Academy</p>`,
+      }),
+    });
+  } catch {
+    throw new Error("We could not send the email right now. Try again in a few minutes, or use your recovery code below.");
+  }
+  if (!res.ok) {
+    console.error("Brevo send failed with status", res.status);
+    throw new Error("We could not send the email right now. Try again in a few minutes, or use your recovery code below.");
+  }
+}
+
 /** Resolve a session token to its user, or throw a friendly login error. */
 async function requireUser(db: Db, token: string) {
   const tokenHash = await sha256Hex(token);
@@ -171,6 +222,94 @@ export const Actions = {
         recoveryCodeCreatedAt: new Date(),
       }).where(eq(schema.users.id, user.id));
       /* Old code is consumed (replaced above); every logged-in session ends. */
+      await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, user.id));
+      await db.delete(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
+      await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
+      return { recoveryCode };
+    },
+  }),
+
+  requestEmailResetCode: defineAction({
+    description: "Forgot password by email: sends a 6-digit reset code (15 minutes, one use) via Brevo if the email has an account. The reply is the same either way, so it never reveals whether an account exists. Max 3 codes per email per hour.",
+    request: z.object({ email: emailSchema }),
+    response: z.object({ ok: z.literal(true), message: z.string() }),
+    async handler(db: Db, args) {
+      if (!brevoConfig()) {
+        throw new Error("Email reset is not set up yet. Use your recovery code below instead.");
+      }
+      const emailHash = await sha256Hex(args.email);
+      const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      const recent = await db.select().from(schema.emailResetCodes)
+        .where(and(eq(schema.emailResetCodes.emailHash, emailHash), gt(schema.emailResetCodes.createdAt, hourAgo)));
+      if (recent.length >= 3) {
+        throw new Error("Too many codes asked for this email. Wait 1 hour, or use your recovery code below.");
+      }
+      const userRows = await db.select().from(schema.users).where(eq(schema.users.email, args.email));
+      const user = userRows[0];
+      const code = newEmailCode();
+      /* A row is written even for unknown emails (user_id null, nothing sent)
+         so the hourly limit and the reply are identical either way. Only the
+         salted hash of the code is stored. */
+      const inserted = await db.insert(schema.emailResetCodes).values({
+        userId: user?.id ?? null, emailHash,
+        codeHash: await hashPassword(code),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        attempts: 0, usedAt: null, createdAt: new Date(),
+      }).returning();
+      if (user) {
+        try {
+          await sendResetEmail(args.email, code);
+        } catch (err) {
+          /* The email did not go out: kill this code so it cannot be used. */
+          const row = inserted[0];
+          if (row) await db.update(schema.emailResetCodes).set({ usedAt: new Date() }).where(eq(schema.emailResetCodes.id, row.id));
+          throw err;
+        }
+      }
+      return { ok: true as const, message: "If this email has an account, we sent a 6-digit code. Check your inbox (and spam folder)." };
+    },
+  }),
+
+  resetPasswordWithEmailCode: defineAction({
+    description: "Forgot password by email, step 2: checks the 6-digit code sent to the email (max 5 wrong tries, 15-minute expiry, one use), resets the password, logs out all sessions, and returns a new recovery code to save.",
+    request: z.object({ email: emailSchema, code: z.string().trim().regex(/^\d{6}$/, "Type the 6-digit code from your email."), newPassword: passwordSchema }),
+    response: z.object({ recoveryCode: z.string() }),
+    async handler(db: Db, args) {
+      const emailHash = await sha256Hex(args.email);
+      const rows = await db.select().from(schema.emailResetCodes)
+        .where(and(eq(schema.emailResetCodes.emailHash, emailHash), isNull(schema.emailResetCodes.usedAt)))
+        .orderBy(desc(schema.emailResetCodes.id));
+      const row = rows[0];
+      const genericError = "Code is wrong or expired. Check the code, or ask for a new one.";
+      if (!row || row.userId == null || row.expiresAt.getTime() < Date.now() || row.attempts >= 5) {
+        if (row && (row.expiresAt.getTime() < Date.now() || row.attempts >= 5)) {
+          await db.update(schema.emailResetCodes).set({ usedAt: new Date() }).where(eq(schema.emailResetCodes.id, row.id));
+        }
+        /* Burn hashing time so reply speed does not reveal account existence. */
+        await hashPassword(args.code);
+        throw new Error(genericError);
+      }
+      const ok = await verifyPassword(args.code, row.codeHash);
+      if (!ok) {
+        const attempts = row.attempts + 1;
+        await db.update(schema.emailResetCodes)
+          .set({ attempts, usedAt: attempts >= 5 ? new Date() : null })
+          .where(eq(schema.emailResetCodes.id, row.id));
+        throw new Error(attempts >= 5 ? "Too many wrong tries. This code is finished — ask for a new code." : genericError);
+      }
+      const userRows = await db.select().from(schema.users).where(eq(schema.users.id, row.userId));
+      const user = userRows[0];
+      if (!user) throw new Error(genericError);
+      const recoveryCode = newRecoveryCode();
+      await db.update(schema.users).set({
+        passwordHash: await hashPassword(args.newPassword),
+        recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)),
+        recoveryCodeCreatedAt: new Date(),
+      }).where(eq(schema.users.id, user.id));
+      /* Code is single-use; kill every other open code for this user too,
+         and log out all sessions like the recovery-code reset does. */
+      await db.update(schema.emailResetCodes).set({ usedAt: new Date() })
+        .where(and(eq(schema.emailResetCodes.userId, user.id), isNull(schema.emailResetCodes.usedAt)));
       await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, user.id));
       await db.delete(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
       await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
@@ -266,6 +405,7 @@ export const Actions = {
       const emailHash = await sha256Hex(user.email);
       await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
       await db.delete(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
+      await db.delete(schema.emailResetCodes).where(eq(schema.emailResetCodes.emailHash, emailHash));
       await db.delete(schema.users).where(eq(schema.users.id, uid));
       return { ok: true };
     },

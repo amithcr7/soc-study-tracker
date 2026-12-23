@@ -35,6 +35,16 @@ CREATE TABLE IF NOT EXISTS password_reset_attempts (
   locked_until TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS email_reset_codes (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER,
+  email_hash TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS study_sessions (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL DEFAULT 0,
@@ -111,6 +121,7 @@ CREATE TABLE IF NOT EXISTS boss_seen_questions (
 );
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_email_reset_codes_email ON email_reset_codes (email_hash, created_at);
 `;
 
 export async function migrate(db: Db): Promise<void> {

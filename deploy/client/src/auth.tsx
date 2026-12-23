@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { FIELDS } from "./fields";
 
@@ -27,6 +27,16 @@ export function RecoveryCodePanel(props: {
 }) {
   const [saved, setSaved] = useState(false);
   const [copyMsg, setCopyMsg] = useState("");
+  const download = () => {
+    const text = `SOCShield Academy — my recovery code\n\n${props.code}\n\nKeep this file safe. If you forget your password, use this code on the Forgot password page (or ask for a code by email). The recovery code works only one time; after a reset you get a new code.\n`;
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "socshield-recovery-code.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    setCopyMsg("Downloaded ✓ Keep the file somewhere safe, like your notes app or a pen drive.");
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(props.code);
@@ -38,8 +48,8 @@ export function RecoveryCodePanel(props: {
   return (
     <div className="mt-5">
       <p className="rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm leading-relaxed font-semibold">
-        ⚠️ Save this code. If you forget your password, this code is the only way to reset it.
-        We show it only one time — we cannot show it again later.
+        ⚠️ Save this code. If you forget your password, you can reset it with a code sent to your email,
+        or with this recovery code. We show this code only one time — we cannot show it again later.
       </p>
       <p aria-label={`Your recovery code is ${props.code}`}
         className="mt-4 rounded-2xl bg-[var(--surface-2)] px-4 py-5 text-center font-mono text-2xl font-bold tracking-widest select-all ring-1 ring-[var(--border)] sm:text-3xl">
@@ -48,6 +58,10 @@ export function RecoveryCodePanel(props: {
       <button type="button" aria-label="Copy recovery code" onClick={copy}
         className="mt-3 w-full rounded-full py-3 font-bold ring-1 ring-[var(--border)]">
         📋 Copy code
+      </button>
+      <button type="button" aria-label="Download recovery code as a text file" onClick={download}
+        className="mt-2 w-full rounded-full py-3 font-bold ring-1 ring-[var(--border)]">
+        ⬇️ Download code (text file)
       </button>
       {copyMsg && <p role="status" className="mt-2 text-center text-sm font-semibold text-[var(--dim)]">{copyMsg}</p>}
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-[var(--surface-2)] px-3.5 py-3 text-sm font-semibold">
@@ -83,23 +97,51 @@ export function AuthPage(props: {
   const [busy, setBusy] = useState(false);
   /* After register / password reset: show the new recovery code once first. */
   const [shownCode, setShownCode] = useState<string | null>(null);
+  /* Forgot password: email code (default, two steps) or recovery code. */
+  const [forgotMethod, setForgotMethod] = useState<"email" | "recovery">("email");
+  const [emailStep, setEmailStep] = useState<"request" | "verify">("request");
+  const [emailCode, setEmailCode] = useState("");
+  const [notice, setNotice] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+  const emailRequestStep = isForgot && forgotMethod === "email" && emailStep === "request";
+  const emailVerifyStep = isForgot && forgotMethod === "email" && emailStep === "verify";
   const [pendingAuth, setPendingAuth] = useState<{ token: string; user: AuthUser } | null>(null);
+
+  const sendEmailCode = async () => {
+    const res = await api.requestEmailResetCode({ email: email.trim() });
+    setNotice(res.message);
+    setEmailStep("verify");
+    setCooldown(60);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     if (isRegister && name.trim().length < 2) { setError("Write your name (at least 2 letters)."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("Write a correct email, like name@example.com."); return; }
-    if (isForgot && recoveryCode.toUpperCase().replace(/[^A-Z0-9]/g, "").length !== 12) {
+    if (isForgot && forgotMethod === "recovery" && recoveryCode.toUpperCase().replace(/[^A-Z0-9]/g, "").length !== 12) {
       setError("Write your recovery code like XXXX-XXXX-XXXX — 12 letters and numbers."); return;
     }
-    if (password.length < 8) { setError(isForgot ? "New password must be at least 8 characters." : "Password must be at least 8 characters."); return; }
-    if ((isRegister || isForgot) && password !== confirm) { setError("Passwords do not match. Type the same password in both boxes."); return; }
+    if (emailVerifyStep && !/^\d{6}$/.test(emailCode.trim())) {
+      setError("Type the 6-digit code from your email."); return;
+    }
+    if (!emailRequestStep && password.length < 8) { setError(isForgot ? "New password must be at least 8 characters." : "Password must be at least 8 characters."); return; }
+    if ((isRegister || (isForgot && !emailRequestStep)) && password !== confirm) { setError("Passwords do not match. Type the same password in both boxes."); return; }
     setBusy(true);
     try {
       if (isRegister) {
         const res = await api.register({ name: name.trim(), email: email.trim(), password });
         setPendingAuth({ token: res.token, user: res.user });
+        setShownCode(res.recoveryCode);
+      } else if (emailRequestStep) {
+        await sendEmailCode();
+      } else if (emailVerifyStep) {
+        const res = await api.resetPasswordWithEmailCode({ email: email.trim(), code: emailCode.trim(), newPassword: password });
         setShownCode(res.recoveryCode);
       } else if (isForgot) {
         const res = await api.resetPasswordWithRecoveryCode({ email: email.trim(), recoveryCode: recoveryCode.trim(), newPassword: password });
@@ -111,6 +153,14 @@ export function AuthPage(props: {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     } finally { setBusy(false); }
+  };
+
+  const resendEmailCode = async () => {
+    setError("");
+    setBusy(true);
+    try { await sendEmailCode(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Something went wrong. Try again."); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -134,7 +184,11 @@ export function AuthPage(props: {
             : isRegister
               ? "Free account. Your lessons, XP, badges, streak and boss fights are saved only for you — nobody else can see them."
               : isForgot
-                ? "No problem. Type the email you registered with, the recovery code you saved, and a new password. The code works only one time — after the reset, you get a new code."
+                ? forgotMethod === "email"
+                  ? emailStep === "request"
+                    ? "No problem. Type the email you registered with. We will send a 6-digit code to that email."
+                    : "Check your email inbox (and spam folder). Type the 6-digit code and a new password. The code works for 15 minutes and only one time."
+                  : "Type the email you registered with, the recovery code you saved, and a new password. The code works only one time — after the reset, you get a new code."
                 : "Login to continue your lessons, XP, badges and streak — exactly where you left them."}
         </p>
         {props.message && !shownCode && (
@@ -152,6 +206,23 @@ export function AuthPage(props: {
         ) : null}
         {!shownCode && (<>
         <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+          {isForgot && (
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Choose how to reset your password">
+              <button type="button" aria-label="Reset with a code sent to my email" aria-pressed={forgotMethod === "email"}
+                onClick={() => { setForgotMethod("email"); setError(""); }}
+                className={`rounded-full py-2.5 text-sm font-bold ${forgotMethod === "email" ? "bg-[var(--accent)] text-[var(--on-accent)]" : "ring-1 ring-[var(--border)]"}`}>
+                📧 Code by email
+              </button>
+              <button type="button" aria-label="Reset with my saved recovery code" aria-pressed={forgotMethod === "recovery"}
+                onClick={() => { setForgotMethod("recovery"); setError(""); }}
+                className={`rounded-full py-2.5 text-sm font-bold ${forgotMethod === "recovery" ? "bg-[var(--accent)] text-[var(--on-accent)]" : "ring-1 ring-[var(--border)]"}`}>
+                🗝️ Recovery code
+              </button>
+            </div>
+          )}
+          {isForgot && forgotMethod === "email" && notice && (
+            <p role="status" className="rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold">📧 {notice}</p>
+          )}
           {isRegister && (
             <label className={labelCls}>Your name
               <input {...FIELDS.register.name} aria-label="Your name" autoComplete="name" value={name}
@@ -173,7 +244,7 @@ export function AuthPage(props: {
                 placeholder="name@example.com" className={inputCls} />
             )}
           </label>
-          {isForgot && (
+          {isForgot && forgotMethod === "recovery" && (
             <label className={labelCls}>Recovery code
               <input {...FIELDS.resetPasswordWithRecoveryCode.recoveryCode} type="text" aria-label="Recovery code"
                 autoComplete="off" autoCapitalize="characters" spellCheck={false} value={recoveryCode}
@@ -182,6 +253,16 @@ export function AuthPage(props: {
               <span className="mt-1 block text-[13px] font-normal text-[var(--dim)]">The code you saved when you registered (or made on your Profile page).</span>
             </label>
           )}
+          {emailVerifyStep && (
+            <label className={labelCls}>6-digit code from your email
+              <input {...FIELDS.resetPasswordWithEmailCode.code} type="text" aria-label="6-digit code from your email"
+                autoComplete="one-time-code" spellCheck={false} value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                placeholder="123456" className={`${inputCls} text-center font-mono text-2xl tracking-[0.4em]`} />
+              <span className="mt-1 block text-[13px] font-normal text-[var(--dim)]">The code works for 15 minutes. Wrong email? Change the email above and send a new code.</span>
+            </label>
+          )}
+          {!emailRequestStep && (
           <label className={labelCls}>{isForgot ? "New password" : "Password"}
             <span className="relative block">
               {isRegister ? (
@@ -210,7 +291,8 @@ export function AuthPage(props: {
               </button>
             </span>
           </label>
-          {(isRegister || isForgot) && (
+          )}
+          {(isRegister || (isForgot && !emailRequestStep)) && (
             <label className={labelCls}>{isForgot ? "Type new password again" : "Type password again"}
               <input type={showPassword ? "text" : "password"} aria-label="Confirm password"
                 autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
@@ -219,8 +301,8 @@ export function AuthPage(props: {
           )}
           {!isRegister && !isForgot && (
             <p className="text-right">
-              <button type="button" aria-label="Forgot password? Reset it with your recovery code"
-                onClick={() => { setError(""); props.onModeChange("forgot"); }}
+              <button type="button" aria-label="Forgot password? Reset it with an email code or your recovery code"
+                onClick={() => { setError(""); setNotice(""); setEmailStep("request"); setForgotMethod("email"); props.onModeChange("forgot"); }}
                 className="py-1 text-sm font-bold text-[var(--accent)] underline">
                 Forgot password?
               </button>
@@ -228,21 +310,31 @@ export function AuthPage(props: {
           )}
           {error && <p role="alert" className="rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold text-[var(--red)]">{error}</p>}
           <button type="submit" disabled={busy}
-            aria-label={isRegister ? "Register and start learning" : isForgot ? "Reset my password with recovery code" : "Login and continue learning"}
+            aria-label={isRegister ? "Register and start learning" : emailRequestStep ? "Send a 6-digit reset code to my email" : isForgot ? "Reset my password" : "Login and continue learning"}
             className="w-full rounded-full bg-[var(--accent)] py-3.5 font-bold text-[var(--on-accent)] disabled:opacity-60">
-            {busy ? "Please wait…" : isRegister ? "Register — start Week 1 🚀" : isForgot ? "Reset my password 🔑" : "Login — continue learning ▶"}
+            {busy ? "Please wait…" : isRegister ? "Register — start Week 1 🚀" : emailRequestStep ? "Send code to my email 📧" : isForgot ? "Reset my password 🔑" : "Login — continue learning ▶"}
           </button>
+          {emailVerifyStep && (
+            <p className="text-center text-sm text-[var(--dim)]">
+              Did not get the code?{" "}
+              <button type="button" disabled={busy || cooldown > 0} aria-label="Send the email code again"
+                onClick={resendEmailCode}
+                className="font-bold text-[var(--accent)] underline disabled:opacity-50 disabled:no-underline">
+                {cooldown > 0 ? `Send again in ${cooldown}s` : "Send code again"}
+              </button>
+            </p>
+          )}
         </form>
         {isRegister && (
           <p className="mt-4 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--dim)]">
-            🗝️ After you register, we show a <strong>recovery code</strong> one time. Save it somewhere safe —
-            if you forget your password, that code is the only way to reset it.
+            🗝️ After you register, we show a <strong>recovery code</strong> one time. Save or download it —
+            if you forget your password, reset it with a code sent to your email, or with that recovery code.
           </p>
         )}
         {isForgot && (
           <p className="mt-4 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--dim)]">
-            Lost your password <em>and</em> your recovery code? Then the password cannot be reset — keep your code safe.
-            After a reset, all other devices are logged out for safety.
+            No access to your email <em>and</em> lost your recovery code? Then the password cannot be reset — keep both safe.
+            After a reset, all other devices are logged out for safety, and you get a new recovery code.
           </p>
         )}
         <p className="mt-5 text-center text-sm text-[var(--dim)]">
@@ -403,14 +495,14 @@ export function ProfileTab(props: {
               Here is your new recovery code. Your old code (if you had one) does not work anymore.
             </p>
             <RecoveryCodePanel code={rcNewCode} continueLabel="Done — I saved my code ✓"
-              onContinue={() => { setRcNewCode(null); props.onNotice("🗝️ Recovery code saved. Keep it safe — it is the only way to reset a forgotten password."); }} />
+              onContinue={() => { setRcNewCode(null); props.onNotice("🗝️ Recovery code saved. Keep it safe — you can also reset by email code."); }} />
           </>
         ) : (
           <>
             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
               {hasCode
-                ? "You have a recovery code ✅ If you forget your password, use it on the “Forgot password?” page. Lost the code? Make a new one here — the old code will stop working."
-                : "⚠️ You don't have a recovery code yet. Make one now while you are logged in. If you forget your password later, this code is the only way to reset it."}
+                ? "You have a recovery code ✅ If you forget your password, reset it with a code sent to your email, or with this recovery code on the “Forgot password?” page. Lost the code? Make a new one here — the old code will stop working."
+                : "⚠️ You don't have a recovery code yet. Make one now while you are logged in, as a backup way to reset a forgotten password (email code also works)."}
             </p>
             <form onSubmit={makeRecoveryCode} className="mt-4 space-y-4" noValidate>
               <label className={labelCls}>Your current password
