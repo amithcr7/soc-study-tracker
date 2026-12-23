@@ -207,3 +207,10 @@ content, real practice — one week at a time.*
     Profile page with stats/change password/delete account. Course preview
     for logged-out visitors; lessons open after login. No password-reset
     email yet (stated on the register page).
+17. **"Can we add forgot password option"** — recovery-code based reset
+    (no email service available): registration shows a one-time recovery
+    code (XXXX-XXXX-XXXX) to save; "Forgot password?" on the login page
+    resets with email + code + new password, consumes the code, logs out
+    all devices, and issues a new code. Profile page can create/regenerate
+    a code with the current password. Codes stored only as salted hashes;
+    repeated wrong tries lock resets for 15 minutes.

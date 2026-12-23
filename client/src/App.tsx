@@ -231,7 +231,7 @@ function LockedModuleCard(props: {
 export function App() {
   const queryClient = useQueryClient();
   const [authToken, setAuthToken] = useState<string | null>(() => loadToken());
-  const [authView, setAuthView] = useState<"login" | "register" | null>(null);
+  const [authView, setAuthView] = useState<"login" | "register" | "forgot" | null>(null);
   const [authMessage, setAuthMessage] = useState("");
   const token = authToken ?? "";
   const state = useQuery({
@@ -3221,9 +3221,9 @@ function LessonView(props: {
 
 /* ---------- Logged-out landing: course preview, login to learn ---------- */
 function LoggedOutShell(props: {
-  authView: "login" | "register" | null;
+  authView: "login" | "register" | "forgot" | null;
   authMessage: string;
-  onAuthView: (mode: "login" | "register" | null, message?: string) => void;
+  onAuthView: (mode: "login" | "register" | "forgot" | null, message?: string) => void;
   onAuthed: (token: string, user: AuthUser, isNew: boolean) => void;
 }) {
   const requireLogin = (what: string) =>
@@ -3271,7 +3271,7 @@ function LoggedOutShell(props: {
           <AuthPage
             mode={props.authView}
             message={props.authMessage || undefined}
-            onModeChange={(mode) => props.onAuthView(mode)}
+            onModeChange={(mode, message) => props.onAuthView(mode, message)}
             onAuthed={props.onAuthed}
             onBack={() => props.onAuthView(null)}
           />
@@ -3385,6 +3385,7 @@ function LoggedOutShell(props: {
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
             <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>
+            <button type="button" aria-label="Footer: forgot password" onClick={() => props.onAuthView("forgot")} className="py-1 text-sm font-semibold text-[var(--dim)]">Forgot password?</button>
             <button type="button" aria-label="Footer: course preview" onClick={() => props.onAuthView(null)} className="py-1 text-sm font-semibold text-[var(--dim)]">Course preview</button>
           </nav>
         </div>

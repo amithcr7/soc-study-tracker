@@ -9,6 +9,10 @@ export const users = sqliteTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  /* Salted PBKDF2 hash of the one-time recovery code; null for accounts
+     created before recovery codes existed (they create one from Profile). */
+  recoveryCodeHash: text("recovery_code_hash"),
+  recoveryCodeCreatedAt: integer("recovery_code_created_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });
 
@@ -20,6 +24,14 @@ export const authSessions = sqliteTable("auth_sessions", {
 });
 
 export const loginAttempts = sqliteTable("login_attempts", {
+  emailHash: text("email_hash").primaryKey(),
+  fails: integer("fails").notNull().default(0),
+  lockedUntil: integer("locked_until", { mode: "timestamp_ms" }),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
+/* Failed forgot-password tries, tracked by hashed email like loginAttempts. */
+export const passwordResetAttempts = sqliteTable("password_reset_attempts", {
   emailHash: text("email_hash").primaryKey(),
   fails: integer("fails").notNull().default(0),
   lockedUntil: integer("locked_until", { mode: "timestamp_ms" }),

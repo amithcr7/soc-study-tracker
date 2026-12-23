@@ -50,6 +50,13 @@
       "when": 1798009098722,
       "tag": "0007_multi_user_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798011549507,
+      "tag": "0008_recovery_codes_for_forgot_password",
+      "breakpoints": true
     }
   ]
 }

@@ -9,8 +9,10 @@ const emailSchema = z.string().trim().toLowerCase().max(120).regex(/^[^\s@]+@[^\
 const passwordSchema = z.string().min(8, "Password must be at least 8 characters.").max(128);
 const sessionSchema = z.object({ id: z.number(), date: z.string(), minutes: z.number(), kind: kindSchema, topic: z.string(), note: z.string() });
 const okResponse = z.object({ ok: z.literal(true) });
-const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string() });
+const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean() });
 const authResponse = z.object({ token: z.string(), user: userSchema });
+const registerResponse = z.object({ token: z.string(), user: userSchema, recoveryCode: z.string() });
+const recoveryCodeSchema = z.string().trim().min(8).max(40);
 
 export const XP_BY_KIND: Record<string, number> = { lesson: 50, mission: 40, badge: 25, boss: 150, quest: 75, "practice-quiz": 10, "practice-game": 30 };
 const xpKindSchema = z.enum(["lesson", "mission", "badge", "boss", "quest", "practice-quiz", "practice-game"]);
@@ -62,7 +64,27 @@ async function createSession(db: Db, userId: number): Promise<string> {
   return token;
 }
 function publicUser(u: typeof schema.users.$inferSelect) {
-  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString() };
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null };
+}
+
+/* ---------- recovery codes: shown once, only a salted hash is stored ---------- */
+/* Unambiguous alphabet (no 0/O, 1/I/L) so codes are easy to copy by hand. */
+const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newRecoveryCode(): string {
+  const chars: string[] = [];
+  while (chars.length < 12) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      if (byte >= 248) continue; // rejection sampling: 248 = 8 * 31, no modulo bias
+      chars.push(RECOVERY_ALPHABET[byte % RECOVERY_ALPHABET.length] ?? "A");
+      if (chars.length === 12) break;
+    }
+  }
+  const raw = chars.join("");
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+/** Accept the code typed with/without hyphens or spaces, in any case. */
+function normalizeRecoveryCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 /** Resolve a session token to its user, or throw a friendly login error. */
 async function requireUser(ctx: Ctx, token: string) {
@@ -82,21 +104,83 @@ async function requireUser(ctx: Ctx, token: string) {
 
 export const Actions = {
   register: defineAction({
-    description: "Creates a new account with name, email and password and logs the user in with their own empty progress.",
+    description: "Creates a new account with name, email and password, logs the user in with their own empty progress, and returns a one-time recovery code to save for forgot-password resets.",
     request: z.object({ name: z.string().trim().min(2, "Write your name (at least 2 letters).").max(60), email: emailSchema, password: passwordSchema }),
-    response: authResponse,
+    response: registerResponse,
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const existing = await db.select().from(schema.users).where(eq(schema.users.email, args.email));
       if (existing.length > 0) throw new Error("This email is already registered. Please login instead.");
+      const recoveryCode = newRecoveryCode();
       const inserted = await db.insert(schema.users).values({
-        name: args.name, email: args.email, passwordHash: await hashPassword(args.password), createdAt: new Date(),
+        name: args.name, email: args.email, passwordHash: await hashPassword(args.password),
+        recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)),
+        recoveryCodeCreatedAt: new Date(), createdAt: new Date(),
       }).returning().catch(() => { throw new Error("This email is already registered. Please login instead."); });
       const user = inserted[0];
       if (!user) throw new Error("Could not create your account. Try again.");
       const token = await createSession(db, user.id);
       ctx.invalidateQueries();
-      return { token, user: publicUser(user) };
+      return { token, user: publicUser(user), recoveryCode };
+    },
+  }),
+
+  resetPasswordWithRecoveryCode: defineAction({
+    description: "Forgot password: resets the password using the account email plus its one-time recovery code, consumes that code, logs out all sessions, and returns a new recovery code to save.",
+    request: z.object({ email: emailSchema, recoveryCode: recoveryCodeSchema, newPassword: passwordSchema }),
+    response: z.object({ recoveryCode: z.string() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const emailHash = await sha256Hex(args.email);
+      const attemptRows = await db.select().from(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
+      const attempt = attemptRows[0];
+      if (attempt?.lockedUntil && attempt.lockedUntil.getTime() > Date.now()) {
+        throw new Error("Too many wrong tries. Wait 15 minutes, then try again.");
+      }
+      const userRows = await db.select().from(schema.users).where(eq(schema.users.email, args.email));
+      const user = userRows[0];
+      const normalized = normalizeRecoveryCode(args.recoveryCode);
+      /* Burn the same hashing time when there is no user/code, so the reply
+         time does not reveal whether the email is registered. */
+      const ok = user?.recoveryCodeHash
+        ? await verifyPassword(normalized, user.recoveryCodeHash)
+        : (await hashPassword(normalized), false);
+      if (!user || !ok) {
+        const fails = (attempt?.fails ?? 0) + 1;
+        const lockedUntil = fails >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+        await db.insert(schema.passwordResetAttempts).values({ emailHash, fails: lockedUntil ? 0 : fails, lockedUntil, updatedAt: new Date() })
+          .onConflictDoUpdate({ target: schema.passwordResetAttempts.emailHash, set: { fails: lockedUntil ? 0 : fails, lockedUntil, updatedAt: new Date() } });
+        throw new Error(lockedUntil ? "Too many wrong tries. Wait 15 minutes, then try again." : "Email or recovery code is wrong. Check and try again.");
+      }
+      const recoveryCode = newRecoveryCode();
+      await db.update(schema.users).set({
+        passwordHash: await hashPassword(args.newPassword),
+        recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)),
+        recoveryCodeCreatedAt: new Date(),
+      }).where(eq(schema.users.id, user.id));
+      /* Old code is consumed (replaced above); every logged-in session ends. */
+      await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, user.id));
+      await db.delete(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
+      await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
+      ctx.invalidateQueries();
+      return { recoveryCode };
+    },
+  }),
+
+  regenerateRecoveryCode: defineAction({
+    description: "Creates a new recovery code for the logged-in user after checking their password; the old code stops working and the new code is shown once.",
+    request: z.object({ token: tokenSchema, currentPassword: z.string().min(1).max(128) }),
+    response: z.object({ recoveryCode: z.string() }),
+    async handler(ctx, args) {
+      const { db, user } = await requireUser(ctx, args.token);
+      if (!(await verifyPassword(args.currentPassword, user.passwordHash))) throw new Error("Your password is wrong. Check and try again.");
+      const recoveryCode = newRecoveryCode();
+      await db.update(schema.users).set({
+        recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)),
+        recoveryCodeCreatedAt: new Date(),
+      }).where(eq(schema.users.id, user.id));
+      ctx.invalidateQueries();
+      return { recoveryCode };
     },
   }),
 
@@ -174,6 +258,9 @@ export const Actions = {
       await db.delete(schema.dailyQuests).where(eq(schema.dailyQuests.userId, uid));
       await db.delete(schema.bossSeenQuestions).where(eq(schema.bossSeenQuestions.userId, uid));
       await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, uid));
+      const emailHash = await sha256Hex(user.email);
+      await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
+      await db.delete(schema.passwordResetAttempts).where(eq(schema.passwordResetAttempts.emailHash, emailHash));
       await db.delete(schema.users).where(eq(schema.users.id, uid));
       ctx.invalidateQueries();
       return { ok: true };
