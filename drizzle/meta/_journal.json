@@ -22,6 +22,27 @@
       "when": 1798005677489,
       "tag": "0003_terminal_mission_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798007270330,
+      "tag": "0004_earned_badges",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798007931949,
+      "tag": "0005_xp_quests_boss_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798008237913,
+      "tag": "0006_boss_seen_questions",
+      "breakpoints": true
     }
   ]
 }

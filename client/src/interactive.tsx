@@ -1,6 +1,9 @@
 // Interactive layer: illustrated banners, lesson diagrams, and practice games.
 // All words are simple English first, technical words second.
 import { useMemo, useState } from "react";
+import { istTodayKey } from "./game";
+
+export type XpAwardFn = (eventKey: string, kind: "practice-quiz" | "practice-game", label: string) => void;
 
 /* ---------------------------------- shared --------------------------------- */
 
@@ -571,7 +574,7 @@ const FLASHCARDS: Record<string, { front: string; back: string; simple: string }
   ],
 };
 
-function Flashcards() {
+function Flashcards(props: { onXp?: XpAwardFn }) {
   const decks = Object.keys(FLASHCARDS);
   const [deck, setDeck] = useState(decks[0] ?? "Ports");
   const [index, setIndex] = useState(0);
@@ -633,7 +636,14 @@ function Flashcards() {
             <button
               type="button"
               aria-label="I know this card"
-              onClick={() => { setKnown((k) => new Set(k).add(`${deck}:${card.front}`)); move(1); }}
+              onClick={() => {
+                const nextKnown = new Set(known).add(`${deck}:${card.front}`);
+                setKnown(nextKnown);
+                if (cards.every((c) => nextKnown.has(`${deck}:${c.front}`))) {
+                  props.onXp?.(`practice-game:flashcards-${deck.toLowerCase().replace(/[^a-z]+/g, "-")}:${istTodayKey()}`, "practice-game", "Flashcard deck known");
+                }
+                move(1);
+              }}
               className="rounded-full bg-[var(--green)] px-4 py-2 text-sm font-semibold text-white"
             >
               ✓ I know this
@@ -672,7 +682,7 @@ function shuffled<T>(items: T[], seed: number): T[] {
   return arr;
 }
 
-function MatchPort() {
+function MatchPort(props: { onBadge?: (id: string) => void; onXp?: XpAwardFn }) {
   const [round, setRound] = useState(1);
   const [pickedPort, setPickedPort] = useState<string | null>(null);
   const [matched, setMatched] = useState<Set<string>>(new Set());
@@ -687,6 +697,10 @@ function MatchPort() {
     setTries((t) => t + 1);
     const pair = MATCH_PAIRS.find((p) => p.port === pickedPort);
     if (pair?.service === service) {
+      if (matched.size + 1 === MATCH_PAIRS.length) {
+        props.onBadge?.("practice-match");
+        props.onXp?.(`practice-game:match:${istTodayKey()}`, "practice-game", "Match the Port complete");
+      }
       setMatched((m) => new Set(m).add(service));
       setPickedPort(null);
       setWrong(null);
@@ -783,7 +797,7 @@ const QUIZ = [
   { q: "First step when ransomware is spreading on a PC?", options: ["Pay the ransom", "Restart the PC", "Isolate the PC from the network", "Email the attacker"], answer: 2, why: "Contain first: isolate so it cannot spread. Then escalate." },
 ];
 
-function McqQuiz() {
+function McqQuiz(props: { onBadge?: (id: string) => void; onXp?: XpAwardFn }) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -793,10 +807,16 @@ function McqQuiz() {
   const pick = (i: number) => {
     if (picked !== null || !item) return;
     setPicked(i);
-    if (i === item.answer) setScore((s) => s + 1);
+    if (i === item.answer) {
+      setScore((s) => s + 1);
+      props.onXp?.(`practice-quiz:${istTodayKey()}:q${index + 1}`, "practice-quiz", "Quiz correct");
+    }
   };
   const next = () => {
-    if (index + 1 >= QUIZ.length) setFinished(true);
+    if (index + 1 >= QUIZ.length) {
+      setFinished(true);
+      if (score === QUIZ.length) props.onBadge?.("practice-quiz-perfect");
+    }
     else { setIndex(index + 1); setPicked(null); }
   };
   const restart = () => { setIndex(0); setPicked(null); setScore(0); setFinished(false); };
@@ -922,7 +942,7 @@ const TRIAGE = [
   },
 ];
 
-function TriageSim() {
+function TriageSim(props: { onBadge?: (id: string) => void; onXp?: XpAwardFn }) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<boolean | null>(null);
   const [score, setScore] = useState(0);
@@ -935,7 +955,11 @@ function TriageSim() {
     if (value === item.truth) setScore((s) => s + 1);
   };
   const next = () => {
-    if (index + 1 >= TRIAGE.length) setFinished(true);
+    if (index + 1 >= TRIAGE.length) {
+      setFinished(true);
+      props.onBadge?.("practice-triage");
+      props.onXp?.(`practice-game:triage:${istTodayKey()}`, "practice-game", "Triage simulator complete");
+    }
     else { setIndex(index + 1); setPicked(null); }
   };
   const restart = () => { setIndex(0); setPicked(null); setScore(0); setFinished(false); };
@@ -1012,13 +1036,15 @@ function TriageSim() {
 
 export function PracticeTab(props: {
   onOpenTerminal?: (kind: "linux" | "windows" | "siem") => void;
+  onBadge?: (id: string) => void;
+  onXp?: XpAwardFn;
 }) {
   return (
     <section className="mt-6 space-y-4">
       <div>
         <h2 className="text-xl font-bold">🎮 Practice arena</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Learn by tapping, not just reading. 10 minutes here = perfect revision block. Simple
+          Learn by tapping, not just reading. Correct quiz answers earn +10 XP, finishing a game +30 XP. 10 minutes here = perfect revision block. Simple
           words, instant answers, no marks lost for mistakes.
         </p>
       </div>
@@ -1051,16 +1077,16 @@ export function PracticeTab(props: {
         </section>
       )}
       <GameShell icon="🚨" title="Log triage simulator" sub="You are the SOC analyst on shift. Real alert or false alarm? Make the call.">
-        <TriageSim />
+        <TriageSim onBadge={props.onBadge} onXp={props.onXp} />
       </GameShell>
       <GameShell icon="❓" title="Quiz mode" sub="10 questions, instant right/wrong, and a simple “why” after every answer.">
-        <McqQuiz />
+        <McqQuiz onBadge={props.onBadge} onXp={props.onXp} />
       </GameShell>
       <GameShell icon="🃏" title="Flashcards" sub="Ports, Event IDs, key words. Say the answer out loud, then tap to flip.">
-        <Flashcards />
+        <Flashcards onXp={props.onXp} />
       </GameShell>
       <GameShell icon="🚪" title="Match the port" sub="The interview favourite. Match each port door to its service.">
-        <MatchPort />
+        <MatchPort onBadge={props.onBadge} onXp={props.onXp} />
       </GameShell>
       <GameShell icon="🧅" title="OSI layer explorer" sub="Tap each layer of the parcel. Top writes the letter, bottom moves the box.">
         <OsiExplorer />

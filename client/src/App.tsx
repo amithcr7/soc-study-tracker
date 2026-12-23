@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
@@ -13,6 +12,7 @@ import {
   topicLevel,
   type Level,
   type Topic,
+  type Week,
 } from "./curriculum";
 import { ANSWERS, EXAMPLES, LESSONS } from "./lessons";
 import { ADVANCED } from "./advanced";
@@ -28,6 +28,25 @@ import {
 } from "./simple";
 import { Confetti, LessonDiagram, PracticeTab, ProgressRing, WeekBanner } from "./interactive";
 import { TerminalsTab, terminalForTopic, type TerminalKind } from "./terminals";
+import { BadgePopup, BadgeStrip, BadgesTab, computeBadges } from "./badges";
+import {
+  BossQuiz,
+  BossStatusCard,
+  DailyQuestCard,
+  LevelUpPopup,
+  StreakFlame,
+  UnlockPopup,
+  XpBar,
+  XpFloaters,
+  istDateKeyOfIso,
+  istTodayKey,
+  questForDate,
+  questProgress,
+  xpState,
+  type XpFloat,
+  type XpLevel,
+} from "./game";
+import { BOSS_NAMES } from "./boss";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -46,7 +65,18 @@ import {
 const FIELDS = actionFields<typeof Actions>();
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges";
+
+const NAV: { key: Tab; label: string; desc: string }[] = [
+  { key: "course", label: "Course", desc: "All 99 lessons, week by week" },
+  { key: "today", label: "Today", desc: "Your daily 3+ hour plan and timer" },
+  { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off" },
+  { key: "practice", label: "Practice", desc: "Games, quiz and flashcards" },
+  { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice" },
+  { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories" },
+  { key: "core", label: "Core", desc: "Key topics and free resources" },
+  { key: "history", label: "History", desc: "Your study record and notes" },
+];
 
 const KINDS: Kind[] = ["learn", "lab", "revise"];
 const KIND_COLOR: Record<Kind, string> = {
@@ -55,24 +85,242 @@ const KIND_COLOR: Record<Kind, string> = {
   revise: "var(--amber)",
 };
 
+/* Sequential module locking + boss gate: Week 1 is open; each later week
+   unlocks only when every lesson in the previous week is complete AND that
+   week's Knowledge Check — Boss Quiz is passed (80%, 16/20). Derived from saved progress — a week
+   the learner already started before locking/boss existed stays open for
+   revision (no progress is hidden). */
+function weekDoneCount(w: Week, doneSet: Set<string>): number {
+  return w.topics.filter((t) => doneSet.has(t.id)).length;
+}
+function isWeekComplete(w: Week, doneSet: Set<string>): boolean {
+  return w.topics.every((t) => doneSet.has(t.id));
+}
+function isModuleComplete(w: Week, doneSet: Set<string>, bossPassed: Set<number>): boolean {
+  return isWeekComplete(w, doneSet) && bossPassed.has(w.week);
+}
+function isWeekUnlocked(w: Week, doneSet: Set<string>, bossPassed: Set<number>): boolean {
+  const idx = WEEKS.findIndex((x) => x.week === w.week);
+  if (idx <= 0) return true;
+  const prev = WEEKS[idx - 1];
+  if (prev && isModuleComplete(prev, doneSet, bossPassed)) return true;
+  return weekDoneCount(w, doneSet) > 0;
+}
+function weekOfTopic(topicId: string): Week | undefined {
+  return WEEKS.find((w) => w.topics.some((t) => t.id === topicId));
+}
+function isTopicUnlocked(topicId: string, doneSet: Set<string>, bossPassed: Set<number>): boolean {
+  const w = weekOfTopic(topicId);
+  return !w || isWeekUnlocked(w, doneSet, bossPassed);
+}
+/** The current module: first week whose lessons + boss are not both done. */
+function frontierWeek(doneSet: Set<string>, bossPassed: Set<number>): Week | undefined {
+  return WEEKS.find((w) => !isModuleComplete(w, doneSet, bossPassed));
+}
+function lockedMessage(w: Week, doneSet?: Set<string>, bossPassed?: Set<number>): string {
+  const prev = WEEKS.find((x) => x.week === w.week - 1);
+  if (prev && doneSet && bossPassed && isWeekComplete(prev, doneSet) && !bossPassed.has(prev.week)) {
+    const boss = BOSS_NAMES[prev.week];
+    return `⚔️ Week ${w.week} is locked. All Week ${prev.week} lessons are done — now defeat the Week ${prev.week} boss${boss ? ` (${boss.name})` : ""} with 80% (16/20) or more to unlock Week ${w.week} and earn the module badge.`;
+  }
+  return `🔒 Week ${w.week} is locked. Complete all lessons in Week ${w.week - 1} and defeat the Week ${w.week - 1} Knowledge Check — Boss Quiz (need 80%, 16/20) — then Week ${w.week} will unlock automatically.`;
+}
+function unlockRequirement(w: Week, doneSet: Set<string>, bossPassed: Set<number>): string {
+  const prev = WEEKS.find((x) => x.week === w.week - 1);
+  if (prev && isWeekComplete(prev, doneSet) && !bossPassed.has(prev.week)) {
+    return `Beat the Week ${prev.week} boss to unlock`;
+  }
+  return `Complete Week ${w.week - 1} + beat its boss to unlock`;
+}
+
+function LockIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      <circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** Greyed locked module: preview of lesson titles, tap shows how to unlock. */
+function LockedModuleCard(props: {
+  week: Week;
+  compact?: boolean;
+  id?: string;
+  doneSet: Set<string>;
+  bossPassedWeeks: Set<number>;
+}) {
+  const { week: w } = props;
+  const [showMsg, setShowMsg] = useState(false);
+  return (
+    <article
+      id={props.id}
+      className="scroll-mt-24 rounded-2xl bg-[var(--surface)] opacity-75 ring-1 ring-[var(--border)]"
+      aria-label={`Module week ${w.week}: ${w.title}, locked. ${unlockRequirement(w, props.doneSet, props.bossPassedWeeks)}.`}
+    >
+      <button
+        type="button"
+        aria-label={`Week ${w.week}: ${w.title} is locked. ${unlockRequirement(w, props.doneSet, props.bossPassedWeeks)}.`}
+        aria-expanded={showMsg}
+        onClick={() => setShowMsg((s) => !s)}
+        className="block w-full px-4 py-3.5 text-left"
+      >
+        <span className="block grayscale">
+          <WeekBanner week={w.week} title={w.title} pct={0} compact={props.compact} />
+        </span>
+        <span className="mt-3 flex items-center justify-between gap-3">
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--dim)]">
+              WEEK {w.week} · {w.phase.toUpperCase()} <LevelPill level={w.level} />
+            </span>
+            <span className="block font-semibold text-[var(--dim)]">{w.title}</span>
+            <span className="block text-sm text-[var(--dim)]">{w.focus}</span>
+            <span className="mt-0.5 block text-sm text-[var(--dim)]">
+              {BOSS_NAMES[w.week]?.glyph} Boss: {BOSS_NAMES[w.week]?.name} — not defeated yet
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-xs font-semibold text-[var(--dim)] ring-1 ring-[var(--border)]">
+            <LockIcon className="h-4 w-4" /> Locked
+          </span>
+        </span>
+        <span className="mt-2.5 flex items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold text-[var(--dim)]">
+          <LockIcon className="h-4 w-4 shrink-0" />
+          {unlockRequirement(w, props.doneSet, props.bossPassedWeeks)}
+        </span>
+      </button>
+      {showMsg && (
+        <p role="status" className="pop-in mx-4 mb-3 rounded-xl bg-[var(--surface-2)] px-3.5 py-3 text-sm leading-relaxed">
+          {lockedMessage(w, props.doneSet, props.bossPassedWeeks)} One module at a time — that is how the skills stick. 💪
+        </p>
+      )}
+      <ul className="space-y-0.5 px-3 pb-3" aria-label={`Week ${w.week} lesson preview (locked)`}>
+        {w.topics.map((t, i) => (
+          <li
+            key={t.id}
+            className="flex items-start gap-3 rounded-xl px-2 py-2 text-[var(--dim)]"
+          >
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ring-1 ring-[var(--border)]"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{t.title}</span>
+              <span className="block text-sm">{t.detail}</span>
+            </span>
+            <LockIcon className="mt-1 h-4 w-4 shrink-0" />
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
   const [tab, setTab] = useState<Tab>("course");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [courseQuery, setCourseQuery] = useState("");
   const [terminalKind, setTerminalKind] = useState<TerminalKind>("linux");
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [confettiKey, setConfettiKey] = useState(0);
+  const [badgeQueue, setBadgeQueue] = useState<string[]>([]);
+  const [bossWeek, setBossWeek] = useState<number | null>(null);
+  const [xpFloats, setXpFloats] = useState<XpFloat[]>([]);
+  const [levelUpQueue, setLevelUpQueue] = useState<XpLevel[]>([]);
+  const [unlockWeek, setUnlockWeek] = useState<number | null>(null);
+  const badgesInitialized = useRef(false);
+  const awardingBadges = useRef(new Set<string>());
+  const awardingXp = useRef(new Set<string>());
+  const questClaiming = useRef(new Set<string>());
+  const xpFloatId = useRef(0);
+  const pushXpFloat = (xp: number, label: string) => {
+    xpFloatId.current += 1;
+    const id = xpFloatId.current;
+    setXpFloats((f) => [...f.slice(-3), { id, xp, label }]);
+    window.setTimeout(() => setXpFloats((f) => f.filter((x) => x.id !== id)), 2900);
+  };
+  const checkLevelUp = (oldTotal: number, newTotal: number) => {
+    const before = xpState(oldTotal).current;
+    const after = xpState(newTotal).current;
+    if (after.level > before.level) {
+      setLevelUpQueue((q) => (q.some((l) => l.level === after.level) ? q : [...q, after]));
+      celebrate();
+    }
+  };
   const celebrate = () => setConfettiKey((k) => k + 1);
   const openLesson = (id: string) => {
+    if (!isTopicUnlocked(id, doneSet, bossPassedWeeks)) {
+      const w = weekOfTopic(id);
+      if (w) setNotice(lockedMessage(w, doneSet, bossPassedWeeks));
+      setTab("course");
+      setLessonId(null);
+      setBossWeek(null);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setLessonId(id);
+    setBossWeek(null);
     setTab("course");
+    window.scrollTo({ top: 0 });
+  };
+  const openBoss = (weekNum: number) => {
+    setBossWeek(weekNum);
+    setLessonId(null);
+    setTab("course");
+    setMenuOpen(false);
     window.scrollTo({ top: 0 });
   };
   const openTerminal = (kind: TerminalKind) => {
     setTerminalKind(kind);
     setTab("terminal");
+    setMenuOpen(false);
     window.scrollTo({ top: 0 });
+  };
+  const goTab = (key: Tab) => {
+    setTab(key);
+    if (key === "course") {
+      setLessonId(null);
+      setBossWeek(null);
+    }
+    setMenuOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+  const goWeek = (weekNum: number) => {
+    const target = WEEKS.find((w) => w.week === weekNum);
+    if (target && !isWeekUnlocked(target, doneSet, bossPassedWeeks)) {
+      setNotice(lockedMessage(target, doneSet, bossPassedWeeks));
+    }
+    setTab("course");
+    setLessonId(null);
+    setBossWeek(null);
+    setMenuOpen(false);
+    window.setTimeout(() => {
+      const el = document.getElementById(`module-week-${weekNum}`);
+      if (el instanceof HTMLDetailsElement) el.open = true;
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
+  const onSearch = (value: string) => {
+    setCourseQuery(value);
+    if (value.trim()) {
+      setTab("course");
+      setLessonId(null);
+      setBossWeek(null);
+    }
   };
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
@@ -92,18 +340,69 @@ export function App() {
     onError,
     onSettled: invalidate,
   });
+  type XpEventInput = {
+    eventKey: string;
+    kind: "lesson" | "mission" | "badge" | "boss" | "quest" | "practice-quiz" | "practice-game";
+    backfilled?: boolean;
+    label?: string;
+  };
+  const awardXpMutation = useMutation({
+    mutationFn: (events: XpEventInput[]) =>
+      api.awardXp({
+        events: events.map((e) => ({
+          eventKey: e.eventKey,
+          kind: e.kind,
+          backfilled: e.backfilled ?? false,
+        })),
+      }),
+    onError,
+    onSettled: invalidate,
+  });
+  /** Award XP once per event key; floats + level-up only for live (non-backfill) awards. */
+  const awardXp = (events: XpEventInput[]) => {
+    const fresh = events.filter((e) => !awardingXp.current.has(e.eventKey));
+    if (fresh.length === 0) return;
+    fresh.forEach((e) => awardingXp.current.add(e.eventKey));
+    const oldTotal = dataRef.current?.xpTotal ?? 0;
+    const labels = new Map(fresh.map((e) => [e.eventKey, e.label ?? "XP earned"]));
+    const backfillKeys = new Set(fresh.filter((e) => e.backfilled).map((e) => e.eventKey));
+    awardXpMutation.mutate(fresh, {
+      onSuccess: (res) => {
+        let liveXp = 0;
+        for (const a of res.newlyAwarded) {
+          if (backfillKeys.has(a.eventKey)) continue;
+          liveXp += a.xp;
+          pushXpFloat(a.xp, labels.get(a.eventKey) ?? "XP earned");
+        }
+        if (liveXp > 0) checkLevelUp(oldTotal, res.xpTotal);
+      },
+    });
+  };
+  const onPracticeXp = (
+    eventKey: string,
+    kind: "practice-quiz" | "practice-game",
+    label: string,
+  ) => awardXp([{ eventKey, kind, label }]);
+
   const setTopicDone = useMutation({
     mutationFn: (args: { topicId: string; done: boolean }) => api.setTopicDone(args),
     onSuccess: (_data, args) => {
       if (args.done) {
         celebrate();
+        const topic = ALL_TOPICS.find((t) => t.id === args.topicId);
+        awardXp([
+          { eventKey: `lesson:${args.topicId}`, kind: "lesson", label: topic?.title ?? "Lesson complete" },
+        ]);
         const wk = WEEKS.find((w) => w.topics.some((t) => t.id === args.topicId));
         const weekDone =
           wk && wk.topics.every((t) => t.id === args.topicId || doneSet.has(t.id));
+        const boss = wk ? BOSS_NAMES[wk.week] : undefined;
         setNotice(
           weekDone && wk
-            ? `🎉 Week ${wk.week} complete — ${wk.title}! Module done.`
-            : "🎉 Lesson complete. Great work — keep the streak alive!",
+            ? bossPassedWeeks.has(wk.week)
+              ? `🎉 Week ${wk.week} lessons complete — ${wk.title}! Boss already defeated ✓`
+              : `🎉 All Week ${wk.week} lessons done! 📝 Knowledge Check ready: defeat ${boss?.name ?? "the boss"} (need 80%, 16/20) to unlock Week ${wk.week + 1} and earn the module badge. Open the Week ${wk.week} module and tap “Start Knowledge Check”`
+            : "🎉 Lesson complete (+50 XP). Great work — keep the streak alive!",
         );
       }
     },
@@ -112,7 +411,15 @@ export function App() {
   });
   const setMissionDone = useMutation({
     mutationFn: (missionId: string) => api.setMissionDone({ missionId, done: true }),
-    onSuccess: () => celebrate(),
+    onSuccess: (_data, missionId) => {
+      celebrate();
+      awardXp([{ eventKey: `mission:${missionId}`, kind: "mission", label: "Terminal mission complete" }]);
+    },
+    onError,
+    onSettled: invalidate,
+  });
+  const awardBadges = useMutation({
+    mutationFn: (badgeIds: string[]) => api.awardBadges({ badgeIds }),
     onError,
     onSettled: invalidate,
   });
@@ -136,7 +443,30 @@ export function App() {
   });
 
   const data = state.data;
+  const dataRef = useRef<State | undefined>(undefined);
+  dataRef.current = data;
   const doneSet = useMemo(() => new Set(data?.doneTopicIds ?? []), [data]);
+  const bossPassedWeeks = useMemo(
+    () =>
+      new Set(
+        (data?.bossResults ?? []).filter((b) => b.passedAt !== null).map((b) => b.week),
+      ),
+    [data],
+  );
+  const bossByWeek = useMemo(
+    () => new Map((data?.bossResults ?? []).map((b) => [b.week, b])),
+    [data],
+  );
+  const xp = useMemo(() => xpState(data?.xpTotal ?? 0), [data]);
+  const bossSeenByWeek = useMemo(() => {
+    const map = new Map<number, Map<string, string>>();
+    for (const row of data?.bossSeen ?? []) {
+      if (!map.has(row.week)) map.set(row.week, new Map());
+      map.get(row.week)?.set(row.questionId, row.seenAt);
+    }
+    return map;
+  }, [data]);
+  const bossSeenCount = (weekNum: number) => bossSeenByWeek.get(weekNum)?.size ?? 0;
   const sessions = data?.sessions ?? [];
   const target = data?.settings.dailyTargetMinutes ?? 210;
   const today = todayKey();
@@ -145,70 +475,606 @@ export function App() {
   const totalMinutes = sessions.reduce((s, x) => s + x.minutes, 0);
   const roadmapPct = Math.round((doneSet.size / ALL_TOPICS.length) * 100);
   const week = currentWeek(data?.settings.startDate ?? null);
-  const nextTopic = ALL_TOPICS.find((t) => !doneSet.has(t.id));
+  const frontier = frontierWeek(doneSet, bossPassedWeeks);
+  const bossPendingWeek =
+    frontier && isWeekComplete(frontier, doneSet) && !bossPassedWeeks.has(frontier.week)
+      ? frontier
+      : undefined;
+  const nextTopic = ALL_TOPICS.find(
+    (t) => !doneSet.has(t.id) && isTopicUnlocked(t.id, doneSet, bossPassedWeeks),
+  );
   const nextWeek = nextTopic
     ? WEEKS.find((w) => w.topics.some((t) => t.id === nextTopic.id))
     : undefined;
 
+  /* Daily quest (India time): one rotating mission, progress from today's
+     real activity, +75 XP bonus claimed automatically on completion. */
+  const questDate = istTodayKey();
+  const quest = questForDate(questDate);
+  const questActivity = useMemo(() => {
+    const events = data?.xpEvents ?? [];
+    const todayEvents = events.filter(
+      (e) => !e.backfilled && istDateKeyOfIso(e.createdAt) === questDate,
+    );
+    return {
+      lessonsToday: (data?.topicDoneAt ?? []).filter(
+        (t) => istDateKeyOfIso(t.updatedAt) === questDate,
+      ).length,
+      missionsToday: (data?.missionDoneAt ?? []).filter(
+        (m) => istDateKeyOfIso(m.updatedAt) === questDate,
+      ).length,
+      minutesToday: minutesOn(sessions, questDate),
+      reviseMinutesToday: minutesOn(sessions, questDate, "revise"),
+      quizCorrectToday: todayEvents.filter((e) => e.kind === "practice-quiz").length,
+      gamesToday: todayEvents.filter((e) => e.kind === "practice-game").length,
+      xpToday: todayEvents
+        .filter((e) => e.kind !== "quest")
+        .reduce((sum, e) => sum + e.xp, 0),
+      courseComplete: doneSet.size >= ALL_TOPICS.length,
+    };
+  }, [data, sessions, questDate, doneSet]);
+  const questProg = questProgress(quest, questActivity);
+  const questCompleted = (data?.questCompletions ?? []).some((q) => q.date === questDate);
+
+  /* Badges: derived from saved progress, persisted with earned dates.
+     First load backfills silently; later unlocks pop up with confetti. */
+  const persistedBadges = useMemo(
+    () => new Map((data?.badges ?? []).map((b) => [b.badgeId, b.earnedAt])),
+    [data],
+  );
+  const badges = useMemo(
+    () =>
+      computeBadges({
+        doneSet,
+        terminalDoneIds: new Set(data?.terminalDoneIds ?? []),
+        sessions,
+        bossPassedWeeks,
+        persisted: persistedBadges,
+      }),
+    [doneSet, data, sessions, bossPassedWeeks, persistedBadges],
+  );
+  const earnedBadgeCount = badges.filter((b) => b.earned).length;
+
+  useEffect(() => {
+    if (!data) return;
+    const missing = badges
+      .filter((b) => b.earned && !persistedBadges.has(b.id) && !awardingBadges.current.has(b.id))
+      .map((b) => b.id);
+    if (!badgesInitialized.current) {
+      badgesInitialized.current = true;
+      if (missing.length > 0) {
+        missing.forEach((id) => awardingBadges.current.add(id));
+        awardBadges.mutate(missing);
+      }
+      return;
+    }
+    if (missing.length > 0) {
+      missing.forEach((id) => awardingBadges.current.add(id));
+      awardBadges.mutate(missing);
+      awardXp(
+        missing.map((id) => ({
+          eventKey: `badge:${id}`,
+          kind: "badge" as const,
+          label: `Badge: ${badges.find((b) => b.id === id)?.name ?? id}`,
+        })),
+      );
+      setBadgeQueue((q) => [...q, ...missing.filter((id) => !q.includes(id))]);
+      celebrate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, badges, persistedBadges]);
+
+  const onPracticeBadge = (badgeId: string) => {
+    if (persistedBadges.has(badgeId) || awardingBadges.current.has(badgeId)) return;
+    awardingBadges.current.add(badgeId);
+    awardBadges.mutate([badgeId]);
+    awardXp([
+      {
+        eventKey: `badge:${badgeId}`,
+        kind: "badge",
+        label: `Badge: ${badges.find((b) => b.id === badgeId)?.name ?? badgeId}`,
+      },
+    ]);
+    setBadgeQueue((q) => (q.includes(badgeId) ? q : [...q, badgeId]));
+    celebrate();
+  };
+  /* XP backfill: progress earned before XP existed (or any missed award)
+     is credited silently once — unique event keys prevent double-counting. */
+  useEffect(() => {
+    if (!data) return;
+    const have = new Set(data.xpEvents.map((e) => e.eventKey));
+    const expected: XpEventInput[] = [
+      ...data.doneTopicIds.map((id) => ({
+        eventKey: `lesson:${id}`,
+        kind: "lesson" as const,
+        backfilled: true,
+      })),
+      ...data.terminalDoneIds.map((id) => ({
+        eventKey: `mission:${id}`,
+        kind: "mission" as const,
+        backfilled: true,
+      })),
+      ...data.badges.map((b) => ({
+        eventKey: `badge:${b.badgeId}`,
+        kind: "badge" as const,
+        backfilled: true,
+      })),
+      ...data.bossResults
+        .filter((b) => b.passedAt !== null)
+        .map((b) => ({
+          eventKey: `boss:week-${b.week}`,
+          kind: "boss" as const,
+          backfilled: true,
+        })),
+    ];
+    const missing = expected.filter((e) => !have.has(e.eventKey));
+    if (missing.length > 0) awardXp(missing.slice(0, 200));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  /* Claim the daily quest bonus the moment today's progress reaches target. */
+  useEffect(() => {
+    if (!data || questCompleted || questProg < quest.target) return;
+    if (questClaiming.current.has(questDate)) return;
+    questClaiming.current.add(questDate);
+    const oldTotal = data.xpTotal;
+    api
+      .completeDailyQuest({ date: questDate, questId: quest.id })
+      .then((res) => {
+        if (res.completed && res.xpAwarded > 0) {
+          pushXpFloat(res.xpAwarded, "Daily quest complete");
+          checkLevelUp(oldTotal, oldTotal + res.xpAwarded);
+          celebrate();
+          setNotice(`🎯 Daily quest complete — “${quest.title}” +${res.xpAwarded} XP! New quest tomorrow.`);
+        }
+        invalidate();
+      })
+      .catch(onError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, questCompleted, questProg, quest, questDate]);
+
+  const finishBoss = async (weekNum: number, score: number) => {
+    const oldTotal = dataRef.current?.xpTotal ?? 0;
+    const res = await api.recordBossResult({ week: weekNum, score });
+    if (res.firstPass) {
+      celebrate();
+      if (res.xpAwarded > 0) {
+        pushXpFloat(res.xpAwarded, `Boss defeated: Week ${weekNum}`);
+        checkLevelUp(oldTotal, oldTotal + res.xpAwarded);
+      }
+      if (weekNum < 14) setUnlockWeek(weekNum + 1);
+      setNotice(
+        weekNum < 14
+          ? `⚔️ Boss defeated! Week ${weekNum} module complete — 🔓 Week ${weekNum + 1} unlocked!`
+          : "⚔️ Final boss defeated! 🏆 Whole course complete — SOC Master path done!",
+      );
+    } else if (res.passed) {
+      celebrate();
+    }
+    invalidate();
+    return {
+      score,
+      passed: res.passed,
+      firstPass: res.firstPass,
+      xpAwarded: res.xpAwarded,
+      bestScore: res.bestScore,
+    };
+  };
+
+  const popupBadge = badgeQueue[0]
+    ? badges.find((b) => b.id === badgeQueue[0])
+    : undefined;
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <SafeAreaTopScrim backgroundColor="var(--bg)" />
       <Confetti burstKey={confettiKey} />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28">
-        <header className="pt-5">
-          <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
-            SOC Analyst course · {ALL_TOPICS.length} lessons · Foundation → Core → Advanced ·{" "}
-            {WEEKS.length} weeks · 3+ hrs/day
-          </p>
-          <h1 className="mt-1 text-2xl font-bold">
-            {new Date().toLocaleDateString(undefined, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}
-            {week ? <span className="text-[var(--accent)]"> · Week {week}</span> : null}
-          </h1>
-          <div className="mt-3 flex flex-wrap gap-2 font-mono text-sm">
-            <span className="rounded-full bg-[var(--surface)] px-3 py-1 ring-1 ring-[var(--border)]">
-              🔥 {streak}-day streak
-            </span>
-            <span className="rounded-full bg-[var(--surface)] px-3 py-1 ring-1 ring-[var(--border)]">
-              {fmtHours(totalMinutes)} studied total
-            </span>
-            <span className="rounded-full bg-[var(--surface)] px-3 py-1 ring-1 ring-[var(--border)]">
-              Roadmap {roadmapPct}%
-            </span>
+      <XpFloaters floats={xpFloats} />
+
+      {/* Website top navbar — every section one tap away */}
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
+        <div className="pt-safe">
+          <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
+            <button
+              type="button"
+              aria-label="SOC Study Tracker — go to course home"
+              onClick={() => goTab("course")}
+              className="flex min-w-0 items-center gap-2.5 text-left"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]"
+              >
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                  <path d="M12 3l7 2.5V11c0 4.6-3 8.1-7 10-4-1.9-7-5.4-7-10V5.5L12 3z" />
+                  <path d="M9 11.5l2 2 4-4.5" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[17px] font-bold">SOC Study Tracker</span>
+                <span className="block truncate text-xs text-[var(--dim)]">
+                  Become a SOC Analyst
+                </span>
+              </span>
+            </button>
+
+            <nav aria-label="Main menu" className="ml-2 hidden items-center gap-0.5 lg:flex">
+              {NAV.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-label={`Go to ${item.label}: ${item.desc}`}
+                  aria-current={tab === item.key ? "page" : undefined}
+                  onClick={() => goTab(item.key)}
+                  className={`rounded-full px-2 py-2 text-[13px] font-semibold whitespace-nowrap xl:px-2.5 xl:text-sm ${
+                    tab === item.key
+                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                      : "text-[var(--dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="ml-auto flex items-center gap-2">
+              <form
+                className="hidden xl:block"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  goTab("course");
+                }}
+              >
+                <label>
+                  <span className="sr-only">Search all lessons</span>
+                  <input
+                    type="search"
+                    aria-label="Search all lessons"
+                    value={courseQuery}
+                    onChange={(e) => onSearch(e.target.value)}
+                    placeholder="Search lessons…"
+                    className="w-36 rounded-full bg-[var(--surface-2)] px-3.5 py-2 text-sm ring-1 ring-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--accent)] 2xl:w-44"
+                  />
+                </label>
+              </form>
+              <button
+                type="button"
+                aria-label={`Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP${xp.next ? `, ${xp.toNext} XP to next level` : ""}. Open badges and XP page`}
+                onClick={() => goTab("badges")}
+                className="min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm font-semibold whitespace-nowrap ring-1 ring-[var(--amber)]"
+              >
+                <span aria-hidden="true">{xp.current.glyph} </span>
+                Lv {xp.current.level}
+                <span className="hidden 2xl:inline"> {xp.current.title}</span>
+                <span className="font-mono"> · ⭐{xp.total.toLocaleString()}</span>
+              </button>
+              <button
+                type="button"
+                aria-label={`My badges: ${earnedBadgeCount} of ${badges.length} earned. Open badges page`}
+                onClick={() => goTab("badges")}
+                className="hidden min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 font-mono text-sm font-semibold whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
+              >
+                🏅 {earnedBadgeCount}/{badges.length}
+              </button>
+              <span
+                className="hidden rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
+                aria-label={`${streak} day streak, course ${roadmapPct} percent done`}
+              >
+                <StreakFlame streak={streak} /> · {roadmapPct}%
+              </span>
+              <button
+                type="button"
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((o) => !o)}
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl ring-1 ring-[var(--border)] lg:hidden"
+              >
+                <span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span>
+              </button>
+            </div>
           </div>
-        </header>
 
-        {notice && (
-          <p role="status" className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-3 text-sm ring-1 ring-[var(--border)]">
-            {notice}
-          </p>
-        )}
-        {state.isPending && <p className="py-10 text-center text-[var(--dim)]">Loading your tracker…</p>}
-        {state.error && (
-          <p className="py-10 text-center text-[var(--red)]">
-            Couldn't load your tracker. Pull to retry or reopen the page.
-          </p>
-        )}
+          {/* Mobile menu — big tap targets, plain-English descriptions */}
+          {menuOpen && (
+            <nav aria-label="Mobile menu" className="border-t border-[var(--border)] lg:hidden">
+              <div className="mx-auto w-full max-w-7xl px-4 py-3">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    goTab("course");
+                  }}
+                >
+                  <label>
+                    <span className="sr-only">Search lessons from the menu</span>
+                    <input
+                      type="search"
+                      aria-label="Search lessons from the menu"
+                      value={courseQuery}
+                      onChange={(e) => onSearch(e.target.value)}
+                      placeholder="Search lessons — try Sigma, phishing, KQL…"
+                      className="w-full rounded-xl bg-[var(--surface-2)] px-4 py-3 ring-1 ring-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                    />
+                  </label>
+                </form>
+                <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
+                  <XpBar xp={xp} compact />
+                  <p className="mt-2 text-sm">
+                    <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{badges.length} badges · course {roadmapPct}% done
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    🎯 Daily quest: {quest.title} — {questCompleted ? "✅ complete (+75 XP)" : `${questProg}/${quest.target} ${quest.unit}`}
+                  </p>
+                </div>
+                <ul className="mt-2 divide-y divide-[var(--border)]">
+                  {NAV.map((item) => (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        aria-label={`Go to ${item.label}: ${item.desc}`}
+                        aria-current={tab === item.key ? "page" : undefined}
+                        onClick={() => goTab(item.key)}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left ${
+                          tab === item.key ? "bg-[var(--surface-2)]" : ""
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-base font-bold ${
+                              tab === item.key ? "text-[var(--accent)]" : ""
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                          <span className="block text-sm text-[var(--dim)]">{item.desc}</span>
+                        </span>
+                        {tab === item.key ? (
+                          <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)]">
+                            You are here
+                          </span>
+                        ) : (
+                          <span aria-hidden="true" className="shrink-0 text-lg text-[var(--dim)]">
+                            ›
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </nav>
+          )}
+        </div>
+      </header>
 
-        {data && tab === "course" && (
-          <CourseTab
-            doneSet={doneSet}
-            nextTopic={nextTopic}
-            lessonId={lessonId}
-            onSelectLesson={(id) => {
-              setLessonId(id);
+      <div className="mx-auto w-full max-w-7xl px-4 lg:flex lg:items-start lg:gap-8">
+        {/* Desktop sidebar — course modules, Udemy style */}
+        <aside className="sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-72 shrink-0 overflow-y-auto pt-6 pb-8 lg:block">
+          <div className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+            <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
+              {new Date().toLocaleDateString(undefined, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
+              {week ? ` · Week ${week}` : ""}
+            </p>
+            <div className="mt-2">
+              <XpBar xp={xp} compact />
+            </div>
+            <p className="mt-2 font-bold">
+              <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{badges.length} badges · {roadmapPct}% done
+            </p>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              🎯 Quest: {quest.title} — {questCompleted ? "✅ done" : `${questProg}/${quest.target}`}
+            </p>
+            <p className="mt-0.5 text-sm text-[var(--dim)]">
+              Today: {fmtMinutes(todayMinutes)} of {fmtMinutes(target)} ·{" "}
+              {fmtHours(totalMinutes)} studied total
+            </p>
+            <button
+              type="button"
+              aria-label="Go to today's study plan"
+              onClick={() => goTab("today")}
+              className="mt-3 w-full rounded-full bg-[var(--accent)] py-2.5 text-sm font-semibold text-[var(--on-accent)]"
+            >
+              Today&apos;s plan
+            </button>
+          </div>
+
+          <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">Course modules</h2>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
+            <div
+              className="h-full rounded-full bg-[var(--accent)] transition-all"
+              style={{ width: `${roadmapPct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">
+            {doneSet.size}/{ALL_TOPICS.length} lessons done
+          </p>
+          <ul className="mt-3 space-y-1">
+            {WEEKS.map((w) => {
+              const doneCount = w.topics.filter((t) => doneSet.has(t.id)).length;
+              const pct = Math.round((doneCount / w.topics.length) * 100);
+              const locked = !isWeekUnlocked(w, doneSet, bossPassedWeeks);
+              const isCurrent = frontierWeek(doneSet, bossPassedWeeks)?.week === w.week;
+              const bossReady = !locked && isWeekComplete(w, doneSet) && !bossPassedWeeks.has(w.week);
+              const moduleDone = isModuleComplete(w, doneSet, bossPassedWeeks);
+              return (
+                <li key={w.week}>
+                  <button
+                    type="button"
+                    aria-label={
+                      locked
+                        ? `Week ${w.week}: ${w.title} is locked. ${unlockRequirement(w, doneSet, bossPassedWeeks)}.`
+                        : bossReady
+                          ? `Week ${w.week}: ${w.title}, all lessons done, boss fight ready`
+                          : `Open module week ${w.week}: ${w.title}, ${doneCount} of ${w.topics.length} lessons done`
+                    }
+                    onClick={() => goWeek(w.week)}
+                    className={`w-full rounded-xl px-3 py-2.5 text-left ring-1 ${
+                      locked
+                        ? "opacity-60 ring-transparent hover:bg-[var(--surface)] hover:ring-[var(--border)]"
+                        : isCurrent
+                          ? "bg-[var(--surface)] ring-[var(--accent)]"
+                          : "ring-transparent hover:bg-[var(--surface)] hover:ring-[var(--border)]"
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-[var(--dim)]">
+                        WEEK {w.week} · {w.level.toUpperCase()}
+                        {isCurrent && !locked ? " · YOU ARE HERE" : ""}
+                      </span>
+                      <span
+                        className="flex items-center gap-1 font-mono text-[11px]"
+                        style={{ color: pct === 100 ? "var(--green)" : "var(--dim)" }}
+                      >
+                        {locked ? (
+                          <>
+                            <LockIcon className="h-3.5 w-3.5" /> locked
+                          </>
+                        ) : moduleDone ? (
+                          "✓ boss beaten"
+                        ) : bossReady ? (
+                          "⚔️ boss ready"
+                        ) : (
+                          `${doneCount}/${w.topics.length}`
+                        )}
+                      </span>
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-sm leading-snug font-semibold ${locked ? "text-[var(--dim)]" : ""}`}
+                    >
+                      {w.title}
+                    </span>
+                    {locked && (
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[var(--dim)]">
+                        <LockIcon className="h-3.5 w-3.5 shrink-0" />
+                        {unlockRequirement(w, doneSet, bossPassedWeeks)}
+                      </span>
+                    )}
+                    {!locked && (
+                      <span className="mt-0.5 block text-xs font-medium text-[var(--dim)]">
+                        {BOSS_NAMES[w.week]?.glyph} Boss:{" "}
+                        {bossPassedWeeks.has(w.week)
+                          ? `defeated ✓ best ${bossByWeek.get(w.week)?.bestScore ?? ""}/20`
+                          : bossReady
+                            ? "not defeated yet — fight now!"
+                            : "not defeated yet"}
+                      </span>
+                    )}
+                    <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${pct}%`,
+                          background: pct === 100 ? "var(--green)" : "var(--accent)",
+                        }}
+                      />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+
+        <main
+          className={`mx-auto w-full min-w-0 flex-1 pb-14 ${tab === "terminal" ? "max-w-4xl" : "max-w-3xl"}`}
+        >
+          {notice && (
+            <p
+              role="status"
+              className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-3 text-sm ring-1 ring-[var(--border)]"
+            >
+              {notice}
+            </p>
+          )}
+          {state.isPending && (
+            <p className="py-10 text-center text-[var(--dim)]">Loading your course…</p>
+          )}
+          {state.error && (
+            <p className="py-10 text-center text-[var(--red)]">
+              Couldn&apos;t load your course. Pull to retry or reopen the page.
+            </p>
+          )}
+
+        {data && tab === "course" && bossWeek !== null && (
+          <BossQuiz
+            key={`boss-${bossWeek}`}
+            week={bossWeek}
+            weekTitle={WEEKS.find((w) => w.week === bossWeek)?.title ?? ""}
+            topics={WEEKS.find((w) => w.week === bossWeek)?.topics ?? []}
+            onOpenLesson={(id) => openLesson(id)}
+            bestScore={bossByWeek.get(bossWeek)?.bestScore ?? null}
+            alreadyPassed={bossPassedWeeks.has(bossWeek)}
+            seenAt={bossSeenByWeek.get(bossWeek) ?? new Map()}
+            onMarkSeen={(questionIds) => {
+              api
+                .markBossQuestionsSeen({ week: bossWeek, questionIds })
+                .then(() => invalidate())
+                .catch(onError);
+            }}
+            onFinish={(score) => finishBoss(bossWeek, score)}
+            onBack={() => {
+              setBossWeek(null);
               window.scrollTo({ top: 0 });
             }}
-            onToggleDone={(topicId, done) => setTopicDone.mutate({ topicId, done })}
-            onOpenPractice={() => setTab("practice")}
-            onOpenTerminal={openTerminal}
+            onNextWeek={() => goWeek(bossWeek + 1)}
           />
         )}
 
-        {data && tab === "practice" && <PracticeTab onOpenTerminal={openTerminal} />}
+        {data && tab === "course" && bossWeek === null && (
+          <CourseTab
+            doneSet={doneSet}
+            bossPassedWeeks={bossPassedWeeks}
+            bossByWeek={bossByWeek}
+            bossSeenByWeek={bossSeenByWeek}
+            bossPendingWeek={bossPendingWeek}
+            xp={xp}
+            streak={streak}
+            quest={quest}
+            questProg={questProg}
+            questCompleted={questCompleted}
+            onQuestGo={(key) => (key === "terminal" ? openTerminal("linux") : goTab(key))}
+            onFightBoss={openBoss}
+            nextTopic={nextTopic}
+            lessonId={lessonId}
+            onSelectLesson={(id) => {
+              if (id === null) {
+                setLessonId(null);
+                window.scrollTo({ top: 0 });
+              } else {
+                openLesson(id);
+              }
+            }}
+            onToggleDone={(topicId, done) => setTopicDone.mutate({ topicId, done })}
+            query={courseQuery}
+            onQueryChange={onSearch}
+            onNavigate={goTab}
+            onOpenTerminal={openTerminal}
+            badges={badges}
+          />
+        )}
+
+        {data && tab === "practice" && (
+          <PracticeTab onOpenTerminal={openTerminal} onBadge={onPracticeBadge} onXp={onPracticeXp} />
+        )}
+
+        {data && tab === "badges" && (
+          <>
+            <div className="mt-6 rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--amber)]">
+              <XpBar xp={xp} />
+              <p className="mt-2 text-sm text-[var(--dim)]">
+                <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🎯 Daily quest: {quest.title} —{" "}
+                {questCompleted ? "✅ complete" : `${questProg}/${quest.target} ${quest.unit}`} · ⚔️ Bosses
+                defeated: {bossPassedWeeks.size}/14
+              </p>
+            </div>
+            <BadgesTab
+            badges={badges}
+              onNavigate={(key) => (key === "terminal" ? openTerminal("linux") : goTab(key))}
+            />
+          </>
+        )}
 
         {data && tab === "terminal" && (
           <TerminalsTab
@@ -221,6 +1087,16 @@ export function App() {
 
         {data && tab === "today" && (
           <TodayTab
+            questCard={
+              <DailyQuestCard
+                quest={quest}
+                progress={questProg}
+                completed={questCompleted}
+                streak={streak}
+                onGo={(key) => (key === "terminal" ? openTerminal("linux") : goTab(key))}
+              />
+            }
+            xp={xp}
             data={data}
             target={target}
             todayMinutes={todayMinutes}
@@ -236,6 +1112,8 @@ export function App() {
             }
             onOpenRoadmap={() => setTab("roadmap")}
             onOpenLesson={nextTopic ? () => openLesson(nextTopic.id) : undefined}
+            bossPendingWeek={bossPendingWeek}
+            onFightBoss={openBoss}
             onSaveSettings={(args) => updateSettings.mutate(args)}
           />
         )}
@@ -244,6 +1122,10 @@ export function App() {
           <section className="mt-6">
             <div className="flex items-end justify-between gap-3">
               <h2 className="text-xl font-bold">{WEEKS.length}-week roadmap</h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Finish a week&apos;s lessons, then defeat its Knowledge Check — Boss Quiz (need 80%, 16/20) to unlock the next week
+              and earn the module badge. ⭐ Lv {xp.current.level} {xp.current.title} · {xp.total.toLocaleString()} XP
+            </p>
               <p className="font-mono text-sm text-[var(--dim)]">
                 {doneSet.size}/{ALL_TOPICS.length} topics · {roadmapPct}%
               </p>
@@ -254,15 +1136,29 @@ export function App() {
                 style={{ width: `${roadmapPct}%` }}
               />
             </div>
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 grid items-start gap-3 xl:grid-cols-2">
               {WEEKS.map((w) => {
                 const doneCount = w.topics.filter((t) => doneSet.has(t.id)).length;
                 const pct = Math.round((doneCount / w.topics.length) * 100);
+                if (!isWeekUnlocked(w, doneSet, bossPassedWeeks)) {
+                  return (
+                    <LockedModuleCard
+                      key={w.week}
+                      week={w}
+                      compact
+                      doneSet={doneSet}
+                      bossPassedWeeks={bossPassedWeeks}
+                    />
+                  );
+                }
+                const isCurrent = frontierWeek(doneSet, bossPassedWeeks)?.week === w.week;
+                const moduleDone = isModuleComplete(w, doneSet, bossPassedWeeks);
+                const bossReady = pct === 100 && !bossPassedWeeks.has(w.week);
                 return (
                   <details
                     key={w.week}
-                    open={week === w.week || (week === null && w.week === 1)}
-                    className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]"
+                    open={isCurrent}
+                    className={`rounded-2xl bg-[var(--surface)] ring-1 ${isCurrent ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}
                   >
                     <summary
                       aria-label={`Week ${w.week}: ${w.title}, ${doneCount} of ${w.topics.length} topics done`}
@@ -273,7 +1169,8 @@ export function App() {
                         <div className="min-w-0">
                           <p className="font-mono text-xs text-[var(--dim)]">
                             WEEK {w.week} · {w.level.toUpperCase()} · {w.phase.toUpperCase()}
-                            {week === w.week ? " · YOU ARE HERE" : ""}
+                            {isCurrent ? " · ▶ YOU ARE HERE · IN PROGRESS" : ""}
+                            {moduleDone ? " · ✓ COMPLETED · BOSS DEFEATED" : bossReady ? " · ⚔️ BOSS FIGHT READY" : ""}
                           </p>
                           <p className="truncate font-semibold">{w.title}</p>
                         </div>
@@ -281,7 +1178,7 @@ export function App() {
                           className="shrink-0 rounded-full px-2.5 py-1 font-mono text-xs ring-1 ring-[var(--border)]"
                           style={{ color: pct === 100 ? "var(--green)" : "var(--dim)" }}
                         >
-                          {pct === 100 ? "✓ done" : `${doneCount}/${w.topics.length}`}
+                          {moduleDone ? "✓ done" : bossReady ? "⚔️ boss" : `${doneCount}/${w.topics.length}`}
                         </span>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -330,6 +1227,18 @@ export function App() {
                           );
                         })}
                       </ul>
+                      <div className="mt-3">
+                        <BossStatusCard
+                          week={w.week}
+                          lessonsDone={doneCount}
+                          lessonsTotal={w.topics.length}
+                          bestScore={bossByWeek.get(w.week)?.bestScore ?? null}
+                          passed={bossPassedWeeks.has(w.week)}
+                          attempts={bossByWeek.get(w.week)?.attempts ?? 0}
+                          seenCount={bossSeenCount(w.week)}
+                          onFight={() => openBoss(w.week)}
+                        />
+                      </div>
                       {w.resource && (
                         <a
                           href={w.resource.url}
@@ -417,37 +1326,64 @@ export function App() {
         )}
       </main>
 
-      <nav
-        aria-label="Tracker sections"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)] pb-safe"
-      >
-        <div className="mx-auto grid max-w-3xl grid-cols-7">
-          {(
-            [
-              ["course", "Course"],
-              ["practice", "Practice"],
-              ["terminal", "Terminal"],
-              ["today", "Today"],
-              ["roadmap", "Roadmap"],
-              ["core", "Core"],
-              ["history", "History"],
-            ] as [Tab, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-label={`Show ${label}`}
-              aria-current={tab === key ? "page" : undefined}
-              onClick={() => setTab(key)}
-              className={`min-h-11 px-0.5 py-3.5 text-[11px] font-semibold sm:text-sm ${
-                tab === key ? "text-[var(--accent)]" : "text-[var(--dim)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+      </div>
+
+      {levelUpQueue[0] && (
+        <LevelUpPopup
+          level={levelUpQueue[0]}
+          xpTotal={xp.total}
+          onClose={() => setLevelUpQueue((q) => q.slice(1))}
+        />
+      )}
+      {!levelUpQueue[0] && popupBadge && (
+        <BadgePopup
+          badge={popupBadge}
+          remaining={badgeQueue.length - 1}
+          onClose={() => setBadgeQueue((q) => q.slice(1))}
+          onSeeAll={() => {
+            setBadgeQueue([]);
+            goTab("badges");
+          }}
+        />
+      )}
+      {!levelUpQueue[0] && !popupBadge && unlockWeek !== null && (
+        <UnlockPopup
+          week={unlockWeek}
+          weekTitle={WEEKS.find((w) => w.week === unlockWeek)?.title ?? ""}
+          onClose={() => setUnlockWeek(null)}
+          onGo={() => {
+            const target = unlockWeek;
+            setUnlockWeek(null);
+            goWeek(target);
+          }}
+        />
+      )}
+
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
+          <p className="font-bold">SOC Study Tracker</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · {WEEKS.length} boss fights · daily
+            quests · XP levels · Foundation → Core → Advanced · study 3+ hours a day
+          </p>
+          <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            {NAV.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-label={`Footer: go to ${item.label}`}
+                aria-current={tab === item.key ? "page" : undefined}
+                onClick={() => goTab(item.key)}
+                className={`py-1 text-sm font-semibold ${
+                  tab === item.key ? "text-[var(--accent)]" : "text-[var(--dim)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </div>
-      </nav>
+      </footer>
     </div>
   );
 }
@@ -461,6 +1397,10 @@ interface LogArgs {
 }
 
 function TodayTab(props: {
+  questCard: React.ReactNode;
+  xp: ReturnType<typeof xpState>;
+  bossPendingWeek?: Week;
+  onFightBoss: (week: number) => void;
   data: State;
   target: number;
   todayMinutes: number;
@@ -504,6 +1444,33 @@ function TodayTab(props: {
 
   return (
     <section className="mt-6 space-y-4">
+      {props.questCard}
+      <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--amber)]">
+        <XpBar xp={props.xp} />
+      </div>
+      {props.bossPendingWeek && (
+        <div className="rounded-3xl bg-[#0b1220] p-5 text-white ring-1 ring-[#7f1d1d]">
+          <p className="font-mono text-xs font-bold tracking-widest text-[#f87171] uppercase">
+            📝 Knowledge Check — Boss Quiz ready
+          </p>
+          <h3 className="mt-1 text-lg font-bold">
+            {BOSS_NAMES[props.bossPendingWeek.week]?.glyph} Week {props.bossPendingWeek.week} boss:{" "}
+            {BOSS_NAMES[props.bossPendingWeek.week]?.name}
+          </h3>
+          <p className="mt-1 text-sm text-[#c7d5ea]">
+            All Week {props.bossPendingWeek.week} lessons are done. Score 80% (16/20) in the Knowledge Check to unlock Week{" "}
+            {props.bossPendingWeek.week + 1}, earn the module badge and +150 XP.
+          </p>
+          <button
+            type="button"
+            aria-label={`Fight the week ${props.bossPendingWeek.week} boss now`}
+            onClick={() => props.onFightBoss(props.bossPendingWeek!.week)}
+            className="boss-cta mt-3 min-h-11 rounded-full bg-[var(--red)] px-6 py-3 font-bold text-white"
+          >
+            📝 Start Knowledge Check — Boss Quiz
+          </button>
+        </div>
+      )}
       <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
         <div className="flex items-center gap-5">
           <div className="relative h-[128px] w-[128px] shrink-0">
@@ -915,6 +1882,12 @@ function HistoryTab(props: {
 
   return (
     <section className="mt-6 space-y-4">
+      <div>
+        <h2 className="text-xl font-bold">Your history</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Every session you logged, plus your revision notes.
+        </p>
+      </div>
       <div className="grid grid-cols-3 gap-3 text-center">
         {[
           [fmtHours(total), "total studied"],
@@ -1063,19 +2036,71 @@ function LevelPill({ level }: { level: Level }) {
 
 function CourseTab(props: {
   doneSet: Set<string>;
+  bossPassedWeeks: Set<number>;
+  bossByWeek: Map<number, { bestScore: number; attempts: number; passedAt: string | null }>;
+  bossSeenByWeek: Map<number, Map<string, string>>;
+  bossPendingWeek?: Week;
+  xp: ReturnType<typeof xpState>;
+  streak: number;
+  quest: ReturnType<typeof questForDate>;
+  questProg: number;
+  questCompleted: boolean;
+  onQuestGo: (tab: "course" | "practice" | "terminal" | "today") => void;
+  onFightBoss: (week: number) => void;
   nextTopic?: Topic;
   lessonId: string | null;
   onSelectLesson: (id: string | null) => void;
   onToggleDone: (topicId: string, done: boolean) => void;
-  onOpenPractice: () => void;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onNavigate: (tab: Tab) => void;
   onOpenTerminal: (kind: TerminalKind) => void;
+  badges: ReturnType<typeof computeBadges>;
 }) {
-  const { doneSet, nextTopic } = props;
-  const [query, setQuery] = useState("");
+  const { doneSet, nextTopic, query } = props;
   const [levelFilter, setLevelFilter] = useState<Level | "All">("All");
   const selected = props.lessonId
     ? ALL_TOPICS.find((t) => t.id === props.lessonId)
     : undefined;
+
+  if (selected && !isTopicUnlocked(selected.id, doneSet, props.bossPassedWeeks)) {
+    const lockedWeek = weekOfTopic(selected.id);
+    return (
+      <section className="mt-6 space-y-4">
+        <button
+          type="button"
+          aria-label="Back to all lessons"
+          onClick={() => props.onSelectLesson(null)}
+          className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]"
+        >
+          ← All lessons
+        </button>
+        <div className="rounded-3xl bg-[var(--surface)] p-6 text-center ring-1 ring-[var(--border)]">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--dim)]">
+            <LockIcon className="h-7 w-7" />
+          </span>
+          <h2 className="mt-3 text-xl font-bold">
+            {lockedWeek ? `Week ${lockedWeek.week} is locked` : "This lesson is locked"}
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-[var(--dim)]">
+            {lockedWeek
+              ? lockedMessage(lockedWeek, doneSet, props.bossPassedWeeks)
+              : "Complete the previous module and defeat its boss first to unlock this lesson."}
+          </p>
+          {nextTopic && (
+            <button
+              type="button"
+              aria-label={`Continue your current lesson: ${nextTopic.title}`}
+              onClick={() => props.onSelectLesson(nextTopic.id)}
+              className="mt-4 rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-[var(--on-accent)]"
+            >
+              ▶ Continue: {nextTopic.title}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   if (selected) {
     return (
@@ -1084,6 +2109,8 @@ function CourseTab(props: {
         topic={selected}
         done={doneSet.has(selected.id)}
         doneSet={doneSet}
+        bossPassedWeeks={props.bossPassedWeeks}
+        onFightBoss={props.onFightBoss}
         onBack={() => props.onSelectLesson(null)}
         onSelectLesson={props.onSelectLesson}
         onToggleDone={props.onToggleDone}
@@ -1103,26 +2130,34 @@ function CourseTab(props: {
         <img
           src={heroSoc}
           alt="Illustration of a SOC analyst watching security dashboards next to a glowing shield protecting connected devices"
-          className="h-52 w-full object-cover sm:h-64"
+          className="h-[22rem] w-full object-cover sm:h-80"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/70 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 text-white">
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-semibold tracking-widest text-cyan-200 uppercase [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
-              Your SOC journey
+              {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · simple English
             </p>
-            <p className="mt-0.5 text-lg leading-snug font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
+            <h2 className="mt-1 text-[28px] leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-4xl">
+              Become a SOC Analyst
+            </h2>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
               {doneSet.size === 0
-                ? "Day 1 starts now, analyst 🛡️"
+                ? "Day 1 starts now, analyst. Networking first, then logs, SIEM, hunting and DFIR — 3+ hours a day."
                 : pct >= 100
                   ? "Course complete — SOC ready! 🏆"
-                  : `${doneSet.size} lessons done. Keep going!`}
+                  : `${doneSet.size} lessons done. Keep going — one lesson, one lab, one day at a time.`}
+            </p>
+            <p className="mt-2 inline-block rounded-full bg-black/45 px-3 py-1.5 font-mono text-xs font-bold text-amber-200 ring-1 ring-amber-300/50">
+              {props.xp.current.glyph} Lv {props.xp.current.level} {props.xp.current.title} · ⭐{" "}
+              {props.xp.total.toLocaleString()} XP
+              {props.xp.next ? ` · ${props.xp.toNext} XP to Lv ${props.xp.next.level}` : " · MAX LEVEL"}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 aria-label="Open practice arena games"
-                onClick={props.onOpenPractice}
+                onClick={() => props.onNavigate("practice")}
                 className="min-h-11 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/40 backdrop-blur"
               >
                 🎮 Play &amp; practise (10 min)
@@ -1141,17 +2176,55 @@ function CourseTab(props: {
         </div>
       </div>
 
+      <DailyQuestCard
+        quest={props.quest}
+        progress={props.questProg}
+        completed={props.questCompleted}
+        streak={props.streak}
+        onGo={props.onQuestGo}
+      />
+
+      <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--amber)]">
+        <XpBar xp={props.xp} />
+      </div>
+
       <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
         <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
           Continue learning
         </p>
-        {nextTopic ? (
+        {props.bossPendingWeek ? (
+          <>
+            <h2 className="mt-1 text-xl font-bold">
+              📝 Knowledge Check — Boss Quiz: {BOSS_NAMES[props.bossPendingWeek.week]?.name}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              All Week {props.bossPendingWeek.week} lessons are done — {props.bossPendingWeek.title}.
+              Score 80% (16/20) in the Knowledge Check — Boss Quiz to unlock Week {props.bossPendingWeek.week + 1}, earn the
+              module badge and +150 XP. Hints allowed, unlimited retries.
+            </p>
+            <button
+              type="button"
+              aria-label={`Fight the week ${props.bossPendingWeek.week} boss`}
+              onClick={() => props.onFightBoss(props.bossPendingWeek!.week)}
+              className="boss-cta mt-4 min-h-11 rounded-full bg-[var(--red)] px-6 py-3 font-bold text-white"
+            >
+              📝 Start Knowledge Check — Boss Quiz
+            </button>
+          </>
+        ) : null}
+        {!props.bossPendingWeek && nextTopic ? (
           <>
             <h2 className="mt-1 text-xl font-bold">{nextTopic.title}</h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
               {nextWeek ? `Week ${nextWeek.week} · ${nextWeek.title} — ` : ""}
               {nextTopic.detail}
             </p>
+            {nextWeek && (
+              <p className="mt-2 inline-block rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs font-semibold text-[var(--accent)]">
+                ▶ You are here · Week {nextWeek.week} ·{" "}
+                {weekDoneCount(nextWeek, doneSet)}/{nextWeek.topics.length} lessons done
+              </p>
+            )}
             <button
               type="button"
               aria-label={`Start lesson: ${nextTopic.title}`}
@@ -1161,14 +2234,14 @@ function CourseTab(props: {
               {doneSet.size === 0 ? "Start Lesson 1" : "Continue lesson"}
             </button>
           </>
-        ) : (
+        ) : !props.bossPendingWeek ? (
           <>
             <h2 className="mt-1 text-xl font-bold">Course complete 🎉</h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
               All {ALL_TOPICS.length} lessons done. Revisit any lesson below for revision.
             </p>
           </>
-        )}
+        ) : null}
         <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
           <div
             className="h-full rounded-full bg-[var(--accent)] transition-all"
@@ -1179,6 +2252,40 @@ function CourseTab(props: {
           {doneSet.size}/{ALL_TOPICS.length} lessons · {pct}% · daily split: 90m learn · 90m lab ·
           30m revise
         </p>
+      </div>
+
+      <BadgeStrip badges={props.badges} onOpen={() => props.onNavigate("badges")} />
+
+      <div>
+        <h2 className="text-xl font-bold">What do you want to do?</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["today", "Today's plan", "Your 3+ hour day: learn, lab, revise — with a focus timer."],
+              ["practice", "Practice games", "Triage simulator, quiz, flashcards and match-the-port."],
+              ["terminal", "Practice terminals", "Linux, Windows and SIEM missions on a real attack story."],
+              ["roadmap", "14-week roadmap", "See the full plan and tick topics off as you finish them."],
+            ] as [Tab, string, string][]
+          ).map(([key, title, desc]) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={`Go to ${title}: ${desc}`}
+              onClick={() =>
+                key === "terminal" ? props.onOpenTerminal("linux") : props.onNavigate(key)
+              }
+              className="rounded-2xl bg-[var(--surface)] p-4 text-left ring-1 ring-[var(--border)] hover:ring-[var(--accent)]"
+            >
+              <span className="flex items-center justify-between gap-2 font-bold">
+                {title}
+                <span aria-hidden="true" className="text-[var(--accent)]">
+                  →
+                </span>
+              </span>
+              <span className="mt-1 block text-sm text-[var(--dim)]">{desc}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
@@ -1234,7 +2341,7 @@ function CourseTab(props: {
             type="search"
             aria-label="Search lessons"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => props.onQueryChange(e.target.value)}
             placeholder="Search lessons — try Sigma, Kerberoasting, KQL, DFIR…"
             className="w-full rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5"
           />
@@ -1262,20 +2369,42 @@ function CourseTab(props: {
             query={query}
             levelFilter={levelFilter}
             doneSet={doneSet}
+            bossPassedWeeks={props.bossPassedWeeks}
             onSelectLesson={props.onSelectLesson}
           />
         )}
       </div>
 
       <h2 className="pt-1 text-xl font-bold">Course modules — {WEEKS.length} weeks</h2>
-      <div className="space-y-3">
+      <p className="-mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
+        <LockIcon className="h-4 w-4 shrink-0" />
+        Modules unlock one by one: finish every lesson in a week, then defeat its Knowledge Check — Boss Quiz (need 80%, 16/20)
+        to unlock the next week and earn the module badge.
+      </p>
+      <div className="grid items-start gap-3 xl:grid-cols-2">
         {WEEKS.map((w) => {
           const doneCount = w.topics.filter((t) => doneSet.has(t.id)).length;
+          if (!isWeekUnlocked(w, doneSet, props.bossPassedWeeks)) {
+            return (
+              <LockedModuleCard
+                key={w.week}
+                week={w}
+                id={`module-week-${w.week}`}
+                doneSet={doneSet}
+                bossPassedWeeks={props.bossPassedWeeks}
+              />
+            );
+          }
+          const isCurrent = frontierWeek(doneSet, props.bossPassedWeeks)?.week === w.week;
+          const lessonsComplete = doneCount === w.topics.length;
+          const complete = isModuleComplete(w, doneSet, props.bossPassedWeeks);
+          const bossReady = lessonsComplete && !props.bossPassedWeeks.has(w.week);
           return (
             <details
               key={w.week}
-              open={nextWeek?.week === w.week}
-              className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]"
+              id={`module-week-${w.week}`}
+              open={isCurrent}
+              className={`scroll-mt-24 rounded-2xl bg-[var(--surface)] ring-1 ${isCurrent ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}
             >
               <summary
                 aria-label={`Module week ${w.week}: ${w.title}, ${doneCount} of ${w.topics.length} lessons done`}
@@ -1290,11 +2419,43 @@ function CourseTab(props: {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--dim)]">
                       WEEK {w.week} · {w.phase.toUpperCase()} <LevelPill level={w.level} />
+                      {isCurrent && (
+                        <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 font-sans font-bold text-[var(--on-accent)]">
+                          ▶ You are here
+                        </span>
+                      )}
+                      {complete && (
+                        <span className="rounded-full px-2 py-0.5 font-sans font-bold text-[var(--green)] ring-1 ring-[var(--border)]">
+                          ✓ Completed · boss defeated
+                        </span>
+                      )}
+                      {bossReady && (
+                        <span className="rounded-full bg-[var(--red)] px-2 py-0.5 font-sans font-bold text-white">
+                          📝 Knowledge Check — Boss Quiz ready
+                        </span>
+                      )}
                     </p>
                     <p className="font-semibold">{w.title}</p>
                     <p className="text-sm text-[var(--dim)]">{w.focus}</p>
+                    {isCurrent && (
+                      <p className="mt-1 font-mono text-xs font-semibold text-[var(--accent)]">
+                        {bossReady
+                          ? `Lessons done · beat the boss to unlock Week ${w.week + 1}`
+                          : `In progress · ${doneCount}/${w.topics.length} lessons done`}
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      {BOSS_NAMES[w.week]?.glyph} Boss: {BOSS_NAMES[w.week]?.name} —{" "}
+                      {props.bossPassedWeeks.has(w.week)
+                        ? `defeated ✓ best ${props.bossByWeek.get(w.week)?.bestScore ?? ""}/20`
+                        : "not defeated yet"}
+                    </p>
                   </div>
-                  <span className="shrink-0 rounded-full px-2.5 py-1 font-mono text-xs ring-1 ring-[var(--border)]">
+                  <span
+                    className="shrink-0 rounded-full px-2.5 py-1 font-mono text-xs ring-1 ring-[var(--border)]"
+                    style={{ color: complete ? "var(--green)" : undefined }}
+                  >
+                    {complete ? "✓ " : ""}
                     {doneCount}/{w.topics.length}
                   </span>
                 </div>
@@ -1339,6 +2500,18 @@ function CourseTab(props: {
                   );
                 })}
               </ul>
+              <div className="px-3 pb-3">
+                <BossStatusCard
+                  week={w.week}
+                  lessonsDone={doneCount}
+                  lessonsTotal={w.topics.length}
+                  bestScore={props.bossByWeek.get(w.week)?.bestScore ?? null}
+                  passed={props.bossPassedWeeks.has(w.week)}
+                  attempts={props.bossByWeek.get(w.week)?.attempts ?? 0}
+                  seenCount={props.bossSeenByWeek.get(w.week)?.size ?? 0}
+                  onFight={() => props.onFightBoss(w.week)}
+                />
+              </div>
               {w.resource && (
                 <div className="px-4 pb-4">
                   <a
@@ -1386,8 +2559,10 @@ function SearchResults(props: {
   query: string;
   levelFilter: Level | "All";
   doneSet: Set<string>;
+  bossPassedWeeks: Set<number>;
   onSelectLesson: (id: string | null) => void;
 }) {
+  const [lockedMsgId, setLockedMsgId] = useState<string | null>(null);
   const q = props.query.trim().toLowerCase();
   const matches = ALL_TOPICS.filter((t) => {
     if (props.levelFilter !== "All" && topicLevel(t.id) !== props.levelFilter) return false;
@@ -1407,25 +2582,41 @@ function SearchResults(props: {
       {matches.slice(0, 30).map((t) => {
         const week = WEEKS.find((w) => w.topics.some((x) => x.id === t.id));
         const done = props.doneSet.has(t.id);
+        const locked = week ? !isWeekUnlocked(week, props.doneSet, props.bossPassedWeeks) : false;
         return (
           <li key={t.id}>
             <button
               type="button"
-              aria-label={`Open lesson: ${t.title}${done ? ", completed" : ""}`}
-              onClick={() => props.onSelectLesson(t.id)}
-              className="flex w-full items-start justify-between gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-[var(--surface-2)]"
+              aria-label={
+                locked && week
+                  ? `Lesson locked: ${t.title}. ${unlockRequirement(week, props.doneSet, props.bossPassedWeeks)}.`
+                  : `Open lesson: ${t.title}${done ? ", completed" : ""}`
+              }
+              onClick={() =>
+                locked ? setLockedMsgId((cur) => (cur === t.id ? null : t.id)) : props.onSelectLesson(t.id)
+              }
+              className={`flex w-full items-start justify-between gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-[var(--surface-2)] ${locked ? "opacity-60" : ""}`}
             >
               <span className="min-w-0">
-                <span className={done ? "text-[var(--dim)]" : "font-medium"}>
+                <span className={done || locked ? "text-[var(--dim)]" : "font-medium"}>
                   {done ? "✓ " : ""}
                   {t.title}
                 </span>
                 <span className="block text-sm text-[var(--dim)]">
                   {week ? `Week ${week.week} · ${week.title}` : ""}
+                  {locked && week ? ` · 🔒 ${unlockRequirement(week, props.doneSet, props.bossPassedWeeks)}` : ""}
                 </span>
               </span>
-              <LevelPill level={topicLevel(t.id)} />
+              <span className="flex shrink-0 items-center gap-2">
+                {locked && <LockIcon className="h-4 w-4 text-[var(--dim)]" />}
+                <LevelPill level={topicLevel(t.id)} />
+              </span>
             </button>
+            {locked && week && lockedMsgId === t.id && (
+              <p role="status" className="pop-in mx-2 mb-2 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm leading-relaxed">
+                {lockedMessage(week, props.doneSet, props.bossPassedWeeks)}
+              </p>
+            )}
           </li>
         );
       })}
@@ -1593,12 +2784,15 @@ function LessonView(props: {
   topic: Topic;
   done: boolean;
   doneSet: Set<string>;
+  bossPassedWeeks: Set<number>;
+  onFightBoss: (week: number) => void;
   onBack: () => void;
   onSelectLesson: (id: string | null) => void;
   onToggleDone: (topicId: string, done: boolean) => void;
   onOpenTerminal: (kind: TerminalKind) => void;
 }) {
   const { topic } = props;
+  const [lockedNavMsg, setLockedNavMsg] = useState("");
   const lesson = LESSONS[topic.id];
   const example = EXAMPLES[topic.id];
   const answer = ANSWERS[topic.id];
@@ -1793,9 +2987,32 @@ function LessonView(props: {
         )}
 
         {props.done && week && week.topics.every((t) => props.doneSet.has(t.id)) && (
-          <p className="pop-in mt-6 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-center font-bold text-[var(--green)]">
-            🏆 Week {week.week} module complete — {week.title}!
-          </p>
+          <div className="pop-in mt-6 rounded-2xl bg-[var(--surface-2)] px-4 py-4 text-center">
+            {props.bossPassedWeeks.has(week.week) ? (
+              <p className="font-bold text-[var(--green)]">
+                🏆 Week {week.week} module complete — boss defeated!
+                {WEEKS.some((w) => w.week === week.week + 1)
+                  ? ` 🔓 Week ${week.week + 1} is unlocked!`
+                  : " 🎓 Whole course complete!"}
+              </p>
+            ) : (
+              <>
+                <p className="font-bold">
+                  🎉 All Week {week.week} lessons done! One last step: defeat{" "}
+                  {BOSS_NAMES[week.week]?.glyph} {BOSS_NAMES[week.week]?.name} (need 80%, 16/20) to unlock
+                  Week {week.week + 1}, earn the module badge and +150 XP.
+                </p>
+                <button
+                  type="button"
+                  aria-label={`Fight the week ${week.week} boss now`}
+                  onClick={() => props.onFightBoss(week.week)}
+                  className="boss-cta mt-3 min-h-11 rounded-full bg-[var(--red)] px-6 py-3 font-bold text-white"
+                >
+                  📝 Start Knowledge Check — Boss Quiz
+                </button>
+              </>
+            )}
+          </div>
         )}
         <button
           type="button"
@@ -1809,33 +3026,66 @@ function LessonView(props: {
               : "mt-6 w-full rounded-full bg-[var(--accent)] py-3 font-semibold text-[var(--on-accent)]"
           }
         >
-          {props.done ? "✓ Completed — tap to undo" : "Mark lesson complete ✓"}
+          {props.done ? "✓ Completed (+50 XP earned) — tap to undo" : "Mark lesson complete ✓ (+50 XP)"}
         </button>
       </article>
 
+      {lockedNavMsg && (
+        <p role="status" className="pop-in rounded-2xl bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed ring-1 ring-[var(--border)]">
+          {lockedNavMsg}
+        </p>
+      )}
       <div className="flex gap-2">
         {prev ? (
-          <button
-            type="button"
-            aria-label={`Previous lesson: ${prev.title}`}
-            onClick={() => props.onSelectLesson(prev.id)}
-            className="flex-1 rounded-full px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]"
-          >
-            ← {prev.title}
-          </button>
+          isTopicUnlocked(prev.id, props.doneSet, props.bossPassedWeeks) ? (
+            <button
+              type="button"
+              aria-label={`Previous lesson: ${prev.title}`}
+              onClick={() => props.onSelectLesson(prev.id)}
+              className="flex-1 rounded-full px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]"
+            >
+              ← {prev.title}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={`Previous lesson locked: ${prev.title}. Complete the previous module to unlock.`}
+              onClick={() => {
+                const w = weekOfTopic(prev.id);
+                if (w) setLockedNavMsg(lockedMessage(w, props.doneSet, props.bossPassedWeeks));
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-[var(--dim)] opacity-70 ring-1 ring-[var(--border)]"
+            >
+              <LockIcon className="h-4 w-4 shrink-0" /> {prev.title}
+            </button>
+          )
         ) : (
           <span className="flex-1" />
         )}
-        {next && (
-          <button
-            type="button"
-            aria-label={`Next lesson: ${next.title}`}
-            onClick={() => props.onSelectLesson(next.id)}
-            className="flex-1 rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)]"
-          >
-            {next.title} →
-          </button>
-        )}
+        {next &&
+          (isTopicUnlocked(next.id, props.doneSet, props.bossPassedWeeks) ? (
+            <button
+              type="button"
+              aria-label={`Next lesson: ${next.title}`}
+              onClick={() => props.onSelectLesson(next.id)}
+              className="flex-1 rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)]"
+            >
+              {next.title} →
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={`Next lesson locked: ${next.title}. Finish Week ${week?.week ?? ""} lessons and defeat its boss to unlock the next module.`}
+              onClick={() => {
+                const w = weekOfTopic(next.id);
+                if (w) setLockedNavMsg(lockedMessage(w, props.doneSet, props.bossPassedWeeks));
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--surface-2)] px-4 py-3 text-sm font-semibold text-[var(--dim)] ring-1 ring-[var(--border)]"
+            >
+              <LockIcon className="h-4 w-4 shrink-0" />
+              {next.title} — finish Week {week?.week} + beat its boss to unlock
+            </button>
+          ))}
       </div>
     </section>
   );

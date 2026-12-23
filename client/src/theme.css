@@ -137,3 +137,96 @@ body {
   .pop-in, .shake, .pulse-dot { animation: none; }
   .flip-inner { transition: none; }
 }
+
+/* Gamification animations: XP bar, floating +XP, flame, boss, unlock */
+.xp-bar-fill {
+  background: linear-gradient(90deg, #f59e0b, #facc15, #4ade80);
+  background-size: 200% 100%;
+  transition: width 900ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: xp-shimmer 2.4s linear infinite;
+}
+@keyframes xp-shimmer {
+  from { background-position: 0% 0; }
+  to { background-position: 200% 0; }
+}
+.xp-float-layer {
+  position: fixed;
+  right: 1rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.xp-float {
+  display: inline-block;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: #b45309;
+  color: #fff7e0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: 0 8px 24px rgba(180, 83, 9, 0.45);
+  opacity: 0;
+  animation: xp-float-up 2.6s ease forwards;
+}
+.xp-float-label { font-family: var(--font-sans); font-weight: 600; font-size: 0.8rem; opacity: 0.9; }
+@keyframes xp-float-up {
+  0% { opacity: 0; transform: translateY(14px) scale(0.9); }
+  12% { opacity: 1; transform: translateY(0) scale(1.06); }
+  22% { transform: translateY(-4px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-52px) scale(0.98); }
+}
+.flame {
+  display: inline-block;
+  transform-origin: 50% 85%;
+  animation: flame-flicker 0.9s ease-in-out infinite alternate;
+}
+@keyframes flame-flicker {
+  from { transform: scale(1) rotate(-3deg); }
+  to { transform: scale(1.14) rotate(3deg); }
+}
+.level-bounce { display: inline-block; animation: level-bounce 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes level-bounce {
+  0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.unlock-shackle { display: inline-block; animation: unlock-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes unlock-pop {
+  0% { transform: scale(0.4) rotate(-16deg); opacity: 0; }
+  55% { transform: scale(1.22) rotate(8deg); opacity: 1; }
+  75% { transform: scale(0.95) rotate(-4deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.boss-idle { animation: boss-bob 2.2s ease-in-out infinite; }
+@keyframes boss-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.boss-hit { animation: boss-hit 0.45s ease; }
+@keyframes boss-hit {
+  0% { transform: translateX(0) scale(1); filter: brightness(1); }
+  30% { transform: translateX(-7px) scale(0.94) rotate(-4deg); filter: brightness(2.2); }
+  60% { transform: translateX(5px) rotate(3deg); }
+  100% { transform: translateX(0) scale(1); filter: brightness(1); }
+}
+.boss-cta { animation: boss-cta-pulse 1.6s ease-in-out infinite; }
+@keyframes boss-cta-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+.quest-card { animation: pop-in 350ms ease both; }
+main section { animation: page-in 280ms ease both; }
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-bar-fill, .flame, .boss-idle, .boss-cta, .quest-card, main section { animation: none; }
+  .xp-float { animation-duration: 0.01s; }
+  .level-bounce, .unlock-shackle, .boss-hit { animation: none; }
+}

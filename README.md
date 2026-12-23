@@ -16,3 +16,11 @@ A personal SOC Analyst learning platform built for a 3+ hours/day study plan.
 TypeScript + React client, TypeScript server actions, SQLite (Drizzle migrations in `drizzle/`).
 
 Note: banner images (`client/src/assets/*.webp`) are not included in this repo snapshot.
+
+## Update — 23 Dec 2026
+- Website-style top navbar (no bottom tabs), mobile hamburger menu, desktop module sidebar
+- 38 earnable badges with unlock celebrations
+- Sequential module locking: next week unlocks after completing the current week
+- XP + 8 levels (SOC Rookie → SOC Master), rotating daily quest, animations
+- Weekly Knowledge Check (Boss Quiz): 10 theory + 10 practical questions, 80% (16/20) to pass
+- 100-question bank per week (50 theory + 50 practical); retries always draw fresh, never-attended questions
