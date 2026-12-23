@@ -270,6 +270,58 @@ const certOut = z.object({
   certId: z.string().nullable(), issuedAt: z.string().nullable(),
 });
 
+/* ---------- SOC Mission game ---------- */
+/* Order matters: missions unlock one by one. IDs must match client missions.tsx. */
+export const SOC_MISSION_IDS = [
+  "brute-force", "phishing", "ransomware", "malware-c2",
+  "insider-theft", "suspicious-powershell", "cloud-iam", "web-sqli",
+] as const;
+export function missionGrade(score: number): "S" | "A" | "B" | "C" {
+  return score >= 90 ? "S" : score >= 75 ? "A" : score >= 60 ? "B" : "C";
+}
+export const MISSION_XP_BY_GRADE: Record<string, number> = { S: 150, A: 120, B: 90, C: 60 };
+const missionResultOut = z.object({
+  missionId: z.string(), bestScore: z.number(), bestGrade: z.string(),
+  attempts: z.number(), bestTimeSeconds: z.number().nullable(), completedAt: z.string(),
+});
+
+
+/* ---------- Hackathon Challenge (weekly, resets Monday IST) ---------- */
+export function hackathonWeekKey(now = new Date()): string {
+  const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  const dow = (ist.getUTCDay() + 6) % 7; // Monday = 0
+  const monday = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() - dow));
+  return monday.toISOString().slice(0, 10);
+}
+export function hackathonResetAt(now = new Date()): Date {
+  const monday = hackathonWeekKey(now);
+  // Next Monday 00:00 IST = Sunday 18:30 UTC.
+  return new Date(new Date(`${monday}T00:00:00Z`).getTime() + 7 * 24 * 3600 * 1000 - 5.5 * 3600 * 1000);
+}
+export function hackathonGrade(score: number): "S" | "A" | "B" | "C" {
+  return score >= 900 ? "S" : score >= 750 ? "A" : score >= 600 ? "B" : "C";
+}
+export const HACKATHON_XP_BY_GRADE: Record<string, number> = { S: 300, A: 240, B: 180, C: 120 };
+const hackathonBoardOut = z.array(z.object({
+  rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(),
+  score: z.number(), grade: z.string(), timeSeconds: z.number().nullable(), isMe: z.boolean(),
+}));
+async function hackathonBoard(db: Db, weekKey: string, myId: number) {
+  const rows = await db.select().from(schema.hackathonResults).where(eq(schema.hackathonResults.weekKey, weekKey));
+  const users = await db.select().from(schema.users);
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const ranked = [...rows]
+    .sort((a, b) => b.bestScore - a.bestScore || (a.bestTimeSeconds ?? 99999) - (b.bestTimeSeconds ?? 99999))
+    .map((r, i) => ({
+      rank: i + 1, name: byId.get(r.userId)?.name ?? "Learner",
+      avatarId: byId.get(r.userId)?.avatarId ?? "shield",
+      avatarFrame: byId.get(r.userId)?.avatarFrame ?? "none",
+      score: r.bestScore, grade: r.bestGrade, timeSeconds: r.bestTimeSeconds,
+      isMe: r.userId === myId,
+    }));
+  return { ranked, board: ranked.slice(0, 20), myRank: ranked.find((r) => r.isMe)?.rank ?? 0, totalPlayers: rows.length };
+}
+
 export const Actions = {
   register: defineAction({
     description: "Creates a new account with name, email, password and study pace (1, 2 or 3+ hours a day; default 3), logs the user in with their own empty progress, and returns a one-time recovery code to save for forgot-password resets.",
@@ -508,6 +560,8 @@ export const Actions = {
       await db.delete(schema.certificates).where(eq(schema.certificates.userId, uid));
       await db.delete(schema.dailyChallenges).where(eq(schema.dailyChallenges.userId, uid));
       await db.delete(schema.dailyChallengeState).where(eq(schema.dailyChallengeState.userId, uid));
+      await db.delete(schema.missionResults).where(eq(schema.missionResults.userId, uid));
+      await db.delete(schema.hackathonResults).where(eq(schema.hackathonResults.userId, uid));
       await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, uid));
       const emailHash = await sha256Hex(user.email);
       await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.emailHash, emailHash));
@@ -536,6 +590,8 @@ export const Actions = {
       bossSeen: z.array(z.object({ questionId: z.string(), week: z.number(), seenAt: z.string() })),
       topicDoneAt: z.array(z.object({ topicId: z.string(), updatedAt: z.string() })),
       missionDoneAt: z.array(z.object({ missionId: z.string(), updatedAt: z.string() })),
+      missionResults: z.array(missionResultOut),
+      hackathon: z.object({ weeksPlayed: z.number(), bestScore: z.number() }),
     }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
@@ -550,6 +606,8 @@ export const Actions = {
       const xpRows = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, uid)).orderBy(asc(schema.xpEvents.createdAt));
       const bossRows = await db.select().from(schema.bossResults).where(eq(schema.bossResults.userId, uid)).orderBy(asc(schema.bossResults.week));
       const questRows = await db.select().from(schema.dailyQuests).where(eq(schema.dailyQuests.userId, uid)).orderBy(desc(schema.dailyQuests.questDate));
+      const missionRows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, uid));
+      const hackRows = await db.select().from(schema.hackathonResults).where(eq(schema.hackathonResults.userId, uid));
       const seenRows = await db.select().from(schema.bossSeenQuestions).where(eq(schema.bossSeenQuestions.userId, uid)).orderBy(asc(schema.bossSeenQuestions.seenAt));
       return {
         user: publicUser(user),
@@ -566,6 +624,8 @@ export const Actions = {
         bossSeen: seenRows.map((r) => ({ questionId: r.questionId, week: r.week, seenAt: r.seenAt.toISOString() })),
         topicDoneAt: progress.filter((p) => p.done === 1).map((p) => ({ topicId: p.topicId, updatedAt: p.updatedAt.toISOString() })),
         missionDoneAt: terminalProgress.filter((p) => p.done === 1).map((p) => ({ missionId: p.missionId, updatedAt: p.updatedAt.toISOString() })),
+        missionResults: missionRows.map((r) => ({ missionId: r.missionId, bestScore: r.bestScore, bestGrade: r.bestGrade, attempts: r.attempts, bestTimeSeconds: r.bestTimeSeconds, completedAt: r.completedAt.toISOString() })),
+        hackathon: { weeksPlayed: hackRows.length, bestScore: hackRows.reduce((m, r) => Math.max(m, r.bestScore), 0) },
       };
     },
   }),
@@ -919,6 +979,151 @@ export const Actions = {
         userId: user.id, streak, freezes, lastDate: args.date, updatedAt: new Date(),
       }).onConflictDoUpdate({ target: schema.dailyChallengeState.userId, set: { streak, freezes, lastDate: args.date, updatedAt: new Date() } });
       return { correct: args.correct, xpAwarded, streak, freezes, freezeUsed, freezeEarned, alreadyDone: false };
+    },
+  }),
+  getMissions: defineAction({
+    description: "SOC Mission game progress for the logged-in user: completed missions with best score/grade, how many are done, and which mission is unlocked next (missions unlock one by one).",
+    request: z.object({ token: tokenSchema }),
+    response: z.object({
+      results: z.array(missionResultOut), completedCount: z.number(), total: z.number(),
+      unlockedIds: z.array(z.string()),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const rows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, user.id));
+      const done = new Set(rows.map((r) => r.missionId));
+      const unlockedIds = SOC_MISSION_IDS.filter((_id, i) => i === 0 || done.has(SOC_MISSION_IDS[i - 1] ?? ""));
+      return {
+        results: rows.map((r) => ({ missionId: r.missionId, bestScore: r.bestScore, bestGrade: r.bestGrade, attempts: r.attempts, bestTimeSeconds: r.bestTimeSeconds, completedAt: r.completedAt.toISOString() })),
+        completedCount: rows.length, total: SOC_MISSION_IDS.length, unlockedIds: [...unlockedIds],
+      };
+    },
+  }),
+
+  submitMission: defineAction({
+    description: "Finishes one SOC Mission: saves best score/grade/time and attempts, enforces one-by-one unlocking, and awards XP once on first completion (by grade, capped). Replays improve the best score but pay no extra XP.",
+    request: z.object({
+      token: tokenSchema,
+      missionId: z.enum(SOC_MISSION_IDS, { error: "That mission does not exist." }),
+      score: z.number().int().min(0).max(100),
+      timeSeconds: z.number().int().min(0).max(3600),
+    }),
+    response: z.object({
+      missionId: z.string(), score: z.number(), grade: z.string(), bestScore: z.number(),
+      bestGrade: z.string(), attempts: z.number(), firstCompletion: z.boolean(),
+      xpAwarded: z.number(), completedCount: z.number(), unlockedIds: z.array(z.string()),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const idx = SOC_MISSION_IDS.indexOf(args.missionId);
+      const rows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, user.id));
+      const done = new Set(rows.map((r) => r.missionId));
+      if (idx > 0 && !done.has(SOC_MISSION_IDS[idx - 1] ?? "")) {
+        throw new Error("This mission is locked. Finish the mission before it first.");
+      }
+      const existing = rows.find((r) => r.missionId === args.missionId);
+      const grade = missionGrade(args.score);
+      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
+      const bestGrade = missionGrade(bestScore);
+      const attempts = (existing?.attempts ?? 0) + 1;
+      const bestTimeSeconds = existing?.bestTimeSeconds == null
+        ? args.timeSeconds : Math.min(existing.bestTimeSeconds, args.timeSeconds);
+      const now = new Date();
+      await db.insert(schema.missionResults).values({
+        userId: user.id, missionId: args.missionId, bestScore, bestGrade, attempts,
+        bestTimeSeconds, completedAt: existing?.completedAt ?? now, updatedAt: now,
+      }).onConflictDoUpdate({
+        target: [schema.missionResults.userId, schema.missionResults.missionId],
+        set: { bestScore, bestGrade, attempts, bestTimeSeconds, updatedAt: now },
+      });
+      let xpAwarded = 0;
+      if (!existing) {
+        const xp = Math.min(MISSION_XP_BY_GRADE[grade] ?? 60, 150);
+        const inserted = await db.insert(schema.xpEvents).values({
+          userId: user.id, eventKey: `soc-mission:${args.missionId}`, kind: "soc-mission",
+          xp, backfilled: 0, createdAt: now,
+        }).onConflictDoNothing().returning();
+        xpAwarded = inserted[0]?.xp ?? 0;
+      }
+      const after = new Set([...done, args.missionId]);
+      return {
+        missionId: args.missionId, score: args.score, grade, bestScore, bestGrade, attempts,
+        firstCompletion: !existing, xpAwarded, completedCount: after.size,
+        unlockedIds: SOC_MISSION_IDS.filter((_id, i) => i === 0 || after.has(SOC_MISSION_IDS[i - 1] ?? "")),
+      };
+    },
+  }),
+  getHackathon: defineAction({
+    description: "This week's Hackathon Challenge (resets Monday, India time): your best score, countdown reset time, and the weekly leaderboard (names only).",
+    request: z.object({ token: tokenSchema }),
+    response: z.object({
+      weekKey: z.string(), resetAt: z.string(),
+      myBest: z.object({ score: z.number(), grade: z.string(), attempts: z.number(), timeSeconds: z.number().nullable() }).nullable(),
+      leaderboard: hackathonBoardOut, myRank: z.number(), totalPlayers: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const weekKey = hackathonWeekKey();
+      const mine = await db.select().from(schema.hackathonResults)
+        .where(and(eq(schema.hackathonResults.userId, user.id), eq(schema.hackathonResults.weekKey, weekKey)));
+      const { board, myRank, totalPlayers } = await hackathonBoard(db, weekKey, user.id);
+      const m = mine[0];
+      return {
+        weekKey, resetAt: hackathonResetAt().toISOString(),
+        myBest: m ? { score: m.bestScore, grade: m.bestGrade, attempts: m.attempts, timeSeconds: m.bestTimeSeconds } : null,
+        leaderboard: board, myRank, totalPlayers,
+      };
+    },
+  }),
+
+  submitHackathon: defineAction({
+    description: "Finishes a Hackathon Challenge run (score out of 1000): saves this week's best score/grade/time, awards XP once per week by grade, and returns your weekly rank. Replays can improve score/rank but pay no extra XP that week.",
+    request: z.object({
+      token: tokenSchema,
+      score: z.number().int().min(0).max(1000),
+      timeSeconds: z.number().int().min(0).max(7200),
+    }),
+    response: z.object({
+      weekKey: z.string(), resetAt: z.string(), score: z.number(), grade: z.string(),
+      bestScore: z.number(), bestGrade: z.string(), attempts: z.number(),
+      firstThisWeek: z.boolean(), xpAwarded: z.number(),
+      leaderboard: hackathonBoardOut, myRank: z.number(), totalPlayers: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const weekKey = hackathonWeekKey();
+      const existingRows = await db.select().from(schema.hackathonResults)
+        .where(and(eq(schema.hackathonResults.userId, user.id), eq(schema.hackathonResults.weekKey, weekKey)));
+      const existing = existingRows[0];
+      const grade = hackathonGrade(args.score);
+      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
+      const bestGrade = hackathonGrade(bestScore);
+      const attempts = (existing?.attempts ?? 0) + 1;
+      const bestTimeSeconds = existing?.bestTimeSeconds == null
+        ? args.timeSeconds : Math.min(existing.bestTimeSeconds, args.timeSeconds);
+      const now = new Date();
+      await db.insert(schema.hackathonResults).values({
+        userId: user.id, weekKey, bestScore, bestGrade, attempts, bestTimeSeconds,
+        completedAt: existing?.completedAt ?? now, updatedAt: now,
+      }).onConflictDoUpdate({
+        target: [schema.hackathonResults.userId, schema.hackathonResults.weekKey],
+        set: { bestScore, bestGrade, attempts, bestTimeSeconds, updatedAt: now },
+      });
+      let xpAwarded = 0;
+      if (!existing) {
+        const xp = Math.min(HACKATHON_XP_BY_GRADE[grade] ?? 120, 300);
+        const inserted = await db.insert(schema.xpEvents).values({
+          userId: user.id, eventKey: `hackathon:${weekKey}`, kind: "hackathon",
+          xp, backfilled: 0, createdAt: now,
+        }).onConflictDoNothing().returning();
+        xpAwarded = inserted[0]?.xp ?? 0;
+      }
+      const { board, myRank, totalPlayers } = await hackathonBoard(db, weekKey, user.id);
+      return {
+        weekKey, resetAt: hackathonResetAt().toISOString(), score: args.score, grade,
+        bestScore, bestGrade, attempts, firstThisWeek: !existing, xpAwarded,
+        leaderboard: board, myRank, totalPlayers,
+      };
     },
   }),
 };

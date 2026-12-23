@@ -186,7 +186,9 @@ drizzle/           SQL migrations (0001–0006)
 `daily_quests`, `boss_results` (Knowledge Check scores),
 `boss_seen_questions` (questions already attended — for no-repeat retries),
 `certificates` (issued weekly/level/final certificates), `daily_challenges`
-+ `daily_challenge_state` (daily 5-question challenge, streak, freezes).
++ `daily_challenge_state` (daily 5-question challenge, streak, freezes),
+`mission_results` (SOC Mission game best score/grade per mission),
+`hackathon_results` (weekly Hackathon best score per week, Monday IST reset).
 Avatar + frame live on the `users` row.
 
 ---
@@ -197,11 +199,15 @@ Avatar + frame live on the `users` row.
 2. Study with the **Today** mission: 90 min Learn + 90 min Lab + 30 min Revise.
 3. Finish all lessons in a week → take the **Knowledge Check** → score
    **80% (16/20)** to earn the badge and unlock the next week.
-4. Do the **Daily Quest**, earn **XP**, level up, and collect all **38 badges**.
+4. Do the **Daily Quest**, earn **XP**, level up, and collect all **43 badges**.
 5. Practise anytime in **Practice** and **Terminal** (always open).
 6. Earn **certificates** (weekly, level, final — printable PDF + public
    verify ID), climb the **Leaderboard**, pick a defender **avatar** in
-   Profile, and play the **Daily Challenge** (5 questions, streak + freeze).
+   Profile, play the **Daily Challenge** (5 questions, streak + freeze),
+   and stop attacks in **SOC Missions** (8 incident missions, one-by-one
+   unlock, timer, attacker health, incident report, grade S/A/B/C), and
+   race the weekly **Hackathon Challenge** (30-min mixed run, /1000,
+   weekly leaderboard, Monday reset, XP once per week).
 
 *Built with Muse for Amith's SOC Analyst journey. Simple English, advanced
 content, real practice — one week at a time.*

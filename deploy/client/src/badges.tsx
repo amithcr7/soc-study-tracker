@@ -30,6 +30,10 @@ export interface BadgeInput {
   sessions: SessionLike[];
   /** weeks whose boss quiz has been passed (module badge needs the boss too) */
   bossPassedWeeks?: Set<number>;
+  /** SOC Mission game missions completed */
+  socMissionsCompleted?: number;
+  hackathonWeeks?: number;
+  hackathonBest?: number;
   /** badgeId -> ISO date, from the server */
   persisted: Map<string, string>;
 }
@@ -179,6 +183,31 @@ function rawBadges(input: BadgeInput): RawBadge[] {
       group: "Practice games", current: 0, total: 1, unit: "game", eventOnly: true,
       how: "Match all 6 ports correctly in Match the Port.",
     },
+    {
+      id: "soc-mission-first", name: "First Incident", glyph: "🚨", tier: "bronze",
+      group: "SOC Missions", current: Math.min(input.socMissionsCompleted ?? 0, 1), total: 1, unit: "mission",
+      how: "Complete your first SOC Mission game mission.",
+    },
+    {
+      id: "soc-mission-half", name: "Incident Handler", glyph: "🛡️", tier: "silver",
+      group: "SOC Missions", current: Math.min(input.socMissionsCompleted ?? 0, 4), total: 4, unit: "missions",
+      how: "Complete 4 SOC Missions.",
+    },
+    {
+      id: "soc-mission-all", name: "SOC Mission Master", glyph: "🏆", tier: "gold",
+      group: "SOC Missions", current: input.socMissionsCompleted ?? 0, total: 8, unit: "missions",
+      how: "Complete all 8 SOC Missions — brute force to SQL injection.",
+    },
+    {
+      id: "hackathon-first", name: "Hackathon Runner", glyph: "🏁", tier: "bronze",
+      group: "Hackathon", current: Math.min(input.hackathonWeeks ?? 0, 1), total: 1, unit: "hackathon week",
+      how: "Finish your first weekly Hackathon Challenge run.",
+    },
+    {
+      id: "hackathon-s", name: "Hackathon Champion", glyph: "👑", tier: "gold",
+      group: "Hackathon", current: Math.min(input.hackathonBest ?? 0, 900), total: 900, unit: "best score",
+      how: "Score 900/1000 (Grade S) in a Hackathon Challenge.",
+    },
   ];
   return list;
 }
@@ -206,7 +235,7 @@ export function computeBadges(input: BadgeInput): BadgeState[] {
   });
 }
 
-export const TOTAL_BADGES = 38;
+export const TOTAL_BADGES = 43;
 
 /* ------------------------------------------------------------------ */
 /* Medal visual                                                        */

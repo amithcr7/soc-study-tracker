@@ -147,6 +147,29 @@ CREATE TABLE IF NOT EXISTS daily_challenge_state (
   last_date TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS mission_results (
+  user_id INTEGER NOT NULL,
+  mission_id TEXT NOT NULL,
+  best_score INTEGER NOT NULL DEFAULT 0,
+  best_grade TEXT NOT NULL DEFAULT 'C',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  best_time_seconds INTEGER,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, mission_id)
+);
+CREATE TABLE IF NOT EXISTS hackathon_results (
+  user_id INTEGER NOT NULL,
+  week_key TEXT NOT NULL,
+  best_score INTEGER NOT NULL DEFAULT 0,
+  best_grade TEXT NOT NULL DEFAULT 'C',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  best_time_seconds INTEGER,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, week_key)
+);
+CREATE INDEX IF NOT EXISTS idx_hackathon_week ON hackathon_results (week_key, best_score);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_email_reset_codes_email ON email_reset_codes (email_hash, created_at);

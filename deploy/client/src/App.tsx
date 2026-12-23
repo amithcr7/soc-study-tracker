@@ -49,6 +49,8 @@ import { BOSS_NAMES } from "./boss";
 import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./auth";
 import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChallengeTab, LeaderboardTab, VerifyCertificate } from "./rewards";
 import { BrandLockup } from "./logo";
+import { MissionHomeCard, MissionsTab } from "./missions";
+import { HackathonTab } from "./hackathon";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
 import huntingImg from "./assets/hunting.webp";
@@ -71,7 +73,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify";
+type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "course", label: "Course", desc: "All 99 lessons, week by week", glyph: "📚" },
@@ -79,6 +81,8 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
+  { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
+  { key: "hackathon", label: "Hackathon", desc: "Weekly timed challenge + leaderboard", glyph: "🏁" },
   { key: "badges", label: "Badges", desc: "Medals, XP levels and boss victories", glyph: "🏅" },
   { key: "certificates", label: "Certificates", desc: "Your weekly and final certificates", glyph: "🎓" },
   { key: "verify", label: "Verify Certificate", desc: "Check a certificate ID is real", glyph: "✅" },
@@ -557,6 +561,9 @@ export function App() {
         terminalDoneIds: new Set(data?.terminalDoneIds ?? []),
         sessions,
         bossPassedWeeks,
+        socMissionsCompleted: data?.missionResults?.length ?? 0,
+        hackathonWeeks: data?.hackathon?.weeksPlayed ?? 0,
+        hackathonBest: data?.hackathon?.bestScore ?? 0,
         persisted: persistedBadges,
       }),
     [doneSet, data, sessions, bossPassedWeeks, persistedBadges],
@@ -1124,7 +1131,7 @@ export function App() {
         )}
 
         {data && tab === "course" && bossWeek === null && lessonId === null && !courseQuery.trim() && (
-          <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /></div>
+          <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /><MissionHomeCard token={token} onOpen={() => goTab("missions")} /></div>
         )}
         {data && tab === "course" && bossWeek === null && (
           <CourseTab
@@ -1162,6 +1169,14 @@ export function App() {
 
         {data && tab === "practice" && (
           <PracticeTab onOpenTerminal={openTerminal} onBadge={onPracticeBadge} onXp={onPracticeXp} />
+        )}
+
+        {data && tab === "missions" && (
+          <MissionsTab token={token} onNotice={setNotice} onChanged={invalidate} />
+        )}
+
+        {data && tab === "hackathon" && (
+          <HackathonTab token={token} name={data.user.name} onNotice={setNotice} onChanged={invalidate} />
         )}
 
         {data && tab === "badges" && (

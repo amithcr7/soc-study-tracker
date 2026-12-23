@@ -231,6 +231,67 @@ const dailyWrongDate = await call("submitDailyChallenge", { token: tokenRewards,
 check("daily challenge wrong date rejected", dailyWrongDate.status === 400);
 
 
+// SOC Mission game
+const missions0 = await call("getMissions", { token: tokenRewards });
+check("missions start: 0 done, only mission 1 unlocked", missions0.body.completedCount === 0
+  && missions0.body.total === 8 && JSON.stringify(missions0.body.unlockedIds) === JSON.stringify(["brute-force"]),
+  JSON.stringify(missions0.body));
+const missionLocked = await call("submitMission", { token: tokenRewards, missionId: "phishing", score: 100, timeSeconds: 120 });
+check("locked mission 2 rejected before mission 1", missionLocked.status === 400 && /locked/.test(missionLocked.body.error ?? ""));
+const xpBeforeMission = (await call("getState", { token: tokenRewards })).body.xpTotal;
+const mission1 = await call("submitMission", { token: tokenRewards, missionId: "brute-force", score: 96, timeSeconds: 180 });
+check("mission 1 grade S awards 150 XP, unlocks mission 2", mission1.body.grade === "S"
+  && mission1.body.xpAwarded === 150 && mission1.body.firstCompletion === true
+  && mission1.body.unlockedIds?.includes("phishing"), JSON.stringify(mission1.body));
+const mission1Replay = await call("submitMission", { token: tokenRewards, missionId: "brute-force", score: 70, timeSeconds: 240 });
+check("mission replay pays 0 XP, best score kept, attempts 2", mission1Replay.body.xpAwarded === 0
+  && mission1Replay.body.bestScore === 96 && mission1Replay.body.bestGrade === "S"
+  && mission1Replay.body.attempts === 2 && mission1Replay.body.firstCompletion === false,
+  JSON.stringify(mission1Replay.body));
+const xpAfterMission = (await call("getState", { token: tokenRewards })).body.xpTotal;
+check("mission XP added exactly once", xpAfterMission === xpBeforeMission + 150, `${xpBeforeMission} -> ${xpAfterMission}`);
+const mission2 = await call("submitMission", { token: tokenRewards, missionId: "phishing", score: 55, timeSeconds: 290 });
+check("mission 2 grade C awards 60 XP", mission2.body.grade === "C" && mission2.body.xpAwarded === 60
+  && mission2.body.completedCount === 2, JSON.stringify(mission2.body));
+const missionBad = await call("submitMission", { token: tokenRewards, missionId: "nope", score: 50, timeSeconds: 60 });
+check("unknown mission rejected", missionBad.status === 400);
+const missionBadScore = await call("submitMission", { token: tokenRewards, missionId: "ransomware", score: 101, timeSeconds: 60 });
+check("mission score over 100 rejected", missionBadScore.status === 400);
+const stateMissions = await call("getState", { token: tokenRewards });
+check("getState includes mission results", stateMissions.body.missionResults?.length === 2
+  && stateMissions.body.missionResults?.some((r: any) => r.missionId === "brute-force" && r.bestGrade === "S"));
+const missionsB = await call("getMissions", { token: regB.body.token });
+check("missions isolated per user", missionsB.body.completedCount === 0);
+
+
+// Hackathon Challenge (weekly)
+const hack0 = await call("getHackathon", { token: tokenRewards });
+check("hackathon starts empty with Monday weekKey + reset", hack0.body.myBest === null
+  && /^\d{4}-\d{2}-\d{2}$/.test(hack0.body.weekKey ?? "")
+  && new Date(hack0.body.resetAt).getTime() > Date.now(), JSON.stringify(hack0.body));
+const xpBeforeHack = (await call("getState", { token: tokenRewards })).body.xpTotal;
+const hack1 = await call("submitHackathon", { token: tokenRewards, score: 920, timeSeconds: 900 });
+check("hackathon grade S awards 300 XP, rank 1", hack1.body.grade === "S" && hack1.body.xpAwarded === 300
+  && hack1.body.firstThisWeek === true && hack1.body.myRank === 1, JSON.stringify(hack1.body).slice(0, 300));
+const hackReplay = await call("submitHackathon", { token: tokenRewards, score: 700, timeSeconds: 1000 });
+check("hackathon replay pays 0 XP, best kept", hackReplay.body.xpAwarded === 0
+  && hackReplay.body.bestScore === 920 && hackReplay.body.attempts === 2
+  && hackReplay.body.firstThisWeek === false, JSON.stringify(hackReplay.body).slice(0, 300));
+const xpAfterHack = (await call("getState", { token: tokenRewards })).body.xpTotal;
+check("hackathon XP added exactly once per week", xpAfterHack === xpBeforeHack + 300, `${xpBeforeHack} -> ${xpAfterHack}`);
+const hackB = await call("submitHackathon", { token: regB.body.token, score: 800, timeSeconds: 800 });
+check("hackathon second player rank 2, grade A 240 XP", hackB.body.myRank === 2 && hackB.body.grade === "A"
+  && hackB.body.xpAwarded === 240 && hackB.body.totalPlayers === 2, JSON.stringify(hackB.body).slice(0, 300));
+const hackBoard = await call("getHackathon", { token: tokenRewards });
+check("hackathon leaderboard sorted, no emails", hackBoard.body.leaderboard?.[0]?.score === 920
+  && hackBoard.body.leaderboard?.[1]?.score === 800
+  && !JSON.stringify(hackBoard.body).includes("@example.com"));
+const hackBad = await call("submitHackathon", { token: tokenRewards, score: 1001, timeSeconds: 60 });
+check("hackathon score over 1000 rejected", hackBad.status === 400);
+const stateHack = await call("getState", { token: tokenRewards });
+check("getState hackathon summary", stateHack.body.hackathon?.weeksPlayed === 1 && stateHack.body.hackathon?.bestScore === 920);
+
+
 // Study pace: register choice, default, change, invalid
 check("register without pace defaults to 3+ hours", regA.body.user?.pace === 3, JSON.stringify(regA.body.user));
 const regPace = await call("register", { name: "Pace One", email: "pace1@example.com", password: "password-p1", pace: 1 });

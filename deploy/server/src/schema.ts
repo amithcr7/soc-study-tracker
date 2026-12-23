@@ -162,3 +162,29 @@ export const dailyChallengeState = pgTable("daily_challenge_state", {
   lastDate: text("last_date"),
   updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
 });
+
+/* SOC Mission game: best result per user per mission. XP is paid once on
+   first completion via xp_events key soc-mission:<missionId>. */
+export const missionResults = pgTable("mission_results", {
+  userId: integer("user_id").notNull(),
+  missionId: text("mission_id").notNull(),
+  bestScore: integer("best_score").notNull().default(0),
+  bestGrade: text("best_grade").notNull().default("C"),
+  attempts: integer("attempts").notNull().default(0),
+  bestTimeSeconds: integer("best_time_seconds"),
+  completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.missionId] })]);
+
+/* Hackathon Challenge: best score per user per week (week_key = Monday, IST).
+   XP paid once per week via xp_events key hackathon:<week_key>. */
+export const hackathonResults = pgTable("hackathon_results", {
+  userId: integer("user_id").notNull(),
+  weekKey: text("week_key").notNull(),
+  bestScore: integer("best_score").notNull().default(0),
+  bestGrade: text("best_grade").notNull().default("C"),
+  attempts: integer("attempts").notNull().default(0),
+  bestTimeSeconds: integer("best_time_seconds"),
+  completedAt: ts("completed_at").notNull().$defaultFn(() => new Date()),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.weekKey] })]);
