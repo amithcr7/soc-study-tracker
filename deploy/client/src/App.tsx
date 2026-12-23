@@ -1198,6 +1198,7 @@ export function App() {
 
         {data && tab === "terminal" && (
           <TerminalsTab
+            userName={data.user.name}
             kind={terminalKind}
             onKindChange={setTerminalKind}
             doneIds={new Set(data.terminalDoneIds)}

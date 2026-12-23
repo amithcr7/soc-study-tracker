@@ -1345,6 +1345,7 @@ const WELCOME: Record<TerminalKind, OutLine[]> = {
 };
 
 export function TerminalsTab(props: {
+  userName?: string;
   kind: TerminalKind;
   onKindChange: (kind: TerminalKind) => void;
   doneIds: Set<string>;
@@ -1385,11 +1386,13 @@ export function TerminalsTab(props: {
   const selected = missions.find((m) => m.id === selectedId[kind]) ?? missions[0];
   const doneCount = MISSIONS.filter((m) => done.has(m.id)).length;
 
+  const loginUser = (props.userName ?? "amith").trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "amith";
+  const displayUser = loginUser.charAt(0).toUpperCase() + loginUser.slice(1);
   const prompt =
     kind === "linux"
-      ? `amith@soc-lab:${linuxState.cwd === "/home/amith" ? "~" : linuxState.cwd}$`
+      ? `${loginUser}@soc-lab:${linuxState.cwd === "/home/amith" ? "~" : linuxState.cwd}$`
       : kind === "windows"
-        ? "PS C:\\Users\\Amith>"
+        ? `PS C:\\Users\\${displayUser}>`
         : siemMode === "spl"
           ? "splunk>"
           : "sentinel-kql>";
