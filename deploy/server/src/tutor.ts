@@ -25,8 +25,8 @@ const SYSTEM_PROMPT = [
 export async function askGemini(question: string, history: TutorTurn[]): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
-  const primary = (process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "");
-  const models = [...new Set([primary, "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])];
+  const primary = (process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite").replace(/[^a-zA-Z0-9._-]/g, "");
+  const models = [...new Set(["gemini-3.5-flash-lite", primary, "gemini-3.6-flash", "gemini-3.1-flash-lite"])];
   const contents = [
     ...history.slice(-8).map((t) => ({
       role: t.role === "assistant" ? "model" : "user",

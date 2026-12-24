@@ -374,7 +374,7 @@ check("tutor Gemini answer mode ai, no key leaked", tutorAi.status === 200 && tu
   && /phone book/.test(tutorAi.body.answer ?? "") && !JSON.stringify(tutorAi.body).includes("test-gemini-key"));
 check("Gemini called with header key + simple-English system prompt", geminiCalls.length === 1 && geminiCalls[0] !== undefined
   && geminiCalls[0]?.url.includes("generativelanguage.googleapis.com")
-  && geminiCalls[0]?.url.includes("gemini-3.8-flash:generateContent")
+  && geminiCalls[0]?.url.includes("gemini-3.5-flash-lite:generateContent")
   && !geminiCalls[0]?.url.includes("test-gemini-key")
   && geminiCalls[0]?.headers["x-goog-api-key"] === "test-gemini-key-not-real"
   && /very simple English/.test(geminiCalls[0]?.body.systemInstruction?.parts?.[0]?.text ?? "")

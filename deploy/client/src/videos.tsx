@@ -60,28 +60,56 @@ function thumb(url: string): string | null {
   return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : null;
 }
 
+function embedUrl(url: string): string | null {
+  const list = url.match(/[?&]list=([A-Za-z0-9_-]+)/);
+  if (list) return `https://www.youtube-nocookie.com/embed/videoseries?list=${list[1]}&autoplay=1&rel=0`;
+  const m = url.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+  return m ? `https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&rel=0` : null;
+}
+
 export function VideoCard({ video }: { video: VideoRef }) {
   const t = thumb(video.url);
+  const embed = embedUrl(video.url);
+  const [playing, setPlaying] = useState(false);
   return (
-    <a
-      href={video.url}
-      target="_blank"
-      rel="noreferrer"
-      className="block overflow-hidden rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]"
-    >
-      {t ? (
-        <img src={t} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+    <article className="overflow-hidden rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+      {playing && embed ? (
+        <div className="aspect-video w-full bg-black">
+          <iframe
+            src={embed}
+            title={video.title}
+            className="h-full w-full"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </div>
       ) : (
-        <div className="flex aspect-video w-full items-center justify-center bg-[var(--surface-2)] text-5xl">🎬</div>
+        <button
+          type="button"
+          onClick={() => embed && setPlaying(true)}
+          aria-label={`Play here: ${video.title}`}
+          className="relative block aspect-video w-full"
+        >
+          {t ? (
+            <img src={t} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center bg-[var(--surface-2)] text-5xl">🎬</span>
+          )}
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/70 text-2xl text-white ring-2 ring-white/70">▶</span>
+          </span>
+        </button>
       )}
       <div className="p-4">
         <p className="font-mono text-xs text-[var(--dim)]">Week {video.week} · {video.topic}</p>
         <h3 className="mt-1 font-bold leading-snug">{video.title}</h3>
-        <p className="mt-1 text-sm text-[var(--dim)]">{video.channel} · YouTube · free</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">{video.channel} · free · plays here</p>
         <p className="mt-2 text-sm">{video.watchFor}</p>
-        <p className="mt-3 font-semibold text-[var(--accent)]">▶ Watch reference</p>
+        {!playing && <p className="mt-3 font-semibold text-[var(--accent)]">▶ Play here</p>}
       </div>
-    </a>
+    </article>
   );
 }
 
@@ -103,7 +131,7 @@ export function VideosTab() {
         <h2 className="text-2xl font-bold">🎬 Video references</h2>
         <p className="mt-1 text-[var(--dim)]">
           {VIDEOS.length} free YouTube videos, matched to your 14 weeks. Watch one, then do the lesson lab.
-          Videos open in a new tab.
+          Tap a video — it plays here, on this same screen.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <input
