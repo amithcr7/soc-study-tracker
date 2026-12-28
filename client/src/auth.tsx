@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
@@ -86,6 +86,35 @@ export function AuthPage(props: {
   const [shownCode, setShownCode] = useState<string | null>(null);
   const [pendingAuth, setPendingAuth] = useState<{ token: string; user: AuthUser } | null>(null);
 
+  /* Clear the one-time code panel so the login form can show. The email
+     stays filled in for the login screen; secrets typed for the reset go. */
+  const clearShownCode = () => {
+    setShownCode(null);
+    setPendingAuth(null);
+    setPassword("");
+    setConfirm("");
+    setRecoveryCode("");
+  };
+  useEffect(() => {
+    if (props.mode === "login" && shownCode) clearShownCode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.mode, shownCode]);
+
+  const continueFromRecoveryCode = () => {
+    setError("");
+    try {
+      if (pendingAuth) {
+        props.onAuthed(pendingAuth.token, pendingAuth.user, true);
+        clearShownCode();
+      } else {
+        clearShownCode();
+        props.onModeChange("login", "✅ Password changed. Login with your new password.");
+      }
+    } catch {
+      setError("Could not open the next screen. Tap Continue again, or tap Login at the top.");
+    }
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -141,14 +170,14 @@ export function AuthPage(props: {
         {props.message && !shownCode && (
           <p role="status" className="mt-3 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold">{props.message}</p>
         )}
+        {shownCode && error && (
+          <p role="alert" className="mt-3 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold text-[var(--red)]">{error}</p>
+        )}
         {shownCode ? (
           <RecoveryCodePanel
             code={shownCode}
             continueLabel={pendingAuth ? "Continue — start Week 1 🚀" : "Continue — login with new password ▶"}
-            onContinue={() => {
-              if (pendingAuth) props.onAuthed(pendingAuth.token, pendingAuth.user, true);
-              else props.onModeChange("login", "✅ Password changed. Login with your new password.");
-            }}
+            onContinue={continueFromRecoveryCode}
           />
         ) : null}
         {!shownCode && (<>

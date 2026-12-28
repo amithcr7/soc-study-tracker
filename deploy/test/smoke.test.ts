@@ -705,6 +705,26 @@ check("branch progress isolation: SOC 0 lessons, Bug Bounty 6 lessons / 1 KC / 1
   && stateBb.body.branches?.bugBounty?.lessonsDone === 6 && stateBb.body.branches?.bugBounty?.kcPassed === 1
   && stateBb.body.branches?.bugBounty?.labsDone === 1, JSON.stringify(stateBb.body.branches));
 
+/* Regression: after a password reset, "Continue — login with new
+   password" switched the mode to login but left the recovery-code panel
+   state set, so the panel stayed stuck over the login form. The continue
+   handler must clear the panel (keeping the email pre-filled), and any
+   switch to login mode must clear it too. */
+const authSrc = await Bun.file(join(import.meta.dir, "../client/src/auth.tsx")).text();
+const continueFn = authSrc.slice(authSrc.indexOf("const continueFromRecoveryCode"), authSrc.indexOf("const sendEmailCode"));
+check("recovery Continue clears code panel before switching to login",
+  continueFn.indexOf("clearShownCode()") >= 0
+  && continueFn.indexOf("clearShownCode()") < continueFn.indexOf('props.onModeChange("login"')
+  && authSrc.includes("onContinue={continueFromRecoveryCode}"));
+check("switching to login mode clears a stuck recovery-code panel",
+  authSrc.includes('if (props.mode === "login" && shownCode) clearShownCode()'));
+const clearFn = authSrc.slice(authSrc.indexOf("const clearShownCode"), authSrc.indexOf("const continueFromRecoveryCode"));
+check("clearing panel keeps email pre-filled, wipes reset secrets",
+  !clearFn.includes("setEmail(") && clearFn.includes('setPassword("")')
+  && clearFn.includes('setRecoveryCode("")') && clearFn.includes('setEmailCode("")'));
+check("Continue failure shows a visible error, not a silent no-op",
+  continueFn.includes("catch") && authSrc.includes("{shownCode && error && ("));
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;
