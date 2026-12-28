@@ -8,6 +8,7 @@ import { api } from "./api";
 import { questionBank } from "./boss-bank";
 import { istTodayKey } from "./game";
 import { ShieldLogo } from "./logo";
+import { MasterBadge } from "./master-badge";
 
 /* ------------------------------- avatars ------------------------------- */
 
@@ -522,7 +523,7 @@ export function CertificatesTab(props: { token: string; onNotice: (m: string) =>
 
 /* ------------------------------ leaderboard ------------------------------ */
 
-type BoardRow = { rank: number; name: string; avatarId: string; avatarFrame: string; xp: number; level: number; levelTitle: string; badges: number; lessons: number; isMe: boolean };
+type BoardRow = { rank: number; name: string; avatarId: string; avatarFrame: string; xp: number; level: number; levelTitle: string; badges: number; lessons: number; isMe: boolean; isMaster: boolean; role: "master" | "learner" };
 
 function BoardTable(props: { title: string; rows: BoardRow[]; xpLabel: string }) {
   const medals = ["🥇", "🥈", "🥉"];
@@ -536,7 +537,10 @@ function BoardTable(props: { title: string; rows: BoardRow[]; xpLabel: string })
               <span className="w-9 shrink-0 text-center font-mono font-bold">{medals[r.rank - 1] ?? `#${r.rank}`}</span>
               <AvatarBadge avatarId={r.avatarId} avatarFrame={r.avatarFrame} size={38} name={r.name} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{r.name}{r.isMe ? " (you)" : ""}</span>
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-bold">{r.name}{r.isMe ? " (you)" : ""}</span>
+                  <MasterBadge show={r.isMaster} />
+                </span>
                 <span className="block text-xs text-[var(--dim)]">Lv {r.level} {r.levelTitle} · 🏅 {r.badges} badges · {r.lessons} lessons</span>
               </span>
               <span className="shrink-0 text-right">

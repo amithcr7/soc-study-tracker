@@ -107,6 +107,7 @@ bun run typecheck
   the email has an account, so it cannot be used to probe registered emails.
 - `BREVO_API_KEY` lives only in Render's environment settings — never in Git.
 - `GEMINI_API_KEY` (AI Tutor) lives only in Render's environment settings — never in Git or chat. Tutor questions/answers are not stored; only a per-user daily count (`ai_tutor_usage`, max 30/day) is kept.
+- `ADMIN_EMAILS` (optional) is a comma-separated list of owner email(s) shown with the "👑 Master ID" badge in the profile, menu/header and leaderboards. If it is not set, the site owner's account is the Master ID by default. It is a display label only — this site has no admin endpoints, and leaderboards still show names only, never emails.
 
 
 ## Email password reset with Brevo (free, ~5 minutes)

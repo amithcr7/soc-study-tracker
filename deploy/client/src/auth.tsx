@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { FIELDS } from "./fields";
 import { ShieldLogo } from "./logo";
+import { MasterBadge } from "./master-badge";
 import { PACE_LIST, pacePlan, paceSplitText, type StudyPace } from "./study";
 
 
@@ -15,7 +16,7 @@ export function saveToken(token: string | null) {
     else window.localStorage.removeItem(TOKEN_KEY);
   } catch { /* private mode */ }
 }
-export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean; avatarId: string; avatarFrame: string; pace: StudyPace };
+export type AuthUser = { id: number; name: string; email: string; createdAt: string; hasRecoveryCode: boolean; avatarId: string; avatarFrame: string; pace: StudyPace; isMaster: boolean; role: "master" | "learner" };
 
 /** Three selectable study-pace cards (1h / 2h / 3+ hours a day). */
 export function PacePicker(props: {
@@ -501,9 +502,12 @@ export function ProfileTab(props: {
         <div className="flex items-center gap-4">
           <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-3xl font-bold text-[var(--on-accent)]">{initial}</span>
           <div className="min-w-0">
-            <h2 className="truncate text-2xl font-bold">{props.user.name}</h2>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="truncate text-2xl font-bold">{props.user.name}</h2>
+              <MasterBadge show={props.user.isMaster} />
+            </div>
             <p className="truncate text-sm text-[var(--dim)]">{props.user.email}</p>
-            <p className="text-sm text-[var(--dim)]">Member since {memberSince}</p>
+            <p className="text-sm text-[var(--dim)]">{props.user.isMaster ? "👑 Master ID — site owner account · " : ""}Member since {memberSince}</p>
           </div>
         </div>
         <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">

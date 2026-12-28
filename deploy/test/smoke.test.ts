@@ -399,6 +399,69 @@ check("tutor 30/day rate limit enforced", tutorLimited.status === 400
 const usageRows = (await client.query("SELECT count FROM ai_tutor_usage WHERE user_id = $1", [stateB2.body.user.id])).rows as Record<string, any>[];
 check("rate-limited try does not increment count", usageRows[0]?.count === 30);
 
+// Master ID: owner's account is labelled master, normal accounts are not.
+// Default (no ADMIN_EMAILS env): the site owner's account is the Master ID.
+delete process.env.ADMIN_EMAILS;
+const regMaster = await call("register", { name: "Site Owner", email: "amithp1529@gmail.com", password: "password-m1" });
+check("master register payload has isMaster + role master", regMaster.status === 200
+  && regMaster.body.user?.isMaster === true && regMaster.body.user?.role === "master", JSON.stringify(regMaster.body.user));
+const loginMaster = await call("login", { email: "amithp1529@gmail.com", password: "password-m1" });
+check("master login payload has isMaster + role master", loginMaster.status === 200
+  && loginMaster.body.user?.isMaster === true && loginMaster.body.user?.role === "master");
+const stateMaster = await call("getState", { token: regMaster.body.token });
+check("master getState user has isMaster + role master", stateMaster.body.user?.isMaster === true
+  && stateMaster.body.user?.role === "master");
+check("normal account payload is not master", regB.body.user?.isMaster === false
+  && regB.body.user?.role === "learner" && stateB.body.user?.isMaster === false
+  && stateB.body.user?.role === "learner", JSON.stringify(stateB.body.user));
+
+// Master flag is display only: it unlocks nothing (locked mission stays
+// locked, bad tokens stay rejected) and changes no authorization.
+const masterLockedMission = await call("submitMission", { token: regMaster.body.token, missionId: "phishing", score: 100, timeSeconds: 60 });
+check("master flag does not bypass mission locking", masterLockedMission.status === 400
+  && /locked/.test(masterLockedMission.body.error ?? ""));
+const masterBadToken = await call("getState", { token: "y".repeat(30) });
+check("bad token still rejected (auth unchanged)", masterBadToken.status === 400
+  && /Please login again/.test(masterBadToken.body.error ?? ""));
+
+// Leaderboards: master row carries the flag, normal rows do not, no emails.
+await call("awardXp", { token: regMaster.body.token, events: [{ eventKey: "lesson:w1t1", kind: "lesson" }] });
+await call("submitHackathon", { token: regMaster.body.token, score: 500, timeSeconds: 1200 });
+await call("submitProHackathon", { token: regMaster.body.token, score: 500, timeSeconds: 2400, durationMinutes: 45 });
+const boardMaster = await call("getLeaderboard", { token: regB.body.token });
+const masterRow = boardMaster.body.allTime?.find((r: any) => r.name === "Site Owner");
+const normalRow = boardMaster.body.allTime?.find((r: any) => r.name === "Priya");
+const masterWeekRow = boardMaster.body.thisWeek?.find((r: any) => r.name === "Site Owner");
+check("all-time leaderboard master row flagged, no email", masterRow?.isMaster === true
+  && masterRow?.role === "master" && !("email" in (masterRow ?? {}))
+  && !JSON.stringify(boardMaster.body).includes("@"), JSON.stringify(masterRow));
+check("weekly leaderboard master row flagged", masterWeekRow?.isMaster === true && masterWeekRow?.role === "master");
+check("leaderboard normal row not master", normalRow?.isMaster === false && normalRow?.role === "learner");
+const hackMaster = await call("getHackathon", { token: regB.body.token });
+const hackMasterRow = hackMaster.body.leaderboard?.find((r: any) => r.name === "Site Owner");
+const hackNormalRow = hackMaster.body.leaderboard?.find((r: any) => r.name === "Priya");
+check("hackathon leaderboard master row flagged, no email", hackMasterRow?.isMaster === true
+  && hackMasterRow?.role === "master" && hackNormalRow?.isMaster === false
+  && !JSON.stringify(hackMaster.body).includes("@"), JSON.stringify(hackMasterRow));
+const proMaster = await call("getProHackathon", { token: regB.body.token });
+const proMasterRow = proMaster.body.leaderboard?.find((r: any) => r.name === "Site Owner");
+const proNormalRow = proMaster.body.leaderboard?.find((r: any) => r.name === "Priya");
+check("pro hackathon leaderboard master row flagged, no email", proMasterRow?.isMaster === true
+  && proMasterRow?.role === "master" && proNormalRow?.isMaster === false
+  && !JSON.stringify(proMaster.body).includes("@"), JSON.stringify(proMasterRow));
+
+// ADMIN_EMAILS env overrides the default list (comma-separated, any case).
+process.env.ADMIN_EMAILS = " Priya@Example.com , other@example.com ";
+const stateEnvMaster = await call("getState", { token: regB.body.token });
+const stateEnvOwner = await call("getState", { token: regMaster.body.token });
+check("ADMIN_EMAILS env decides master status", stateEnvMaster.body.user?.isMaster === true
+  && stateEnvMaster.body.user?.role === "master"
+  && stateEnvOwner.body.user?.isMaster === false
+  && stateEnvOwner.body.user?.role === "learner");
+delete process.env.ADMIN_EMAILS;
+const stateDefaultAgain = await call("getState", { token: regMaster.body.token });
+check("removing ADMIN_EMAILS restores owner as Master ID", stateDefaultAgain.body.user?.isMaster === true);
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

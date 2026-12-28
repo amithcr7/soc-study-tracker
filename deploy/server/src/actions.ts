@@ -20,7 +20,8 @@ export const paceSchema = z.union([z.literal(1), z.literal(2), z.literal(3)], { 
 export type StudyPace = z.infer<typeof paceSchema>;
 /* Daily target minutes for each pace: 1h, 2h, 3+ (90+90+30). */
 export const PACE_TARGET_MINUTES: Record<StudyPace, number> = { 1: 60, 2: 120, 3: 210 };
-const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean(), avatarId: z.string(), avatarFrame: z.string(), pace: paceSchema });
+const roleSchema = z.enum(["master", "learner"]);
+const userSchema = z.object({ id: z.number(), name: z.string(), email: z.string(), createdAt: z.string(), hasRecoveryCode: z.boolean(), avatarId: z.string(), avatarFrame: z.string(), pace: paceSchema, isMaster: z.boolean(), role: roleSchema });
 const authResponse = z.object({ token: z.string(), user: userSchema });
 const registerResponse = z.object({ token: z.string(), user: userSchema, recoveryCode: z.string() });
 const recoveryCodeSchema = z.string().trim().min(8).max(40);
@@ -73,9 +74,32 @@ async function createSession(db: Db, userId: number): Promise<string> {
   });
   return token;
 }
+/* ---------- Master ID (site owner) ----------
+   The owner's account is labelled "👑 Master ID" everywhere its identity
+   is shown (profile, menu/header, leaderboards) instead of looking like a
+   normal learner account. Master status is decided on the server only,
+   from the ADMIN_EMAILS env var (comma-separated; set in Render's
+   Environment tab, never a secret value in Git). When ADMIN_EMAILS is not
+   set, the site owner's account below is the Master ID. The client only
+   renders the badge from the server-provided isMaster/role flag — it never
+   checks an email itself. This flag is for display; there are no admin
+   endpoints on this site, and no existing authorization is changed. */
+const DEFAULT_MASTER_EMAIL = "amithp1529@gmail.com";
+export function masterEmails(): string[] {
+  const fromEnv = (process.env.ADMIN_EMAILS ?? "")
+    .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return fromEnv.length > 0 ? fromEnv : [DEFAULT_MASTER_EMAIL];
+}
+export function isMasterEmail(email: string | null | undefined): boolean {
+  return !!email && masterEmails().includes(email.trim().toLowerCase());
+}
+function masterFields(email: string | null | undefined) {
+  const isMaster = isMasterEmail(email);
+  return { isMaster, role: (isMaster ? "master" : "learner") as "master" | "learner" };
+}
 function publicUser(u: typeof schema.users.$inferSelect) {
   const pace: StudyPace = u.studyPaceHours === 1 || u.studyPaceHours === 2 ? u.studyPaceHours : 3;
-  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none", pace };
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt.toISOString(), hasRecoveryCode: u.recoveryCodeHash != null, avatarId: u.avatarId ?? "shield", avatarFrame: u.avatarFrame ?? "none", pace, ...masterFields(u.email) };
 }
 
 /* ---------- recovery codes: shown once, only a salted hash is stored ---------- */
@@ -306,6 +330,7 @@ export const HACKATHON_XP_BY_GRADE: Record<string, number> = { S: 300, A: 240, B
 const hackathonBoardOut = z.array(z.object({
   rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(),
   score: z.number(), grade: z.string(), timeSeconds: z.number().nullable(), isMe: z.boolean(),
+  isMaster: z.boolean(), role: roleSchema,
 }));
 async function hackathonBoard(db: Db, weekKey: string, myId: number) {
   const rows = await db.select().from(schema.hackathonResults).where(eq(schema.hackathonResults.weekKey, weekKey));
@@ -318,7 +343,7 @@ async function hackathonBoard(db: Db, weekKey: string, myId: number) {
       avatarId: byId.get(r.userId)?.avatarId ?? "shield",
       avatarFrame: byId.get(r.userId)?.avatarFrame ?? "none",
       score: r.bestScore, grade: r.bestGrade, timeSeconds: r.bestTimeSeconds,
-      isMe: r.userId === myId,
+      isMe: r.userId === myId, ...masterFields(byId.get(r.userId)?.email),
     }));
   return { ranked, board: ranked.slice(0, 20), myRank: ranked.find((r) => r.isMe)?.rank ?? 0, totalPlayers: rows.length };
 }
@@ -336,7 +361,7 @@ async function proHackathonBoard(db: Db, myId: number) {
       avatarId: byId.get(r.userId)?.avatarId ?? "shield",
       avatarFrame: byId.get(r.userId)?.avatarFrame ?? "none",
       score: r.bestScore, grade: r.bestGrade, timeSeconds: r.bestTimeSeconds,
-      isMe: r.userId === myId,
+      isMe: r.userId === myId, ...masterFields(byId.get(r.userId)?.email),
     }));
   return { ranked, board: ranked.slice(0, 20), myRank: ranked.find((r) => r.isMe)?.rank ?? 0, totalPlayers: rows.length };
 }
@@ -874,11 +899,11 @@ export const Actions = {
   }),
 
   getLeaderboard: defineAction({
-    description: "Top learners by all-time XP and this-week XP (Mon-Sun, India time), plus the logged-in user's own rank. Names only, no emails.",
+    description: "Top learners by all-time XP and this-week XP (Mon-Sun, India time), plus the logged-in user's own rank. Names only, no emails; the site owner's row carries the Master ID flag.",
     request: z.object({ token: tokenSchema }),
     response: z.object({
-      allTime: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean() })),
-      thisWeek: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean() })),
+      allTime: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean(), isMaster: z.boolean(), role: roleSchema })),
+      thisWeek: z.array(z.object({ rank: z.number(), name: z.string(), avatarId: z.string(), avatarFrame: z.string(), xp: z.number(), level: z.number(), levelTitle: z.string(), badges: z.number(), lessons: z.number(), isMe: z.boolean(), isMaster: z.boolean(), role: roleSchema })),
       myAllTimeRank: z.number(), myWeekRank: z.number(), myXp: z.number(), myWeekXp: z.number(), totalLearners: z.number(),
     }),
     async handler(db: Db, args) {
@@ -901,7 +926,7 @@ export const Actions = {
           xp, weekXp, level: lv.level, levelTitle: lv.title,
           badges: badgeRows.filter((b) => b.userId === u.id).length,
           lessons: topicRows.filter((t) => t.userId === u.id && t.done === 1).length,
-          isMe: u.id === user.id,
+          isMe: u.id === user.id, ...masterFields(u.email),
         };
       });
       const rankList = (key: "xp" | "weekXp") =>

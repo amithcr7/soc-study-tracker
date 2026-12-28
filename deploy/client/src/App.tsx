@@ -49,6 +49,7 @@ import { BOSS_NAMES } from "./boss";
 import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./auth";
 import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChallengeTab, LeaderboardTab, VerifyCertificate } from "./rewards";
 import { BrandLockup } from "./logo";
+import { MasterBadge } from "./master-badge";
 import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
@@ -841,12 +842,13 @@ export function App() {
               </span>
               <button
                 type="button"
-                aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
+                aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.isMaster ? ", Master ID" : ""}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
                 onClick={() => goTab("profile")}
                 className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--surface-2)] py-1 pr-2 pl-1 ring-1 ring-[var(--border)] xl:pr-3"
               >
                 <AvatarBadge avatarId={data?.user.avatarId} avatarFrame={data?.user.avatarFrame} size={32} name={data?.user.name} />
                 <span className="hidden max-w-28 truncate text-sm font-semibold xl:block">{data?.user.name ?? "Profile"}</span>
+                <MasterBadge show={data?.user.isMaster} className="hidden xl:inline-flex" />
               </button>
               <button
                 type="button"
@@ -941,7 +943,10 @@ export function App() {
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
                   <AvatarBadge avatarId={data?.user.avatarId} avatarFrame={data?.user.avatarFrame} size={40} name={data?.user.name} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">{data?.user.name ?? "My account"}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="truncate font-bold">{data?.user.name ?? "My account"}</span>
+                      <MasterBadge show={data?.user.isMaster} />
+                    </span>
                     <span className="block truncate text-sm text-[var(--dim)]">{data?.user.email ?? ""}</span>
                   </span>
                 </div>
@@ -1552,7 +1557,7 @@ export function App() {
             <button type="button" aria-label="Footer: logout" onClick={doLogout}
               className="py-1 text-sm font-semibold text-[var(--dim)]">Logout</button>
           </nav>
-          {data && <p className="mt-3 text-sm text-[var(--dim)]">Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> ({data.user.email}) — your progress is yours only.</p>}
+          {data && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--dim)]"><span>Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> ({data.user.email}) — your progress is yours only.</span><MasterBadge show={data.user.isMaster} /></p>}
           <AiTutor token={token} userName={data?.user.name} />
     </div>
       </footer>

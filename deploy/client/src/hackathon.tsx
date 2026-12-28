@@ -4,6 +4,7 @@ import { api } from "./api";
 import { MISSIONS } from "./missions";
 import { bossQuestions } from "./boss";
 import { AvatarBadge } from "./rewards";
+import { MasterBadge } from "./master-badge";
 import { ProHackathonTab } from "./pro-hackathon";
 
 /* Hackathon Challenge: one timed run every week (resets Monday, India time).
@@ -213,7 +214,10 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
               <li key={r.rank} className={`flex items-center gap-3 rounded-2xl px-3 py-2 ${r.isMe ? "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]" : ""}`}>
                 <span className="w-8 font-black">{r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : `#${r.rank}`}</span>
                 <AvatarBadge avatarId={r.avatarId} avatarFrame={r.avatarFrame} size={32} name={r.name} />
-                <span className="min-w-0 flex-1 truncate font-semibold">{r.name}{r.isMe ? " (you)" : ""}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="truncate font-semibold">{r.name}{r.isMe ? " (you)" : ""}</span>
+                  <MasterBadge show={r.isMaster} />
+                </span>
                 <span className="text-sm text-[var(--dim)]">Grade {r.grade}{r.timeSeconds != null ? ` · ${fmtTime(r.timeSeconds)}` : ""}</span>
                 <b>{r.score}</b>
               </li>
