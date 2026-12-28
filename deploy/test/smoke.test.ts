@@ -64,9 +64,9 @@ const health = await app(new Request("http://test/healthz"));
 check("GET /healthz ok", health.status === 200 && (await health.json()).ok === true);
 const home = await app(new Request("http://test/"));
 const homeText = await home.text();
-check("GET / serves built client", home.status === 200 && homeText.includes("CyberShield Academy"));
+check("GET / serves built client", home.status === 200 && homeText.includes("Cyber Sec Academy"));
 const spa = await app(new Request("http://test/some/deep/route"));
-check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("CyberShield Academy"));
+check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("Cyber Sec Academy"));
 const missingAsset = await app(new Request("http://test/assets/does-not-exist.js"));
 check("unknown asset returns 404, not index.html", missingAsset.status === 404);
 const missingPng = await app(new Request("http://test/nope.png"));
@@ -171,7 +171,7 @@ check("email code request generic ok", reqA.status === 200 && /If this email has
 check("Brevo API called with api-key header + sender", sentEmails.length === 1
   && sentEmails[0]?.url === "https://api.brevo.com/v3/smtp/email"
   && sentEmails[0]?.headers["api-key"] === "test-brevo-key-not-real"
-  && sentEmails[0]?.body.sender?.name === "CyberShield Academy"
+  && sentEmails[0]?.body.sender?.name === "Cyber Sec Academy"
   && sentEmails[0]?.body.sender?.email === "sender@example.com"
   && sentEmails[0]?.body.to?.[0]?.email === "amith@example.com");
 const emailCodeA = codeFromEmail(0);

@@ -383,7 +383,7 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
         <div className="relative px-6 py-7 text-left [text-shadow:0_1px_10px_rgba(0,0,0,0.65)] sm:max-w-[66%] sm:px-9 sm:py-9">
           <div className="flex items-center gap-2.5">
             <ShieldLogo className="h-9 w-9 shrink-0 drop-shadow-[0_0_10px_rgba(168,85,247,0.8)]" />
-            <p className={`font-mono text-[11px] font-bold tracking-[0.35em] uppercase ${accent}`}>CyberShield Academy</p>
+            <p className={`font-mono text-[11px] font-bold tracking-[0.35em] uppercase ${accent}`}>Cyber Sec Academy</p>
           </div>
           <p aria-hidden="true" className="mt-5 text-2xl">{gold ? "🏆" : cert.kind === "level" ? "🎓" : "🛡️"}</p>
           <h3 className="mt-1 text-[26px] leading-tight font-extrabold tracking-[0.08em] uppercase sm:text-4xl">
@@ -403,7 +403,7 @@ function CertificateCard(props: { cert: Cert; name: string; avatarId: string; av
             <span><span className={`tracking-[0.2em] uppercase ${accent}`}>Date</span><br /><strong className="text-base">{fmtDate(cert.issuedAt)}</strong></span>
           </div>
           <p className="mt-4 font-mono text-xs break-all text-white/90">Certificate ID: {cert.certId}</p>
-          <p className="mt-1 text-[11px] text-white/70">Course completion certificate from CyberShield Academy. Verify this ID on the website.</p>
+          <p className="mt-1 text-[11px] text-white/70">Course completion certificate from Cyber Sec Academy. Verify this ID on the website.</p>
         </div>
       </div>
       <div className="no-print flex flex-wrap gap-2 bg-[var(--surface)] px-4 py-3">

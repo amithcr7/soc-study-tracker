@@ -782,7 +782,7 @@ export function App() {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button
               type="button"
-              aria-label="CyberShield Academy — go to course home"
+              aria-label="Cyber Sec Academy — go to course home"
               onClick={() => goTab("course")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
@@ -3306,7 +3306,7 @@ function LoggedOutShell(props: {
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
         <div className="pt-safe">
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
-            <button type="button" aria-label="CyberShield Academy — course preview home"
+            <button type="button" aria-label="Cyber Sec Academy — course preview home"
               onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
             </button>

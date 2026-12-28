@@ -164,7 +164,7 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1e3a] via-[#1e1b4b] to-[#b45309] p-6 text-center text-white ring-1 ring-amber-400/60">
           <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-2xl border-2 border-amber-300/50" />
           <p className="text-4xl" aria-hidden="true">{winner ? "🏆" : "🏁"}</p>
-          <p className="mt-1 font-mono text-[11px] tracking-[0.25em] text-amber-200 uppercase">CyberShield Academy · Hackathon</p>
+          <p className="mt-1 font-mono text-[11px] tracking-[0.25em] text-amber-200 uppercase">Cyber Sec Academy · Hackathon</p>
           <h2 className="mt-2 text-2xl font-bold">{winner ? "Weekly Winner!" : "Hackathon Complete"}</h2>
           <p className="mt-2 text-sm text-white/85">This is to certify that</p>
           <p className="text-2xl font-bold underline decoration-amber-300 decoration-2 underline-offset-4">{props.name}</p>
@@ -178,7 +178,7 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
           <button type="button" onClick={start}
             className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">↻ Play again</button>
           <button type="button" onClick={() => {
-              const text = `🏁 CyberShield Academy Hackathon: I scored ${score}/1000 (Grade ${grade})${result ? `, rank #${result.myRank} this week` : ""}!`;
+              const text = `🏁 Cyber Sec Academy Hackathon: I scored ${score}/1000 (Grade ${grade})${result ? `, rank #${result.myRank} this week` : ""}!`;
               void navigator.clipboard?.writeText(text).then(
                 () => props.onNotice("Result copied — paste it anywhere to share."),
                 () => props.onNotice(text));
