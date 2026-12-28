@@ -12,11 +12,28 @@ all in **simple English**, with advanced content.
 - **Source code:** private GitHub repo `amithcr7/soc-study-tracker`
 - **Created:** 23 December 2026, improved step by step from Amith's feedback
 
+## Cyber Security branches (2026-12-28)
+
+Home screen is branches first. Each branch has its own lessons, locking,
+Knowledge Checks (20 questions, 80% pass, fresh retry, server-graded),
+badges and weekly + final certificates; XP is shared.
+
+- **Branch 1 · SOC Analyst** — all existing content in one branch:
+  99 lessons / 14 weeks, terminals, missions, hackathons, certificates.
+  Existing progress, Master ID and old certificate IDs are unchanged.
+- **Branch 2 · Bug Bounty** — same structure, real course: 40 lessons /
+  8 weeks (Apprentice → Practitioner → Expert), 8 safe simulator labs
+  (scope, HTTP/IDOR, XSS/SQLi concepts, auth, logic, recon, Burp, reports),
+  daily 45 minutes (15 learn + 25 lab + 5 notes), legal scope-only golden
+  rules, PortSwigger/Burp Community references. Fake accounts/sites only.
+- **Branches 3-4 · Coming soon** — slots ready; branch data is namespaced
+  (`bb-*` keys, boss week offset +100) so future branches slot in cleanly.
+
 ---
 
 ## What is inside (content)
 
-### The course — 99 lessons, 14 weeks, 3 levels
+### Branch 1 · SOC Analyst — 99 lessons, 14 weeks, 3 levels
 
 | Level | Weeks | Topics |
 |---|---|---|

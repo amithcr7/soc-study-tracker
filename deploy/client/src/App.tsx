@@ -53,6 +53,8 @@ import { MasterBadge } from "./master-badge";
 import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
+import { BranchesHome, BugBountyTab } from "./bugbounty";
+import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
@@ -76,10 +78,12 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
-  { key: "course", label: "Course", desc: "SOC branch — all 99 lessons, week by week", glyph: "📚" },
+  { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
+  { key: "course", label: "SOC Analyst", desc: "Branch 1 — all 99 lessons, week by week", glyph: "🛡️" },
+  { key: "bugbounty", label: "Bug Bounty", desc: "Branch 2 — 40 lessons, labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
@@ -256,7 +260,7 @@ export function App() {
     queryFn: () => api.getState({ token }),
     enabled: authToken !== null,
   });
-  const [tab, setTab] = useState<Tab>("course");
+  const [tab, setTab] = useState<Tab>("branches");
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -425,6 +429,11 @@ export function App() {
       if (args.done) {
         celebrate();
         const topic = ALL_TOPICS.find((t) => t.id === args.topicId);
+        if (args.topicId.startsWith("bb-")) {
+          if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, "Bug Bounty lesson complete");
+          setNotice("🎉 Bug Bounty lesson complete (+50 XP). Daily 45: 15 learn + 25 lab + 5 notes!");
+          return;
+        }
         if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, topic?.title ?? "Lesson complete");
         const wk = WEEKS.find((w) => w.topics.some((t) => t.id === args.topicId));
         const weekDone =
@@ -482,16 +491,33 @@ export function App() {
   const data = state.data;
   const dataRef = useRef<State | undefined>(undefined);
   dataRef.current = data;
-  const doneSet = useMemo(() => new Set(data?.doneTopicIds ?? []), [data]);
+  /* Branch isolation: SOC progress keys are wXtY / weeks 1-14; Bug Bounty
+     keys are bb-wXtY / weeks 101-108. Each branch reads only its own. */
+  const doneSet = useMemo(
+    () => new Set((data?.doneTopicIds ?? []).filter((id) => /^w\d+t\d+$/.test(id))),
+    [data],
+  );
+  const bbDoneSet = useMemo(
+    () => new Set((data?.doneTopicIds ?? []).filter((id) => id.startsWith("bb-"))),
+    [data],
+  );
   const bossPassedWeeks = useMemo(
     () =>
       new Set(
-        (data?.bossResults ?? []).filter((b) => b.passedAt !== null).map((b) => b.week),
+        (data?.bossResults ?? []).filter((b) => b.passedAt !== null && b.week <= 14).map((b) => b.week),
       ),
     [data],
   );
   const bossByWeek = useMemo(
-    () => new Map((data?.bossResults ?? []).map((b) => [b.week, b])),
+    () => new Map((data?.bossResults ?? []).filter((b) => b.week <= 14).map((b) => [b.week, b])),
+    [data],
+  );
+  const bbBossByWeek = useMemo(
+    () => new Map((data?.bossResults ?? []).filter((b) => b.week > BB_WEEK_OFFSET).map((b) => [b.week - BB_WEEK_OFFSET, b])),
+    [data],
+  );
+  const bbLabDoneIds = useMemo(
+    () => new Set((data?.terminalDoneIds ?? []).filter((id) => id.startsWith("bb-lab-"))),
     [data],
   );
   const xp = useMemo(() => xpState(data?.xpTotal ?? 0), [data]);
@@ -576,7 +602,10 @@ export function App() {
       }),
     [doneSet, data, sessions, bossPassedWeeks, persistedBadges],
   );
-  const earnedBadgeCount = badges.filter((b) => b.earned).length;
+  const bbEarnedBadges = bbEarnedBadgeIds(bbDoneSet, new Set([...bbBossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w)), bbLabDoneIds);
+  const earnedBadgeCount = badges.filter((b) => b.earned).length
+    + BB_BADGES.filter((b) => bbEarnedBadges.includes(b.id) || persistedBadges.has(b.id)).length;
+  const totalBadgeCount = badges.length + BB_BADGES.length;
 
   useEffect(() => {
     if (!data) return;
@@ -599,6 +628,17 @@ export function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, badges, persistedBadges]);
+
+  /* Bug Bounty badges: server derives eligibility from branch progress. */
+  useEffect(() => {
+    if (!data) return;
+    const missing = bbEarnedBadges.filter((id) => !persistedBadges.has(id) && !awardingBadges.current.has(id));
+    if (missing.length > 0) {
+      missing.forEach((id) => awardingBadges.current.add(id));
+      awardBadges.mutate(missing);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, bbEarnedBadges.join(","), persistedBadges]);
 
   /* Practice badges/XP are graded and paid by the server (submitPractice);
      this only shows the celebration. */
@@ -638,7 +678,7 @@ export function App() {
       ...data.bossResults
         .filter((b) => b.passedAt !== null)
         .map((b) => ({
-          eventKey: `boss:week-${b.week}`,
+          eventKey: b.week > BB_WEEK_OFFSET ? `boss:bb-week-${b.week - BB_WEEK_OFFSET}` : `boss:week-${b.week}`,
           kind: "boss" as const,
           backfilled: true,
         })),
@@ -671,7 +711,7 @@ export function App() {
 
   const finishBoss = async (weekNum: number, answers: { questionId: string; choice: string }[]) => {
     const oldTotal = dataRef.current?.xpTotal ?? 0;
-    const res = await api.recordBossResult({ token, week: weekNum, answers });
+    const res = await api.recordBossResult({ token, week: weekNum, branch: "soc", answers });
     if (res.firstPass) {
       celebrate();
       if (res.xpAwarded > 0) {
@@ -697,6 +737,36 @@ export function App() {
     };
   };
 
+  const finishBbKc = async (weekNum: number, answers: { questionId: string; choice: string }[]) => {
+    const oldTotal = dataRef.current?.xpTotal ?? 0;
+    const res = await api.recordBossResult({ token, week: weekNum, branch: "bugbounty", answers });
+    if (res.firstPass) {
+      celebrate();
+      if (res.xpAwarded > 0) {
+        pushXpFloat(res.xpAwarded, `Bug Bounty Week ${weekNum} Knowledge Check`);
+        checkLevelUp(oldTotal, oldTotal + res.xpAwarded);
+      }
+      setNotice(weekNum < 8
+        ? `📝 Bug Bounty Week ${weekNum} passed — 🔓 Week ${weekNum + 1} unlocked!`
+        : "🏆 Bug Bounty final Knowledge Check passed — final certificate ready!");
+    } else if (res.passed) celebrate();
+    invalidate();
+    return { score: res.score, passed: res.passed, firstPass: res.firstPass, xpAwarded: res.xpAwarded, bestScore: res.bestScore };
+  };
+  const submitBbLab = async (labId: string, answers: number[]) => {
+    const oldTotal = dataRef.current?.xpTotal ?? 0;
+    const res = await api.submitBugLab({ token, labId, answers });
+    if (res.passed) {
+      celebrate();
+      if (res.xpAwarded > 0) {
+        pushXpFloat(res.xpAwarded, "Bug Bounty lab complete");
+        checkLevelUp(oldTotal, oldTotal + res.xpAwarded);
+      }
+    }
+    invalidate();
+    return res;
+  };
+
   const resetUserUi = () => {
     badgesInitialized.current = false;
     awardingBadges.current.clear();
@@ -707,7 +777,7 @@ export function App() {
     setUnlockWeek(null);
     setLessonId(null);
     setBossWeek(null);
-    setTab("course");
+    setTab("branches");
     setMenuOpen(false);
     setCourseQuery("");
   };
@@ -782,8 +852,8 @@ export function App() {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button
               type="button"
-              aria-label="Cyber Sec Academy — go to course home"
-              onClick={() => goTab("course")}
+              aria-label="Cyber Sec Academy — go to branches home"
+              onClick={() => goTab("branches")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" nameClassName="text-[14px] min-[430px]:text-[17px]" subtitleClassName="hidden min-[430px]:block" />
@@ -823,11 +893,11 @@ export function App() {
               </button>
               <button
                 type="button"
-                aria-label={`My badges: ${earnedBadgeCount} of ${badges.length} earned. Open badges page`}
+                aria-label={`My badges: ${earnedBadgeCount} of ${totalBadgeCount} earned. Open badges page`}
                 onClick={() => goTab("badges")}
                 className="hidden min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 font-mono text-sm font-semibold whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
               >
-                🏅 {earnedBadgeCount}/{badges.length}
+                🏅 {earnedBadgeCount}/{totalBadgeCount}
               </button>
               <span
                 className="hidden rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
@@ -893,7 +963,7 @@ export function App() {
                 <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
                   <XpBar xp={xp} compact />
                   <p className="mt-2 text-sm">
-                    <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{badges.length} badges · course {roadmapPct}% done
+                    <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{totalBadgeCount} badges · course {roadmapPct}% done
                   </p>
                   <p className="mt-1 text-sm text-[var(--dim)]">
                     🎯 Daily quest: {quest.title} — {questCompleted ? "✅ complete (+75 XP)" : `${questProg}/${quest.target} ${quest.unit}`}
@@ -901,9 +971,13 @@ export function App() {
                 </div>
                 <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
                   <p className="font-bold">🌿 Cyber Security branches</p>
-                  <p className="mt-1">🛡️ <b>Branch 1 · SOC</b> — live now: the 14-week SOC Analyst course.</p>
-                  <p className="mt-1 text-[var(--dim)]">🐞 <b>Branch 2 · Bug Bounty</b> — coming soon.</p>
-                  <p className="mt-1 text-[var(--dim)]">✨ More branches coming soon.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => goTab("course")} aria-label="Open Branch 1 SOC Analyst"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
+                    <button type="button" onClick={() => goTab("bugbounty")} aria-label="Open Branch 2 Bug Bounty"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                  </div>
+                  <p className="mt-2 text-[var(--dim)]">✨ More branches coming soon.</p>
                 </div>
                 <ul className="mt-2 divide-y divide-[var(--border)]">
                   {NAV.map((item) => (
@@ -980,7 +1054,7 @@ export function App() {
               <XpBar xp={xp} compact />
             </div>
             <p className="mt-2 font-bold">
-              <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{badges.length} badges · {roadmapPct}% done
+              <span aria-hidden="true" className={streak > 0 ? "flame" : undefined}>🔥</span> {streak}-day streak · 🏅 {earnedBadgeCount}/{totalBadgeCount} badges · {roadmapPct}% done
             </p>
             <p className="mt-1 text-sm text-[var(--dim)]">
               🎯 Quest: {quest.title} — {questCompleted ? "✅ done" : `${questProg}/${quest.target}`}
@@ -999,7 +1073,13 @@ export function App() {
             </button>
           </div>
 
-          <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">Course modules</h2>
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: Branch 1 SOC Analyst"
+              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "course" || tab === "roadmap" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-[var(--accent)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🛡️ SOC Analyst</button>
+            <button type="button" onClick={() => goTab("bugbounty")} aria-label="Sidebar: Branch 2 Bug Bounty"
+              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "bugbounty" ? "bg-[var(--green)] text-black ring-[var(--green)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🐞 Bug Bounty</button>
+          </div>
+          <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">Branch 1 · SOC modules</h2>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
             <div
               className="h-full rounded-full bg-[var(--accent)] transition-all"
@@ -1115,6 +1195,29 @@ export function App() {
               Couldn&apos;t load your course. Pull to retry or reopen the page.
             </p>
           )}
+
+        {data && tab === "branches" && (
+          <BranchesHome
+            soc={data.branches.soc}
+            bugBounty={data.branches.bugBounty}
+            onOpenSoc={() => goTab("course")}
+            onOpenBugBounty={() => goTab("bugbounty")}
+          />
+        )}
+        {data && tab === "bugbounty" && (
+          <BugBountyTab
+            doneSet={bbDoneSet}
+            bossByWeek={bbBossByWeek}
+            bossSeenByWeek={bossSeenByWeek}
+            labDoneIds={bbLabDoneIds}
+            persistedBadges={persistedBadges}
+            onToggleDone={(topicId, done) => setTopicDone.mutate({ topicId, done })}
+            onFinishKc={finishBbKc}
+            onSubmitLab={submitBbLab}
+            onOpenCertificates={() => goTab("certificates")}
+            onNotice={setNotice}
+          />
+        )}
 
         {data && tab === "course" && bossWeek !== null && (
           <BossQuiz
@@ -1469,7 +1572,7 @@ export function App() {
             xpTotal={xp.total}
             levelLabel={`Lv ${xp.current.level} ${xp.current.title}`}
             badgesEarned={earnedBadgeCount}
-            badgesTotal={badges.length}
+            badgesTotal={totalBadgeCount}
             lessonsDone={doneSet.size}
             lessonsTotal={ALL_TOPICS.length}
             streak={streak}
@@ -1529,11 +1632,11 @@ export function App() {
         <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
           <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
           <p className="mt-2 text-sm text-[var(--dim)]">
-            {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · {WEEKS.length} boss fights · daily
+            SOC: {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · Bug Bounty: 40 lessons · 8 weeks · daily
             quests · XP levels · Foundation → Core → Advanced · study 1, 2 or 3+ hours a day — your choice
           </p>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            🌿 Cyber Security branches: 🛡️ Branch 1 · SOC (live — this course) · 🐞 Branch 2 · Bug Bounty (coming soon) · ✨ more branches coming soon
+            🌿 Cyber Security branches: 🛡️ Branch 1 · SOC Analyst (99 lessons) · 🐞 Branch 2 · Bug Bounty (40 lessons + labs) · ✨ more branches coming soon
           </p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             {NAV.map((item) => (
@@ -3340,9 +3443,13 @@ function LoggedOutShell(props: {
                   </p>
                   <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
                   <p className="font-bold">🌿 Cyber Security branches</p>
-                  <p className="mt-1">🛡️ <b>Branch 1 · SOC</b> — live now: the 14-week SOC Analyst course.</p>
-                  <p className="mt-1 text-[var(--dim)]">🐞 <b>Branch 2 · Bug Bounty</b> — coming soon.</p>
-                  <p className="mt-1 text-[var(--dim)]">✨ More branches coming soon.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => pickSection("course")} aria-label="Open Branch 1 SOC Analyst"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
+                    <button type="button" onClick={() => pickSection("bugbounty")} aria-label="Open Branch 2 Bug Bounty"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                  </div>
+                  <p className="mt-2 text-[var(--dim)]">✨ More branches coming soon.</p>
                 </div>
                 <ul className="mt-2 divide-y divide-[var(--border)]">
                     {NAV.map((item) => {
@@ -3410,12 +3517,12 @@ function LoggedOutShell(props: {
               <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/70 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
                 <p className="font-mono text-[11px] font-semibold tracking-widest text-cyan-200 uppercase [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
-                  {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · simple English · free account
+                  Cyber Security branches · simple English · free account
                 </p>
-                <h2 className="mt-1 text-3xl leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-5xl">Become a SOC Analyst</h2>
+                <h2 className="mt-1 text-3xl leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-5xl">SOC Analyst + Bug Bounty</h2>
                 <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
-                  Networking first, then logs, SIEM, hunting and DFIR — study 1, 2 or 3+ hours a day, your choice, step by step.
-                  Register free and your lessons, XP, badges and streak are saved only for you.
+                  Two Cyber Security branches, one academy. Branch 1 SOC Analyst: {ALL_TOPICS.length} lessons, {WEEKS.length} weeks.
+                  Branch 2 Bug Bounty: 40 lessons, 8 weeks, simulator labs, daily 45 minutes. Simple English, step by step.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   <button type="button" aria-label="Register free and start Week 1" onClick={() => props.onAuthView("register")}
@@ -3424,6 +3531,21 @@ function LoggedOutShell(props: {
                     className="min-h-12 rounded-full bg-white/15 px-6 py-3 font-bold text-white ring-1 ring-white/60 backdrop-blur">Login — continue ▶</button>
                 </div>
               </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" aria-label="Branch 1 SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst branch")}
+                className="rounded-3xl bg-[var(--surface)] p-5 text-left ring-2 ring-[var(--accent)]">
+                <span className="text-3xl" aria-hidden="true">🛡️</span>
+                <span className="mt-1 block text-lg font-bold">Branch 1 · SOC Analyst</span>
+                <span className="block text-sm text-[var(--dim)]">Blue Team defence — {ALL_TOPICS.length} lessons, terminals, missions, hackathons, certificates.</span>
+              </button>
+              <button type="button" aria-label="Branch 2 Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty branch")}
+                className="rounded-3xl bg-[var(--surface)] p-5 text-left ring-2 ring-[var(--green)]">
+                <span className="text-3xl" aria-hidden="true">🐞</span>
+                <span className="mt-1 block text-lg font-bold">Branch 2 · Bug Bounty</span>
+                <span className="block text-sm text-[var(--dim)]">Legal scope-only web security — 40 lessons, simulator labs, weekly Knowledge Checks, certificates.</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -3444,7 +3566,7 @@ function LoggedOutShell(props: {
             </div>
 
             <div>
-              <h3 className="text-xl font-bold">Course modules — preview</h3>
+              <h3 className="text-xl font-bold">Branch 1 · SOC Analyst modules — preview</h3>
               <p className="mt-1 text-sm text-[var(--dim)]">
                 See everything you will learn. Lessons open after free registration — Week 1 first, each next week unlocks when you finish the one before and beat its boss.
               </p>

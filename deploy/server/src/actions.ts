@@ -14,6 +14,7 @@ import { dailyQuestions } from "../../client/src/daily-data";
 import { computeBadges } from "../../client/src/badge-logic";
 import { questForDate, questProgress } from "../../client/src/quests";
 import { FLASHCARDS, MATCH_PAIRS, PRACTICE_QUIZ, TRIAGE } from "../../client/src/practice-data";
+import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, BB_WEEK_OFFSET, bbEarnedBadgeIds, bbQuestionBank } from "../../client/src/bugbounty-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -292,6 +293,34 @@ function weekUnlocked(week: number, done: Set<string>, bossPassed: Set<number>):
   const thisWeek = WEEKS.find((w) => w.week === week);
   return !!thisWeek && thisWeek.topics.some((t) => done.has(t.id));
 }
+/* ---------- Bug Bounty branch (Branch 2) ----------
+   Same tables, namespaced keys: lessons bb-wXtY in topic_progress,
+   Knowledge Checks in boss_results with week = 100 + week, labs
+   bb-lab-* in terminal_progress, certificates bb-week-N / bb-final.
+   SOC rows (wXtY, weeks 1-14) are never touched by branch code. */
+const BB_TOPIC_IDS = new Set(BB_ALL_LESSONS.map((l) => l.id));
+const BB_TOPIC_WEEK = new Map(BB_ALL_LESSONS.map((l) => [l.id, Number(l.id.match(/bb-w(\d+)t/)?.[1] ?? 0)]));
+const BB_LAB_IDS = new Set(BB_LABS.map((l) => l.id));
+async function bbDoneTopicIdsOf(db: Db, userId: number): Promise<Set<string>> {
+  const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
+  return new Set(rows.filter((r) => r.done === 1 && BB_TOPIC_IDS.has(r.topicId)).map((r) => r.topicId));
+}
+async function bbBossPassedWeeksOf(db: Db, userId: number): Promise<Set<number>> {
+  const rows = await db.select().from(schema.bossResults).where(eq(schema.bossResults.userId, userId));
+  return new Set(rows.filter((r) => r.week > BB_WEEK_OFFSET && r.passedAt && r.bestScore >= 16).map((r) => r.week - BB_WEEK_OFFSET));
+}
+async function bbLabsDoneOf(db: Db, userId: number): Promise<Set<string>> {
+  const rows = await db.select().from(schema.terminalProgress).where(eq(schema.terminalProgress.userId, userId));
+  return new Set(rows.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).map((r) => r.missionId));
+}
+function bbWeekUnlocked(week: number, done: Set<string>, kcPassed: Set<number>): boolean {
+  if (week <= 1) return true;
+  const prev = BB_WEEKS.find((w) => w.week === week - 1);
+  if (prev && prev.lessons.every((l) => done.has(l.id)) && kcPassed.has(week - 1)) return true;
+  const thisWeek = BB_WEEKS.find((w) => w.week === week);
+  return !!thisWeek && thisWeek.lessons.some((l) => done.has(l.id));
+}
+
 /** Badge IDs the user has actually earned, derived from server progress.
     Practice (eventOnly) badges are awarded only by submitPractice grading. */
 async function derivedBadgeIds(db: Db, userId: number): Promise<Set<string>> {
@@ -316,7 +345,12 @@ async function derivedBadgeIds(db: Db, userId: number): Promise<Set<string>> {
     proHackathonBest: proRows[0]?.bestScore ?? 0,
     persisted: new Map(),
   });
-  return new Set(badges.filter((b) => b.earned).map((b) => b.id));
+  const earned = new Set(badges.filter((b) => b.earned).map((b) => b.id));
+  const [bbDone, bbKc, bbLabs] = await Promise.all([
+    bbDoneTopicIdsOf(db, userId), bbBossPassedWeeksOf(db, userId), bbLabsDoneOf(db, userId),
+  ]);
+  for (const id of bbEarnedBadgeIds(bbDone, bbKc, bbLabs)) earned.add(id);
+  return earned;
 }
 /** Validate one client-claimed XP event against server progress.
     Returns true only when the underlying achievement exists on the server
@@ -326,11 +360,12 @@ async function xpEventIsReal(db: Db, userId: number, eventKey: string, kind: str
   const yesterday = addDays(today, -1);
   if (kind === "lesson") {
     const topicId = eventKey.replace(/^lesson:/, "");
+    if (BB_TOPIC_IDS.has(topicId)) return (await bbDoneTopicIdsOf(db, userId)).has(topicId);
     return VALID_TOPIC_IDS.has(topicId) && (await doneTopicIdsOf(db, userId)).has(topicId);
   }
   if (kind === "mission") {
     const missionId = eventKey.replace(/^mission:/, "");
-    if (!VALID_TERMINAL_IDS.has(missionId)) return false;
+    if (!VALID_TERMINAL_IDS.has(missionId) && !BB_LAB_IDS.has(missionId)) return false;
     const rows = await db.select().from(schema.terminalProgress)
       .where(and(eq(schema.terminalProgress.userId, userId), eq(schema.terminalProgress.missionId, missionId)));
     return rows[0]?.done === 1;
@@ -342,6 +377,8 @@ async function xpEventIsReal(db: Db, userId: number, eventKey: string, kind: str
     return rows.length > 0;
   }
   if (kind === "boss") {
+    const bb = eventKey.match(/^boss:bb-week-(\d+)$/);
+    if (bb) return (await bbBossPassedWeeksOf(db, userId)).has(Number(bb[1]));
     const week = Number(eventKey.replace(/^boss:week-/, ""));
     return Number.isInteger(week) && (await bossPassedWeeksOf(db, userId)).has(week);
   }
@@ -440,13 +477,40 @@ async function certDefsFor(db: Db, userId: number): Promise<CertDef[]> {
     score: Math.round(WEEK_INFO.reduce((s, w) => s + ((bossByWeek.get(w.week)?.bestScore ?? 0) / 20) * 100, 0) / 14),
     progress: `${allPassed.length}/14 weeks passed`,
   });
+  /* Bug Bounty branch certificates: weekly + final, same rules. */
+  const bbBossByWeek = new Map(boss.filter((b) => b.week > BB_WEEK_OFFSET).map((b) => [b.week - BB_WEEK_OFFSET, b]));
+  const bbWeekPassed = (w: (typeof BB_WEEKS)[number]) => {
+    const lessonsDone = w.lessons.every((l) => done.has(l.id));
+    const b = bbBossByWeek.get(w.week);
+    return lessonsDone && !!b?.passedAt && b.bestScore >= 16;
+  };
+  for (const w of BB_WEEKS) {
+    const lessonsDone = w.lessons.filter((l) => done.has(l.id)).length;
+    const b = bbBossByWeek.get(w.week);
+    defs.push({
+      certKey: `bb-week-${w.week}`, kind: "week",
+      title: `Bug Bounty Week ${w.week}: ${w.title}`, subtitle: `${w.level} level · Knowledge Check passed`,
+      eligible: bbWeekPassed(w), score: Math.round(((b?.bestScore ?? 0) / 20) * 100),
+      progress: `${lessonsDone}/${w.lessons.length} lessons · Knowledge Check best ${b?.bestScore ?? 0}/20 (need 16/20)`,
+    });
+  }
+  const bbPassed = BB_WEEKS.filter(bbWeekPassed);
+  defs.push({
+    certKey: "bb-final", kind: "final",
+    title: "Bug Bounty Course — Final Certificate", subtitle: `All ${BB_WEEKS.length} weeks · ${BB_ALL_LESSONS.length} lessons · Apprentice to Expert`,
+    eligible: bbPassed.length === BB_WEEKS.length,
+    score: Math.round(BB_WEEKS.reduce((s, w) => s + ((bbBossByWeek.get(w.week)?.bestScore ?? 0) / 20) * 100, 0) / BB_WEEKS.length),
+    progress: `${bbPassed.length}/${BB_WEEKS.length} weeks passed`,
+  });
   return defs;
 }
 /* Certificate IDs are random (64 bits) and stored in the DB, so they cannot
    be computed from the public repo + a sequential user ID. Certificates
    issued before this change keep their old stored ID and still verify. */
 function newCertId(certKey: string): string {
-  const tag = certKey === "final" ? "FINAL" : certKey.replace("week-", "W").replace("level-", "LV-").toUpperCase();
+  const tag = certKey === "final" ? "FINAL"
+    : certKey === "bb-final" ? "BB-FINAL"
+    : certKey.replace("bb-week-", "BBW").replace("week-", "W").replace("level-", "LV-").toUpperCase();
   return `CSA-${tag}-${toHex(crypto.getRandomValues(new Uint8Array(8))).toUpperCase()}`;
 }
 function istToday(): string {
@@ -809,6 +873,10 @@ export const Actions = {
       missionResults: z.array(missionResultOut),
       hackathon: z.object({ weeksPlayed: z.number(), bestScore: z.number() }),
       proHackathon: z.object({ attempts: z.number(), bestScore: z.number() }),
+      branches: z.object({
+        soc: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number() }),
+        bugBounty: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number(), labsDone: z.number(), labsTotal: z.number() }),
+      }),
     }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
@@ -845,6 +913,22 @@ export const Actions = {
         missionResults: missionRows.map((r) => ({ missionId: r.missionId, bestScore: r.bestScore, bestGrade: r.bestGrade, attempts: r.attempts, bestTimeSeconds: r.bestTimeSeconds, completedAt: r.completedAt.toISOString() })),
         hackathon: { weeksPlayed: hackRows.length, bestScore: hackRows.reduce((m, r) => Math.max(m, r.bestScore), 0) },
         proHackathon: { attempts: proRows[0]?.attempts ?? 0, bestScore: proRows[0]?.bestScore ?? 0 },
+        branches: {
+          soc: {
+            lessonsDone: progress.filter((r) => r.done === 1 && VALID_TOPIC_IDS.has(r.topicId)).length,
+            lessonsTotal: ALL_TOPICS.length,
+            kcPassed: bossRows.filter((r) => r.week <= 14 && r.passedAt && r.bestScore >= 16).length,
+            kcTotal: 14,
+          },
+          bugBounty: {
+            lessonsDone: progress.filter((r) => r.done === 1 && BB_TOPIC_IDS.has(r.topicId)).length,
+            lessonsTotal: BB_ALL_LESSONS.length,
+            kcPassed: bossRows.filter((r) => r.week > BB_WEEK_OFFSET && r.passedAt && r.bestScore >= 16).length,
+            kcTotal: BB_WEEKS.length,
+            labsDone: terminalProgress.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).length,
+            labsTotal: BB_LABS.length,
+          },
+        },
       };
     },
   }),
@@ -879,8 +963,15 @@ export const Actions = {
     response: z.object({ ok: z.literal(true), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      if (!VALID_TOPIC_IDS.has(args.topicId)) throw new Error("That lesson does not exist.");
-      if (args.done) {
+      const isBb = BB_TOPIC_IDS.has(args.topicId);
+      if (!VALID_TOPIC_IDS.has(args.topicId) && !isBb) throw new Error("That lesson does not exist.");
+      if (args.done && isBb) {
+        const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
+        const week = BB_TOPIC_WEEK.get(args.topicId) ?? 1;
+        if (!done.has(args.topicId) && !bbWeekUnlocked(week, done, kcPassed)) {
+          throw new Error(`Bug Bounty Week ${week} is locked. Finish Week ${week - 1} lessons and pass its Knowledge Check first.`);
+        }
+      } else if (args.done) {
         const [done, bossPassed] = await Promise.all([doneTopicIdsOf(db, user.id), bossPassedWeeksOf(db, user.id)]);
         const week = TOPIC_WEEK.get(args.topicId) ?? 1;
         if (!done.has(args.topicId) && !weekUnlocked(week, done, bossPassed)) {
@@ -998,29 +1089,41 @@ export const Actions = {
   }),
 
   recordBossResult: defineAction({
-    description: "Grades a Knowledge Check attempt on the server from the submitted answers (20 fresh questions, 10 theory + 10 practical) and awards boss XP once on first pass (16/20 or more). Client-reported scores are not accepted.",
+    description: "Grades a Knowledge Check attempt on the server from the submitted answers (20 fresh questions, 10 theory + 10 practical) for the SOC branch (default) or Bug Bounty branch, and awards boss XP once on first pass (16/20 or more). Client-reported scores are not accepted.",
     request: z.object({
       token: tokenSchema, week: z.number().int().min(1).max(14),
+      branch: z.enum(["soc", "bugbounty"]).default("soc"),
       answers: z.array(z.object({ questionId: z.string().trim().min(3).max(80), choice: z.string().max(500) })).min(1).max(20),
     }),
     response: z.object({ passed: z.boolean(), firstPass: z.boolean(), score: z.number(), bestScore: z.number(), attempts: z.number(), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const weekDef = WEEKS.find((w) => w.week === args.week);
-      if (!weekDef) throw new Error("That week does not exist.");
+      const isBb = args.branch === "bugbounty";
+      const storedWeek = isBb ? BB_WEEK_OFFSET + args.week : args.week;
+      const label = isBb ? `Bug Bounty Week ${args.week}` : `Week ${args.week}`;
+      const lessonIds = isBb
+        ? (BB_WEEKS.find((w) => w.week === args.week)?.lessons.map((l) => l.id) ?? null)
+        : (WEEKS.find((w) => w.week === args.week)?.topics.map((t) => t.id) ?? null);
+      if (!lessonIds) throw new Error("That week does not exist.");
       const [done, bossPassed, existingRows] = await Promise.all([
-        doneTopicIdsOf(db, user.id), bossPassedWeeksOf(db, user.id),
-        db.select().from(schema.bossResults).where(and(eq(schema.bossResults.userId, user.id), eq(schema.bossResults.week, args.week))),
+        isBb ? bbDoneTopicIdsOf(db, user.id) : doneTopicIdsOf(db, user.id),
+        isBb ? bbBossPassedWeeksOf(db, user.id) : bossPassedWeeksOf(db, user.id),
+        db.select().from(schema.bossResults).where(and(eq(schema.bossResults.userId, user.id), eq(schema.bossResults.week, storedWeek))),
       ]);
       const existing = existingRows[0];
       const alreadyPassed = !!existing?.passedAt;
       if (!alreadyPassed) {
-        if (!weekUnlocked(args.week, done, bossPassed)) throw new Error(`Week ${args.week} is locked. Finish the previous week first.`);
-        if (!weekDef.topics.every((t) => done.has(t.id))) throw new Error(`Finish all Week ${args.week} lessons before the Knowledge Check.`);
+        const unlocked = isBb ? bbWeekUnlocked(args.week, done, bossPassed) : weekUnlocked(args.week, done, bossPassed);
+        if (!unlocked) throw new Error(`${label} is locked. Finish the previous week first.`);
+        if (!lessonIds.every((id) => done.has(id))) throw new Error(`Finish all ${label} lessons before the Knowledge Check.`);
       }
-      const bank = new Map(questionBank(args.week).map((q) => [q.id, q]));
+      const bank = new Map<string, { part: string; correct: string }>(
+        isBb
+          ? bbQuestionBank(args.week).map((q) => [q.id, { part: q.part, correct: q.correctText }])
+          : questionBank(args.week).map((q) => [q.id, { part: q.part, correct: q.tuple[1] }]),
+      );
       const seenRows = await db.select().from(schema.bossSeenQuestions)
-        .where(and(eq(schema.bossSeenQuestions.userId, user.id), eq(schema.bossSeenQuestions.week, args.week)));
+        .where(and(eq(schema.bossSeenQuestions.userId, user.id), eq(schema.bossSeenQuestions.week, storedWeek)));
       const seen = new Set(seenRows.map((r) => r.questionId));
       const freshLeft = [...bank.keys()].filter((id) => !seen.has(id)).length;
       const ids = args.answers.map((a) => a.questionId);
@@ -1029,49 +1132,79 @@ export const Actions = {
       for (const a of args.answers) {
         const q = bank.get(a.questionId);
         if (!q) throw new Error("One of those questions is not from this week's bank. Start the check again.");
-        if (a.choice === q.tuple[1]) score++;
+        if (a.choice === q.correct) score++;
       }
       const theory = args.answers.filter((a) => bank.get(a.questionId)?.part === "theory").length;
       const practical = args.answers.length - theory;
       if (args.answers.length !== 20 || theory !== 10 || practical !== 10) {
         throw new Error("A Knowledge Check attempt needs 20 answers: 10 theory + 10 practical. Start the check again.");
       }
-      // Fresh-question rule: while the bank still has unseen questions, an
-      // attempt may not reuse seen ones (retries must be fresh).
       if (freshLeft >= 20 && ids.some((id) => seen.has(id))) {
         throw new Error("Those questions were already attended. Start the check again for fresh questions.");
       }
       const now = new Date();
       for (const questionId of ids) {
-        await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: args.week, seenAt: now })
-          .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: args.week } });
+        await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: storedWeek, seenAt: now })
+          .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: storedWeek } });
       }
       const passed = score >= 16;
       const firstPass = passed && !alreadyPassed;
       const bestScore = Math.max(existing?.bestScore ?? 0, score);
       const attempts = (existing?.attempts ?? 0) + 1;
       const passedAt = existing?.passedAt ?? (passed ? now : null);
-      await db.insert(schema.bossResults).values({ userId: user.id, week: args.week, bestScore, lastScore: score, attempts, passedAt, updatedAt: now })
+      await db.insert(schema.bossResults).values({ userId: user.id, week: storedWeek, bestScore, lastScore: score, attempts, passedAt, updatedAt: now })
         .onConflictDoUpdate({ target: [schema.bossResults.userId, schema.bossResults.week], set: { bestScore, lastScore: score, attempts, passedAt, updatedAt: now } });
-      const xpAwarded = firstPass ? await awardXpOnce(db, user.id, `boss:week-${args.week}`, "boss", XP_BY_KIND.boss ?? 150) : 0;
+      const xpKey = isBb ? `boss:bb-week-${args.week}` : `boss:week-${args.week}`;
+      const xpAwarded = firstPass ? await awardXpOnce(db, user.id, xpKey, "boss", XP_BY_KIND.boss ?? 150) : 0;
       return { passed, firstPass, score, bestScore, attempts, xpAwarded };
     },
   }),
 
   markBossQuestionsSeen: defineAction({
-    description: "Records Knowledge Check questions the logged-in user attended, so their retries draw fresh questions. IDs must belong to that week's bank.",
-    request: z.object({ token: tokenSchema, week: z.number().int().min(1).max(14), questionIds: z.array(z.string().trim().min(3).max(80).regex(/^[a-z0-9-]+$/)).min(1).max(20) }),
+    description: "Records Knowledge Check questions the logged-in user attended, so their retries draw fresh questions. IDs must belong to that week's bank (SOC or Bug Bounty branch).",
+    request: z.object({ token: tokenSchema, week: z.number().int().min(1).max(14), branch: z.enum(["soc", "bugbounty"]).default("soc"), questionIds: z.array(z.string().trim().min(3).max(80).regex(/^[a-z0-9-]+$/)).min(1).max(20) }),
     response: z.object({ marked: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const bankIds = new Set(questionBank(args.week).map((q) => q.id));
+      const isBb = args.branch === "bugbounty";
+      const storedWeek = isBb ? BB_WEEK_OFFSET + args.week : args.week;
+      const bankIds = new Set(isBb ? bbQuestionBank(args.week).map((q) => q.id) : questionBank(args.week).map((q) => q.id));
       const valid = [...new Set(args.questionIds)].filter((id) => bankIds.has(id));
       const now = new Date();
       for (const questionId of valid) {
-        await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: args.week, seenAt: now })
-          .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: args.week } });
+        await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: storedWeek, seenAt: now })
+          .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: storedWeek } });
       }
       return { marked: valid.length };
+    },
+  }),
+
+  submitBugLab: defineAction({
+    description: "Grades a Bug Bounty simulator lab on the server from the chosen answers; all steps must be correct. Lab XP and any earned Bug Bounty badges are paid here once. Client-reported scores are not accepted.",
+    request: z.object({ token: tokenSchema, labId: z.string().trim().min(3).max(40), answers: z.array(z.number().int().min(0).max(9)).min(1).max(10) }),
+    response: z.object({ passed: z.boolean(), correct: z.number(), total: z.number(), xpAwarded: z.number(), badgesAwarded: z.array(z.string()) }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const lab = BB_LABS.find((l) => l.id === args.labId);
+      if (!lab) throw new Error("That lab does not exist.");
+      const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
+      if (!bbWeekUnlocked(lab.week, done, kcPassed)) {
+        throw new Error(`Bug Bounty Week ${lab.week} is locked. Finish the previous week first.`);
+      }
+      if (args.answers.length !== lab.steps.length) throw new Error("Answer every lab step, then finish.");
+      const correct = lab.steps.filter((st, i) => args.answers[i] === st.correct).length;
+      const passed = correct === lab.steps.length;
+      if (!passed) return { passed, correct, total: lab.steps.length, xpAwarded: 0, badgesAwarded: [] };
+      await db.insert(schema.terminalProgress).values({ userId: user.id, missionId: lab.id, done: 1, updatedAt: new Date() })
+        .onConflictDoUpdate({ target: [schema.terminalProgress.userId, schema.terminalProgress.missionId], set: { done: 1, updatedAt: new Date() } });
+      let xpAwarded = await awardXpOnce(db, user.id, `mission:${lab.id}`, "mission", XP_BY_KIND.mission ?? 40);
+      const eligible = await derivedBadgeIds(db, user.id);
+      const bbEligible = [...eligible].filter((id) => id.startsWith("bb-"));
+      const inserted = bbEligible.length
+        ? await db.insert(schema.earnedBadges).values(bbEligible.map((badgeId) => ({ userId: user.id, badgeId, earnedAt: new Date() }))).onConflictDoNothing().returning()
+        : [];
+      for (const row of inserted) xpAwarded += await awardXpOnce(db, user.id, `badge:${row.badgeId}`, "badge", XP_BY_KIND.badge ?? 25);
+      return { passed, correct, total: lab.steps.length, xpAwarded, badgesAwarded: inserted.map((r) => r.badgeId) };
     },
   }),
 

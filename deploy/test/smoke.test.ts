@@ -17,6 +17,7 @@ import { dailyQuestions } from "../client/src/daily-data";
 import { PRO_CHALLENGES, proChallengeFactor, runChecks } from "../client/src/pro-data";
 import { PRACTICE_QUIZ, TRIAGE } from "../client/src/practice-data";
 import { questForDate } from "../client/src/quests";
+import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, bbQuestionBank } from "../client/src/bugbounty-data";
 import { askGemini } from "../server/src/tutor";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
@@ -632,6 +633,77 @@ await call("logSession", { token: tokenForge, date: istDate, minutes: 90, kind: 
 const questReal = await call("completeDailyQuest", { token: tokenForge, date: istDate, questId: todayQuest.id });
 check("today's quest completes with real activity (or already counted)", questReal.body.completed === true
   && questReal.body.xpAwarded === 75, `${todayQuest.id} ${JSON.stringify(questReal.body)}`);
+
+
+// Bug Bounty branch (Branch 2): same structure, isolated progress
+check("bug bounty curriculum 8 weeks / 40 lessons / 8 labs",
+  BB_WEEKS.length === 8 && BB_ALL_LESSONS.length === 40 && BB_LABS.length === 8);
+check("bug bounty question bank 20 theory + 20 practical per week",
+  BB_WEEKS.every((w) => {
+    const bank = bbQuestionBank(w.week);
+    return bank.filter((q) => q.part === "theory").length === 20
+      && bank.filter((q) => q.part === "practical").length === 20
+      && new Set(bank.map((q) => q.id)).size === bank.length;
+  }));
+const bbAnswers = (week: number, correctCount: number, offset = 0) => {
+  const bank = bbQuestionBank(week);
+  const theory = bank.filter((q) => q.part === "theory").slice(offset, offset + 10);
+  const practical = bank.filter((q) => q.part === "practical").slice(offset, offset + 10);
+  return [...theory, ...practical].map((q, i) => ({
+    questionId: q.id,
+    choice: i < correctCount ? q.correctText : "definitely wrong answer",
+  }));
+};
+const regBb = await call("register", { name: "Bb Tester", email: "bb@example.com", password: "password-bb1" });
+const tokenBb: string = regBb.body.token;
+const stateBb0 = await call("getState", { token: tokenBb });
+check("branches summary starts at zero for both branches",
+  stateBb0.body.branches?.soc?.lessonsDone === 0 && stateBb0.body.branches?.soc?.lessonsTotal === 99
+  && stateBb0.body.branches?.bugBounty?.lessonsDone === 0 && stateBb0.body.branches?.bugBounty?.lessonsTotal === 40
+  && stateBb0.body.branches?.bugBounty?.labsTotal === 8, JSON.stringify(stateBb0.body.branches));
+const bbLocked = await call("setTopicDone", { token: tokenBb, topicId: "bb-w2t1", done: true });
+check("locked Bug Bounty week lesson rejected", bbLocked.status === 400 && /locked/.test(bbLocked.body.error ?? ""));
+const bbForgedXp = await call("awardXp", { token: tokenBb, events: [
+  { eventKey: "lesson:bb-w1t1", kind: "lesson" },
+  { eventKey: "boss:bb-week-1", kind: "boss" },
+  { eventKey: "mission:bb-lab-scope", kind: "mission" },
+  { eventKey: "badge:bb-week-1", kind: "badge" },
+] });
+check("forged Bug Bounty XP events pay nothing", bbForgedXp.body.newlyAwarded?.length === 0 && bbForgedXp.body.xpTotal === 0);
+const bbUnearned = await call("awardBadges", { token: tokenBb, badgeIds: ["bb-week-8", "bb-all-labs"] });
+check("unearned Bug Bounty badges ignored", bbUnearned.body.newlyAwarded?.length === 0);
+const bbLabWrong = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-scope", answers: [0, 0, 0] });
+check("Bug Bounty lab wrong answers fail, no XP", bbLabWrong.body.passed === false && bbLabWrong.body.xpAwarded === 0);
+const scopeLab = BB_LABS.find((l) => l.id === "bb-lab-scope");
+const bbLabRight = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-scope", answers: scopeLab?.steps.map((st) => st.correct) });
+check("Bug Bounty lab correct answers pass with XP + badge",
+  bbLabRight.body.passed === true && bbLabRight.body.xpAwarded >= 65
+  && bbLabRight.body.badgesAwarded?.includes("bb-scope-safe"), JSON.stringify(bbLabRight.body));
+const bbKcNoLessons = await call("recordBossResult", { token: tokenBb, week: 1, branch: "bugbounty", answers: bbAnswers(1, 20) });
+check("Bug Bounty Knowledge Check blocked before lessons done", bbKcNoLessons.status === 400 && /lessons/.test(bbKcNoLessons.body.error ?? ""));
+for (let i = 1; i <= 5; i++) await call("setTopicDone", { token: tokenBb, topicId: `bb-w1t${i}`, done: true });
+const bbKcWrong = await call("recordBossResult", { token: tokenBb, week: 1, branch: "bugbounty", answers: bbAnswers(1, 0) });
+check("all-wrong Bug Bounty Knowledge Check fails score 0", bbKcWrong.body.passed === false && bbKcWrong.body.score === 0);
+const bbKcReuse = await call("recordBossResult", { token: tokenBb, week: 1, branch: "bugbounty", answers: bbAnswers(1, 20) });
+check("Bug Bounty retry reusing seen questions rejected (fresh rule)", bbKcReuse.status === 400 && /fresh/.test(bbKcReuse.body.error ?? ""));
+const bbKcFresh = await call("recordBossResult", { token: tokenBb, week: 1, branch: "bugbounty", answers: bbAnswers(1, 16, 10) });
+check("Bug Bounty fresh retry passes 16/20 with boss XP", bbKcFresh.body.passed === true && bbKcFresh.body.score === 16 && bbKcFresh.body.xpAwarded === 150);
+const bbWeek2 = await call("setTopicDone", { token: tokenBb, topicId: "bb-w2t1", done: true });
+check("Bug Bounty Week 2 unlocks after Week 1 KC pass", bbWeek2.status === 200);
+const certBb = await call("getCertificates", { token: tokenBb });
+const bbWeek1Cert = certBb.body.certificates?.find((c: any) => c.certKey === "bb-week-1");
+check("Bug Bounty weekly certificate issued with random CSA-BBW1 ID",
+  /^CSA-BBW1-[0-9A-F]{16}$/.test(bbWeek1Cert?.certId ?? ""), JSON.stringify(bbWeek1Cert));
+check("Bug Bounty final + SOC certificates stay locked (branch isolation)",
+  certBb.body.certificates?.find((c: any) => c.certKey === "bb-final")?.certId === null
+  && certBb.body.certificates?.find((c: any) => c.certKey === "week-1")?.certId === null);
+const verifyBb = await call("verifyCertificate", { certId: bbWeek1Cert.certId });
+check("Bug Bounty certificate verifies publicly", verifyBb.body.valid === true && /Bug Bounty Week 1/.test(verifyBb.body.title ?? ""));
+const stateBb = await call("getState", { token: tokenBb });
+check("branch progress isolation: SOC 0 lessons, Bug Bounty 6 lessons / 1 KC / 1 lab",
+  stateBb.body.branches?.soc?.lessonsDone === 0 && stateBb.body.branches?.soc?.kcPassed === 0
+  && stateBb.body.branches?.bugBounty?.lessonsDone === 6 && stateBb.body.branches?.bugBounty?.kcPassed === 1
+  && stateBb.body.branches?.bugBounty?.labsDone === 1, JSON.stringify(stateBb.body.branches));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
