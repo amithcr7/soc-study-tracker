@@ -3,7 +3,7 @@
 # DATABASE_URL in the Render dashboard (sync: false = never committed).
 services:
   - type: web
-    name: soc-study-tracker
+    name: cyber-sec-academy
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

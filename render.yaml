@@ -1,13 +1,13 @@
 # Render Blueprint — deployable full-stack Cyber Sec Academy (formerly SOCShield Academy, briefly CyberShield Academy) lives in deploy/.
-# NOTE: service name below is the LIVE service/URL (socshield-academy.onrender.com).
-# Renaming it here does NOT rename the URL; cybersec-academy.onrender.com is
-# already taken by another app, so a new service named cyber-sec-academy is
-# needed for cyber-sec-academy.onrender.com. Do not change `name:` until that
-# new service exists and is verified, or Blueprint sync may create a duplicate.
+# Service name below matches the LIVE service/URL
+# (https://cyber-sec-academy.onrender.com), created 2026-12-28 with the same
+# Neon database as the former socshield-academy service. Keep `name:` as
+# cyber-sec-academy so Blueprint sync targets this service and does not
+# recreate the old one. (cybersec-academy.onrender.com was already taken.)
 # Database: Neon free Postgres. Set DATABASE_URL in the Render dashboard.
 services:
   - type: web
-    name: socshield-academy
+    name: cyber-sec-academy
     runtime: docker
     plan: free
     region: singapore

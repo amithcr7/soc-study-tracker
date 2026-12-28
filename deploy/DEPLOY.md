@@ -57,9 +57,9 @@ The repo can be **private** — Render connects to private repos fine.
    Database ready (schema checked).
    Cyber Sec Academy listening on http://0.0.0.0:10000
    ```
-6. Your site is live at **`https://soc-study-tracker.onrender.com`**
+6. Your site is live at **`https://cyber-sec-academy.onrender.com`**
    (if that name is taken, Render adds a suffix, e.g.
-   `soc-study-tracker-xxxx.onrender.com` — the exact URL is at the top of
+   `cyber-sec-academy-xxxx.onrender.com` — the exact URL is at the top of
    the service page). Open it, register your account, save your recovery
    code, and start Week 1. 🎉
 
@@ -125,9 +125,9 @@ Brevo's free plan sends 300 emails/day — far more than password resets need.
    Brevo emails you a confirmation link — click it. This exact address
    becomes `BREVO_SENDER_EMAIL`.
 3. **Create an API key:** Brevo dashboard → your profile menu → **SMTP &
-   API → API Keys → Generate a new API key**. Name it `socshield-academy`
+   API → API Keys → Generate a new API key**. Name it `cyber-sec-academy`
    and copy the key (shown once). This becomes `BREVO_API_KEY`.
-4. **Paste both into Render:** Render dashboard → your `socshield-academy`
+4. **Paste both into Render:** Render dashboard → your `cyber-sec-academy`
    service → **Environment** → **Edit** → add:
    - `BREVO_API_KEY` = the key from step 3
    - `BREVO_SENDER_EMAIL` = the verified sender email from step 2
@@ -158,7 +158,7 @@ falls back to the offline tutor automatically — nothing breaks.
 1. Go to **https://aistudio.google.com** → sign in with a Google account.
 2. Click **Get API key** → **Create API key** → copy the key.
 3. **Paste it into Render only:** Render dashboard → your
-   `socshield-academy` service → **Environment** → **Edit** → add:
+   `cyber-sec-academy` service → **Environment** → **Edit** → add:
    - `GEMINI_API_KEY` = the key from step 2
    - `GEMINI_MODEL` = `gemini-3.8-flash` (optional; change later if Google
      releases a newer flash model)

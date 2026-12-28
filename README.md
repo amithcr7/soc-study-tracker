@@ -1,6 +1,6 @@
 # Cyber Sec Academy
 
-Formerly SOCShield Academy, briefly CyberShield Academy (renamed 2026-12-28). Live URL is still socshield-academy.onrender.com and the GitHub repo name is unchanged for now, so existing links and certificate verification keep working; cybersec-academy.onrender.com is already taken by another app, so a move to cyber-sec-academy.onrender.com is planned instead (new Render service, same database).
+Formerly SOCShield Academy, briefly CyberShield Academy (renamed 2026-12-28). Live URL is https://cyber-sec-academy.onrender.com (new Render service `cyber-sec-academy`, same Neon database, so accounts/progress/certificates carry over; cybersec-academy.onrender.com was already taken by another app). The GitHub repo name is unchanged for now. The former socshield-academy.onrender.com service is kept only until the new URL is fully checked.
 
 A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
 3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.
