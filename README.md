@@ -1,4 +1,6 @@
-# SOCShield Academy
+# CyberShield Academy
+
+Formerly SOCShield Academy (renamed 2026-12-28). Live URL and GitHub repo name are unchanged for now, so existing links and certificate verification keep working.
 
 A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
 3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.

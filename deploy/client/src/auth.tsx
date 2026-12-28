@@ -59,11 +59,11 @@ export function RecoveryCodePanel(props: {
   const [saved, setSaved] = useState(false);
   const [copyMsg, setCopyMsg] = useState("");
   const download = () => {
-    const text = `SOCShield Academy — my recovery code\n\n${props.code}\n\nKeep this file safe. If you forget your password, use this code on the Forgot password page (or ask for a code by email). The recovery code works only one time; after a reset you get a new code.\n`;
+    const text = `CyberShield Academy — my recovery code\n\n${props.code}\n\nKeep this file safe. If you forget your password, use this code on the Forgot password page (or ask for a code by email). The recovery code works only one time; after a reset you get a new code.\n`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "socshield-recovery-code.txt";
+    a.download = "cybershield-recovery-code.txt";
     a.click();
     URL.revokeObjectURL(url);
     setCopyMsg("Downloaded ✓ Keep the file somewhere safe, like your notes app or a pen drive.");

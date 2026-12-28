@@ -193,7 +193,7 @@ export function ProHackathonTab(props: { token: string; name: string; onNotice: 
       <section className="mt-4">
         <div className="rounded-3xl bg-gradient-to-br from-[#1a0533] via-[#312e81] to-[#7c2d12] p-6 text-white ring-1 ring-fuchsia-400/50">
           <p className="text-4xl" aria-hidden="true">{result?.myRank === 1 ? "🏆" : "🏁"}</p>
-          <p className="mt-1 font-mono text-[11px] tracking-[0.25em] text-fuchsia-200 uppercase">SOCShield Academy · Pro Hackathon</p>
+          <p className="mt-1 font-mono text-[11px] tracking-[0.25em] text-fuchsia-200 uppercase">CyberShield Academy · Pro Hackathon</p>
           <h2 className="mt-2 text-2xl font-bold">{props.name} — Grade {grade}</h2>
           <p className="mt-2 text-lg">Score <b>{serverScore ?? total}/1000</b> · Time <b>{fmt(elapsed)}</b> of {duration} min target</p>
           {result && <p className="mt-1 text-sm text-white/85">Rank <b>#{result.myRank}</b> of {result.totalPlayers} · Best <b>{result.bestScore}/1000</b>
@@ -209,7 +209,7 @@ export function ProHackathonTab(props: { token: string; name: string; onNotice: 
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={start} className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">↻ Play again</button>
           <button type="button" onClick={() => {
-              const t = `🏆 SOCShield Academy Pro Hackathon: I scored ${serverScore ?? total}/1000 (Grade ${grade}) in the 3-phase SOC loop${result ? `, rank #${result.myRank}` : ""}!`;
+              const t = `🏆 CyberShield Academy Pro Hackathon: I scored ${serverScore ?? total}/1000 (Grade ${grade}) in the 3-phase SOC loop${result ? `, rank #${result.myRank}` : ""}!`;
               void navigator.clipboard?.writeText(t).then(() => props.onNotice("Result copied — paste it anywhere to share."), () => props.onNotice(t));
             }} className="min-h-12 rounded-full px-5 py-3 font-semibold ring-1 ring-[var(--border)]">📋 Copy result</button>
           <button type="button" onClick={() => setScreen("home")} className="min-h-12 rounded-full px-5 py-3 font-semibold ring-1 ring-[var(--border)]">Leaderboard</button>

@@ -64,9 +64,9 @@ const health = await app(new Request("http://test/healthz"));
 check("GET /healthz ok", health.status === 200 && (await health.json()).ok === true);
 const home = await app(new Request("http://test/"));
 const homeText = await home.text();
-check("GET / serves built client", home.status === 200 && homeText.includes("SOCShield Academy"));
+check("GET / serves built client", home.status === 200 && homeText.includes("CyberShield Academy"));
 const spa = await app(new Request("http://test/some/deep/route"));
-check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("SOCShield Academy"));
+check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("CyberShield Academy"));
 const missingAsset = await app(new Request("http://test/assets/does-not-exist.js"));
 check("unknown asset returns 404, not index.html", missingAsset.status === 404);
 const missingPng = await app(new Request("http://test/nope.png"));
@@ -171,7 +171,7 @@ check("email code request generic ok", reqA.status === 200 && /If this email has
 check("Brevo API called with api-key header + sender", sentEmails.length === 1
   && sentEmails[0]?.url === "https://api.brevo.com/v3/smtp/email"
   && sentEmails[0]?.headers["api-key"] === "test-brevo-key-not-real"
-  && sentEmails[0]?.body.sender?.name === "SOCShield Academy"
+  && sentEmails[0]?.body.sender?.name === "CyberShield Academy"
   && sentEmails[0]?.body.sender?.email === "sender@example.com"
   && sentEmails[0]?.body.to?.[0]?.email === "amith@example.com");
 const emailCodeA = codeFromEmail(0);
@@ -235,7 +235,7 @@ await call("recordBossResult", { token: tokenRewards, week: 2, answers: bossAnsw
 const certs1 = await call("getCertificates", { token: tokenRewards });
 const week1Cert = certs1.body.certificates?.find((c: any) => c.certKey === "week-2");
 check("week-2 certificate issued after lessons + 18/20, random ID", typeof week1Cert?.certId === "string"
-  && /^SSA-W2-[0-9A-F]{16}$/.test(week1Cert.certId) && week1Cert.score === 90, JSON.stringify(week1Cert));
+  && /^CSA-W2-[0-9A-F]{16}$/.test(week1Cert.certId) && week1Cert.score === 90, JSON.stringify(week1Cert));
 check("final certificate still locked", certs1.body.certificates?.find((c: any) => c.certKey === "final")?.certId === null);
 const certs2 = await call("getCertificates", { token: tokenRewards });
 check("certificate issue idempotent (same ID + date)",
@@ -546,7 +546,7 @@ const kcFresh = await call("recordBossResult", { token: tokenForge, week: 1, ans
 check("fresh-question retry can pass 16/20", kcFresh.body.passed === true && kcFresh.body.score === 16 && kcFresh.body.xpAwarded === 150);
 const certForge = await call("getCertificates", { token: tokenForge });
 const forgeWeek1 = certForge.body.certificates?.find((c: any) => c.certKey === "week-1");
-check("certificate only after real lessons + KC pass", /^SSA-W1-[0-9A-F]{16}$/.test(forgeWeek1?.certId ?? "")
+check("certificate only after real lessons + KC pass", /^CSA-W1-[0-9A-F]{16}$/.test(forgeWeek1?.certId ?? "")
   && certForge.body.certificates?.find((c: any) => c.certKey === "week-2")?.certId === null);
 // Old-format certificate (pre-fix) still verifies from its stored ID.
 const forgeState = await call("getState", { token: tokenForge });

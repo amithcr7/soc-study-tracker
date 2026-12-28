@@ -79,7 +79,7 @@ type State = ApiResponse<typeof api, "getState">;
 type Tab = "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
-  { key: "course", label: "Course", desc: "All 99 lessons, week by week", glyph: "📚" },
+  { key: "course", label: "Course", desc: "SOC branch — all 99 lessons, week by week", glyph: "📚" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
@@ -782,11 +782,11 @@ export function App() {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button
               type="button"
-              aria-label="SOCShield Academy — go to course home"
+              aria-label="CyberShield Academy — go to course home"
               onClick={() => goTab("course")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
-              <BrandLockup subtitle="Become a SOC Analyst" nameClassName="text-[14px] min-[430px]:text-[17px]" subtitleClassName="hidden min-[430px]:block" />
+              <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" nameClassName="text-[14px] min-[430px]:text-[17px]" subtitleClassName="hidden min-[430px]:block" />
             </button>
 
 
@@ -898,6 +898,12 @@ export function App() {
                   <p className="mt-1 text-sm text-[var(--dim)]">
                     🎯 Daily quest: {quest.title} — {questCompleted ? "✅ complete (+75 XP)" : `${questProg}/${quest.target} ${quest.unit}`}
                   </p>
+                </div>
+                <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
+                  <p className="font-bold">🌿 Cyber Security branches</p>
+                  <p className="mt-1">🛡️ <b>Branch 1 · SOC</b> — live now: the 14-week SOC Analyst course.</p>
+                  <p className="mt-1 text-[var(--dim)]">🐞 <b>Branch 2 · Bug Bounty</b> — coming soon.</p>
+                  <p className="mt-1 text-[var(--dim)]">✨ More branches coming soon.</p>
                 </div>
                 <ul className="mt-2 divide-y divide-[var(--border)]">
                   {NAV.map((item) => (
@@ -1521,10 +1527,13 @@ export function App() {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
-          <BrandLockup subtitle="Become a SOC Analyst" />
+          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
           <p className="mt-2 text-sm text-[var(--dim)]">
             {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · {WEEKS.length} boss fights · daily
             quests · XP levels · Foundation → Core → Advanced · study 1, 2 or 3+ hours a day — your choice
+          </p>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            🌿 Cyber Security branches: 🛡️ Branch 1 · SOC (live — this course) · 🐞 Branch 2 · Bug Bounty (coming soon) · ✨ more branches coming soon
           </p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             {NAV.map((item) => (
@@ -3297,9 +3306,9 @@ function LoggedOutShell(props: {
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
         <div className="pt-safe">
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
-            <button type="button" aria-label="SOCShield Academy — course preview home"
+            <button type="button" aria-label="CyberShield Academy — course preview home"
               onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
-              <BrandLockup subtitle="Become a SOC Analyst" />
+              <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Login to your account" onClick={() => props.onAuthView("login")}
@@ -3329,7 +3338,13 @@ function LoggedOutShell(props: {
                   <p className="rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
                     🔒 Lessons need a free account, so your progress is saved only for you.
                   </p>
-                  <ul className="mt-2 divide-y divide-[var(--border)]">
+                  <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
+                  <p className="font-bold">🌿 Cyber Security branches</p>
+                  <p className="mt-1">🛡️ <b>Branch 1 · SOC</b> — live now: the 14-week SOC Analyst course.</p>
+                  <p className="mt-1 text-[var(--dim)]">🐞 <b>Branch 2 · Bug Bounty</b> — coming soon.</p>
+                  <p className="mt-1 text-[var(--dim)]">✨ More branches coming soon.</p>
+                </div>
+                <ul className="mt-2 divide-y divide-[var(--border)]">
                     {NAV.map((item) => {
                       const current = item.key === "course" && !props.authView;
                       return (
@@ -3489,7 +3504,7 @@ function LoggedOutShell(props: {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
-          <BrandLockup subtitle="Become a SOC Analyst" />
+          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
           <p className="mt-2 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>

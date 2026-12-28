@@ -159,21 +159,21 @@ async function sendResetEmail(toEmail: string, code: string): Promise<void> {
       method: "POST",
       headers: { "api-key": cfg.apiKey, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        sender: { name: "SOCShield Academy", email: cfg.senderEmail },
+        sender: { name: "CyberShield Academy", email: cfg.senderEmail },
         to: [{ email: toEmail }],
-        subject: "Your SOCShield Academy password reset code",
+        subject: "Your CyberShield Academy password reset code",
         textContent:
-          `Hello,\n\nYour SOCShield Academy password reset code is: ${code}\n\n` +
+          `Hello,\n\nYour CyberShield Academy password reset code is: ${code}\n\n` +
           "Type this code on the Forgot password page to make a new password. " +
           "The code works for 15 minutes and only one time.\n\n" +
-          "If you did not ask for this code, ignore this email. Your password stays the same.\n\n— SOCShield Academy",
+          "If you did not ask for this code, ignore this email. Your password stays the same.\n\n— CyberShield Academy",
         htmlContent:
-          `<p>Hello,</p><p>Your SOCShield Academy password reset code is:</p>` +
+          `<p>Hello,</p><p>Your CyberShield Academy password reset code is:</p>` +
           `<p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>` +
           `<p>Type this code on the Forgot password page to make a new password. ` +
           `The code works for 15 minutes and only one time.</p>` +
           `<p>If you did not ask for this code, ignore this email. Your password stays the same.</p>` +
-          `<p>— SOCShield Academy</p>`,
+          `<p>— CyberShield Academy</p>`,
       }),
     });
   } catch {
@@ -447,7 +447,7 @@ async function certDefsFor(db: Db, userId: number): Promise<CertDef[]> {
    issued before this change keep their old stored ID and still verify. */
 function newCertId(certKey: string): string {
   const tag = certKey === "final" ? "FINAL" : certKey.replace("week-", "W").replace("level-", "LV-").toUpperCase();
-  return `SSA-${tag}-${toHex(crypto.getRandomValues(new Uint8Array(8))).toUpperCase()}`;
+  return `CSA-${tag}-${toHex(crypto.getRandomValues(new Uint8Array(8))).toUpperCase()}`;
 }
 function istToday(): string {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
