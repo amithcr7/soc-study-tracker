@@ -1,119 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { MISSIONS } from "./missions";
-import { bossQuestions } from "./boss";
 import { AvatarBadge } from "./rewards";
 import { MasterBadge } from "./master-badge";
 import { ProHackathonTab } from "./pro-hackathon";
 
 /* Hackathon Challenge: one timed run every week (resets Monday, India time).
-   20 challenges = 8 SOC mission decisions + 8 quiz questions (Knowledge
-   Check banks) + 4 terminal/log questions. Score /1000, grade S/A/B/C,
-   weekly leaderboard, XP once per week. Same run for everyone each week
-   (seeded by the week), so the leaderboard is fair. */
-
-interface Challenge {
-  kind: string;
-  glyph: string;
-  context?: string;
-  logs?: string[];
-  q: string;
-  options: string[];
-  correct: number;
-  hint: string;
-  why: string;
-}
-
-function seedFrom(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-function rng(seed: number) {
-  let s = seed || 1;
-  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-}
-function shuffle<T>(arr: T[], rand: () => number): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j] as T, a[i] as T];
-  }
-  return a;
-}
-
-const LOG_QUESTIONS: Omit<Challenge, "kind" | "glyph">[] = [
-  { logs: ["$ grep 'Failed password' auth.log | wc -l", "1843", "$ grep 'Accepted password' auth.log | tail -1", "Accepted password for root from 91.240.118.5"],
-    q: "What does this terminal output tell you?",
-    options: ["Normal day", "Brute force worked — root login from strange IP", "Disk is full"], correct: 1,
-    hint: "Many failures, then root success from outside.",
-    why: "1,843 failures + root accepted from a foreign IP = successful brute force." },
-  { logs: ["PS> Get-WinEvent -FilterHashtable @{Id=4720} | Select TimeCreated,Message", "03:12  A user account was created: backup-admin"],
-    q: "Event 4720 at 3 AM creating 'backup-admin' means?",
-    options: ["Windows update", "Possible backdoor account — investigate now", "Printer added"], correct: 1,
-    hint: "4720 = new user created.",
-    why: "New admin-like user at 3 AM is classic persistence." },
-  { logs: ["index=main sourcetype=firewall action=blocked", "| stats count by src_ip | sort -count | head 3", "185.220.14.9   5210", "10.0.0.15        42"],
-    q: "In this Splunk result, what stands out?",
-    options: ["Internal PC is the attacker", "One external IP blocked 5,210 times — scanning/attacking", "Nothing"], correct: 1,
-    hint: "Compare the counts.",
-    why: "One outside IP with thousands of blocks is probing your firewall." },
-  { logs: ["$ ss -tulpn | grep 4444", "tcp LISTEN 0 128 0.0.0.0:4444 users:((\"update.exe\",pid=3312))"],
-    q: "A strange program listening on port 4444 is…",
-    options: ["Normal web server", "Possible reverse shell / malware listener", "DNS server"], correct: 1,
-    hint: "4444 is a famous hacker-tool port.",
-    why: "Unknown binary listening on 4444 = investigate as malware/C2." },
-  { logs: ["SecurityEvent | where EventID == 4625 | summarize count() by Account", "admin  912", "priya     3", "guest     1"],
-    q: "This KQL result shows…",
-    options: ["Priya is the target", "Admin account under brute-force attack", "All normal"], correct: 1,
-    hint: "4625 = failed login. Who has 912?",
-    why: "912 failed logins for admin vs single digits for others = targeted attack." },
-  { logs: ["$ ps aux | grep -i miner", "www-data  2214  98% CPU  ./xmrig -o pool.mining.example"],
-    q: "What is running here?",
-    options: ["Backup job", "Crypto miner malware eating CPU", "Web server"], correct: 1,
-    hint: "xmrig + mining pool + 98% CPU.",
-    why: "xmrig is a crypto miner. Someone is mining on your server." },
-  { logs: ["$ last -5", "root  pts/0  91.240.118.5  Tue 03:14  still logged in", "amith pts/1  10.0.0.15     Mon 18:02 - 19:40"],
-    q: "Most urgent thing in this output?",
-    options: ["Amith worked late", "Root is logged in NOW from a foreign IP", "Nothing"], correct: 1,
-    hint: "'still logged in' + foreign IP + root.",
-    why: "Active root session from abroad = contain immediately." },
-  { logs: ["DNS query: aGVsbG8gd29ybGQ.evil.example TXT", "214 queries/hour from PC-DEV-11, long random subdomains"],
-    q: "Long random DNS subdomains, many per hour, suggests…",
-    options: ["Normal browsing", "DNS tunnelling — data hidden inside DNS queries", "Slow internet"], correct: 1,
-    hint: "Data can hide in subdomain names.",
-    why: "Encoded-looking subdomains at volume = DNS exfiltration/tunnelling." },
-];
-
-export function buildRun(weekKey: string): Challenge[] {
-  const rand = rng(seedFrom(`hackathon:${weekKey}`));
-  const missionChallenges: Challenge[] = MISSIONS.map((m) => {
-    const step = m.steps[Math.floor(rand() * m.steps.length)] ?? m.steps[0];
-    return {
-      kind: "SOC Mission", glyph: m.glyph,
-      context: `${m.title} — ${m.story}`, logs: m.logs,
-      q: step?.q ?? "", options: step?.options ?? [], correct: step?.correct ?? 0,
-      hint: step?.hint ?? "", why: step?.why ?? "",
-    };
-  });
-  const quizChallenges: Challenge[] = [];
-  const usedWeeks = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], rand).slice(0, 8);
-  for (const week of usedWeeks) {
-    const qs = bossQuestions(week, seedFrom(weekKey) + week);
-    const q = qs[Math.floor(rand() * qs.length)];
-    if (q) quizChallenges.push({
-      kind: q.part === "theory" ? "Quiz · Theory" : "Quiz · Practical",
-      glyph: q.part === "theory" ? "❓" : "🧪",
-      context: `Week ${week} Knowledge Check question`,
-      q: q.q, options: q.options, correct: q.answer, hint: q.hint, why: q.why,
-    });
-  }
-  const logChallenges: Challenge[] = shuffle(LOG_QUESTIONS, rand).slice(0, 4)
-    .map((l) => ({ ...l, kind: "Terminal / Logs", glyph: "💻" }));
-  return shuffle([...missionChallenges, ...quizChallenges, ...logChallenges], rand);
-}
-
+   Run building lives in hackathon-data.ts so the server grades the same run. */
+import { buildRun, type HackathonChallenge as Challenge } from "./hackathon-data";
+export { buildRun };
 const gradeOf = (score: number) => (score >= 900 ? "S" : score >= 750 ? "A" : score >= 600 ? "B" : "C");
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.abs(s) % 60).padStart(2, "0")}`;
 
@@ -150,6 +45,8 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<{ grade: string; xpAwarded: number; myRank: number; totalPlayers: number; bestScore: number; firstThisWeek: boolean } | null>(null);
   const submittedRef = useRef(false);
+  const picksRef = useRef<number[][]>([]);
+  const weekKeyRef = useRef<string>("");
 
   useEffect(() => {
     if (phase !== "play" || paused) return;
@@ -160,6 +57,8 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
   const board = useMemo(() => q.data?.leaderboard ?? [], [q.data]);
 
   const start = () => {
+    weekKeyRef.current = q.data?.weekKey ?? "";
+    picksRef.current = [];
     setRun(buildRun(q.data?.weekKey ?? "week"));
     setIdx(0); setWrongs(0); setTotalWrongs(0); setScore(0);
     setFeedback(null); setDisabledOpts(new Set()); setShowHint(false);
@@ -169,12 +68,14 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
     window.scrollTo({ top: 0 });
   };
 
-  const finish = async (finalScore: number) => {
+  const finish = async () => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setPhase("result");
     try {
-      const res = await api.submitHackathon({ token: props.token, score: finalScore, timeSeconds: elapsed });
+      // Server rebuilds this week's run and grades the picks.
+      const res = await api.submitHackathon({ token: props.token, weekKey: weekKeyRef.current || undefined, picks: picksRef.current, timeSeconds: elapsed });
+      setScore(res.score);
       setResult(res);
       if (res.xpAwarded > 0) props.onNotice(`🏁 Hackathon finished! Grade ${res.grade} · +${res.xpAwarded} XP · Rank #${res.myRank} this week`);
       await queryClient.invalidateQueries({ queryKey: ["hackathon"] });
@@ -187,6 +88,7 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
   const pick = (i: number) => {
     const c = run[idx];
     if (!c || feedback?.ok || paused) return;
+    (picksRef.current[idx] ??= []).push(i);
     if (i === c.correct) {
       const pts = wrongs === 0 ? 50 : wrongs === 1 ? 30 : 15;
       setScore((s) => s + pts);
@@ -199,7 +101,7 @@ function WeeklyHackathonTab(props: { token: string; name: string; onNotice: (m: 
   };
 
   const next = () => {
-    if (idx + 1 >= run.length) { void finish(score); return; }
+    if (idx + 1 >= run.length) { void finish(); return; }
     setIdx(idx + 1); setWrongs(0); setFeedback(null); setDisabledOpts(new Set()); setShowHint(false);
   };
 

@@ -1349,7 +1349,7 @@ export function TerminalsTab(props: {
   kind: TerminalKind;
   onKindChange: (kind: TerminalKind) => void;
   doneIds: Set<string>;
-  onMissionDone: (missionId: string) => void;
+  onMissionDone: (missionId: string, proof?: { command?: string; answer?: string }) => void;
 }) {
   const { kind } = props;
   const [localDone, setLocalDone] = useState<Set<string>>(new Set());
@@ -1386,11 +1386,17 @@ export function TerminalsTab(props: {
   const selected = missions.find((m) => m.id === selectedId[kind]) ?? missions[0];
   const doneCount = MISSIONS.filter((m) => done.has(m.id)).length;
 
-  const loginUser = (props.userName ?? "amith").trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "amith";
+  const loginUser = (props.userName ?? "learner").trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "learner";
   const displayUser = loginUser.charAt(0).toUpperCase() + loginUser.slice(1);
+  /* The simulated machines use a canonical internal user; every visible
+     string is templated to the logged-in learner, so nobody else sees the
+     site owner's name in their terminal, logs, or missions. */
+  const personalize = (text: string) =>
+    text.replace(/\bAmith\b/g, displayUser).replace(/\bamith\b/g, loginUser);
+  const personalizeLines = (lines: OutLine[]) => lines.map((l) => ({ ...l, text: personalize(l.text) }));
   const prompt =
     kind === "linux"
-      ? `${loginUser}@soc-lab:${linuxState.cwd === "/home/amith" ? "~" : linuxState.cwd}$`
+      ? `${loginUser}@soc-lab:${linuxState.cwd === "/home/amith" ? "~" : personalize(linuxState.cwd)}$`
       : kind === "windows"
         ? `PS C:\\Users\\${displayUser}>`
         : siemMode === "spl"
@@ -1402,10 +1408,10 @@ export function TerminalsTab(props: {
     if (el) el.scrollTop = el.scrollHeight;
   }, [screen, kind]);
 
-  const completeMission = (mission: Mission) => {
+  const completeMission = (mission: Mission, proof?: { command?: string; answer?: string }) => {
     if (done.has(mission.id)) return;
     setLocalDone((prev) => new Set(prev).add(mission.id));
-    props.onMissionDone(mission.id);
+    props.onMissionDone(mission.id, proof);
     setLastDone(mission);
     setFeedback("");
   };
@@ -1418,30 +1424,35 @@ export function TerminalsTab(props: {
     setHistoryIdx(null);
     setInput("");
 
+    // Accept the learner's own home path as the canonical internal one.
+    const canonicalCmd = cmd
+      .replace(new RegExp(`/home/${loginUser}(?=/|\\s|$)`, "g"), "/home/amith")
+      .replace(new RegExp(`C:\\\\Users\\\\${displayUser}`, "gi"), "C:\\Users\\Amith");
     let resultLines: OutLine[];
     let clear = false;
     if (kind === "linux") {
-      const r = runLinux(linuxState, cmd, hist);
+      const r = runLinux(linuxState, canonicalCmd, hist);
       resultLines = r.lines;
       clear = r.clear;
       setLinuxState(r.state);
     } else if (kind === "windows") {
-      const r = runWindows(cmd, hist);
+      const r = runWindows(canonicalCmd, hist);
       resultLines = r.lines;
       clear = r.clear;
     } else {
-      const r = runSiem(cmd);
+      const r = runSiem(canonicalCmd);
       resultLines = r.lines;
       clear = r.clear;
       if (!clear && norm(cmd) !== "help" && norm(cmd) !== "fields") setSiemMode(r.mode);
     }
 
+    resultLines = personalizeLines(resultLines);
     const outputText = resultLines.map((l) => l.text).join("\n");
     setLastRun((prev) => ({ ...prev, [kind]: { cmd, output: outputText } }));
     setScreen((prev) => ({
       ...prev,
       [kind]: clear
-        ? WELCOME[kind]
+        ? personalizeLines(WELCOME[kind])
         : [...prev[kind], { text: `${prompt} ${cmd}`, tone: "cmd" as const }, ...resultLines],
     }));
 
@@ -1449,7 +1460,7 @@ export function TerminalsTab(props: {
     const solved = missions.filter((m) => !done.has(m.id) && m.check?.(cmd, outputText));
     if (solved.length > 0) {
       const first = solved[0];
-      solved.forEach(completeMission);
+      solved.forEach((m) => completeMission(m, { command: canonicalCmd }));
       if (first) {
         setScreen((prev) => ({
           ...prev,
@@ -1480,7 +1491,7 @@ export function TerminalsTab(props: {
       const given = norm(answer).replace(/\s/g, "");
       const correct = selected.answer.some((a) => norm(a).replace(/\s/g, "") === given);
       if (correct) {
-        completeMission(selected);
+        completeMission(selected, { answer: answer.trim() });
         setScreen((prev) => ({
           ...prev,
           [kind]: [...prev[kind], okLine(`🎉 Correct answer — mission complete: ${selected.title}`)],
@@ -1492,7 +1503,7 @@ export function TerminalsTab(props: {
     }
     const last = lastRun[kind];
     if (last && selected.check?.(last.cmd, last.output)) {
-      completeMission(selected);
+      completeMission(selected, { command: last.cmd });
     } else {
       setFeedback("Not yet — type the command in the terminal below and press Run. Use the hint if you get stuck, mistakes are free here 🙂");
     }
@@ -1507,7 +1518,7 @@ export function TerminalsTab(props: {
   };
 
   const resetTerminal = () => {
-    setScreen((prev) => ({ ...prev, [kind]: WELCOME[kind] }));
+    setScreen((prev) => ({ ...prev, [kind]: personalizeLines(WELCOME[kind]) }));
     if (kind === "linux") setLinuxState({ cwd: "/home/amith", fs: initialFs() });
     setFeedback("");
   };
@@ -1668,8 +1679,8 @@ export function TerminalsTab(props: {
               Mission {missions.findIndex((m) => m.id === selected.id) + 1} of {missions.length}
               {done.has(selected.id) ? " · ✓ completed" : ""}
             </p>
-            <h3 className="mt-1 text-lg font-bold">{selected.title}</h3>
-            <p className="mt-1 text-[15px] leading-relaxed">{selected.goal}</p>
+            <h3 className="mt-1 text-lg font-bold">{personalize(selected.title)}</h3>
+            <p className="mt-1 text-[15px] leading-relaxed">{personalize(selected.goal)}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {!showHint && (
                 <button
@@ -1693,7 +1704,7 @@ export function TerminalsTab(props: {
             {showHint && (
               <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-4 py-3 text-[15px] leading-relaxed">
                 <span className="font-semibold text-[var(--amber)]">Hint: </span>
-                {selected.hint}
+                {personalize(selected.hint)}
               </p>
             )}
             {selected.answer && !done.has(selected.id) && (
@@ -1720,7 +1731,7 @@ export function TerminalsTab(props: {
             {done.has(selected.id) && (
               <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-4 py-3 text-[15px] leading-relaxed">
                 <span className="font-semibold text-[var(--green)]">What you learned: </span>
-                {selected.explain}
+                {personalize(selected.explain)}
               </p>
             )}
           </div>
@@ -1770,7 +1781,7 @@ export function TerminalsTab(props: {
         >
           {screen[kind].map((line, i) => (
             <p key={i} className={`whitespace-pre-wrap break-words ${toneClass(line.tone)}`}>
-              {line.text || " "}
+              {personalize(line.text) || " "}
             </p>
           ))}
         </div>
@@ -1840,7 +1851,7 @@ export function TerminalsTab(props: {
           <p className="text-lg font-bold">🎉 Mission complete: {lastDone.title}</p>
           <p className="mt-2 text-[15px] leading-relaxed">
             <span className="font-semibold text-[var(--green)]">What the command did: </span>
-            {lastDone.explain}
+            {personalize(lastDone.explain)}
           </p>
           <button
             type="button"

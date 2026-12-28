@@ -1,6 +1,6 @@
 // Gamification layer: XP + levels, daily quest, boss quiz, celebrations.
 // All words simple English first. XP/quest/boss results persist server-side.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BOSS_NAMES, BOSS_PASS_SCORE } from "./boss";
 import { BANK_TOTAL, drawBossQuestions } from "./boss-bank";
 
@@ -81,64 +81,8 @@ export function istDateKeyOfIso(iso: string): string {
 
 /* ------------------------------- daily quest ------------------------------ */
 
-export interface QuestDef {
-  id: string;
-  title: string;
-  simple: string;
-  glyph: string;
-  target: number;
-  unit: string;
-  goLabel: string;
-  goTab: "course" | "practice" | "terminal" | "today";
-}
-
-export const QUESTS: QuestDef[] = [
-  { id: "lesson-1", title: "Finish 1 lesson", simple: "Open your current lesson, learn it, do the lab, mark it complete.", glyph: "📚", target: 1, unit: "lesson", goLabel: "Go to lessons", goTab: "course" },
-  { id: "mission-1", title: "Complete 1 terminal mission", simple: "Type real commands in the built-in terminal and finish one mission.", glyph: "⌨️", target: 1, unit: "mission", goLabel: "Open terminals", goTab: "terminal" },
-  { id: "study-60", title: "Study 60 minutes today", simple: "Log 60 minutes of study today — learn, lab or revise, any mix.", glyph: "⏱️", target: 60, unit: "minutes", goLabel: "Open today's plan", goTab: "today" },
-  { id: "quiz-8", title: "Answer 8 quiz questions correctly", simple: "Play Quiz mode in Practice. Each correct answer counts.", glyph: "❓", target: 8, unit: "correct answers", goLabel: "Play the quiz", goTab: "practice" },
-  { id: "game-1", title: "Finish 1 practice game", simple: "Triage simulator, Match the Port, or know a full flashcard deck.", glyph: "🎮", target: 1, unit: "game", goLabel: "Open practice", goTab: "practice" },
-  { id: "revise-30", title: "Revise for 30 minutes", simple: "Log a 30-minute Revise block today. Old lessons, strong memory.", glyph: "🔁", target: 30, unit: "revise minutes", goLabel: "Open today's plan", goTab: "today" },
-  { id: "xp-100", title: "Earn 100 XP today", simple: "Lessons, missions, quiz answers, games — any XP counts.", glyph: "⭐", target: 100, unit: "XP", goLabel: "Go to lessons", goTab: "course" },
-];
-
-export function questForDate(dateKey: string): QuestDef {
-  const [y = 2026, m = 1, d = 1] = dateKey.split("-").map(Number);
-  const dayNumber = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
-  return QUESTS[((dayNumber % QUESTS.length) + QUESTS.length) % QUESTS.length] as QuestDef;
-}
-
-export interface QuestActivity {
-  lessonsToday: number;
-  missionsToday: number;
-  minutesToday: number;
-  reviseMinutesToday: number;
-  quizCorrectToday: number;
-  gamesToday: number;
-  xpToday: number;
-  courseComplete: boolean;
-}
-
-export function questProgress(quest: QuestDef, a: QuestActivity): number {
-  switch (quest.id) {
-    case "lesson-1":
-      return a.courseComplete ? quest.target : Math.min(a.lessonsToday, quest.target);
-    case "mission-1":
-      return Math.min(a.missionsToday, quest.target);
-    case "study-60":
-      return Math.min(a.minutesToday, quest.target);
-    case "quiz-8":
-      return Math.min(a.quizCorrectToday, quest.target);
-    case "game-1":
-      return Math.min(a.gamesToday, quest.target);
-    case "revise-30":
-      return Math.min(a.reviseMinutesToday, quest.target);
-    case "xp-100":
-      return Math.min(a.xpToday, quest.target);
-    default:
-      return 0;
-  }
-}
+export { QUESTS, questForDate, questProgress, type QuestDef, type QuestActivity } from "./quests";
+import { type QuestDef } from "./quests";
 
 /* ------------------------------ XP bar / pill ----------------------------- */
 
@@ -373,8 +317,7 @@ export function BossQuiz(props: {
   alreadyPassed: boolean;
   /** question id -> ISO time attended (server-persisted, this week) */
   seenAt: Map<string, string>;
-  onMarkSeen: (questionIds: string[]) => void;
-  onFinish: (score: number) => Promise<BossFinishResult>;
+  onFinish: (answers: { questionId: string; choice: string }[]) => Promise<BossFinishResult>;
   onBack: () => void;
   onNextWeek?: () => void;
 }) {
@@ -391,17 +334,13 @@ export function BossQuiz(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.week, attempt]);
   const questions = draw.questions;
-  const markedAttempt = useRef(0);
-  useEffect(() => {
-    if (markedAttempt.current === attempt || questions.length === 0) return;
-    markedAttempt.current = attempt;
-    props.onMarkSeen(questions.map((q) => q.id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, questions]);
+  // Questions are marked seen by the server when the attempt is submitted
+  // (not at draw time), so an abandoned attempt does not burn fresh ones.
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState<{ questionId: string; choice: string }[]>([]);
   const [wrongTopicIndices, setWrongTopicIndices] = useState<number[]>([]);
   const [theoryScore, setTheoryScore] = useState(0);
   const [practicalScore, setPracticalScore] = useState(0);
@@ -420,6 +359,7 @@ export function BossQuiz(props: {
   const pick = (i: number) => {
     if (picked !== null || !item) return;
     setPicked(i);
+    setAnswers((a) => [...a, { questionId: item.id, choice: item.options[i] ?? "" }]);
     if (i === item.answer) {
       setScore((s) => s + 1);
       if (item.part === "theory") setTheoryScore((s) => s + 1);
@@ -439,7 +379,7 @@ export function BossQuiz(props: {
     setPhase("saving");
     setSaveError("");
     try {
-      const r = await props.onFinish(score);
+      const r = await props.onFinish(answers);
       setResult(r);
       setPhase("done");
     } catch (e) {
@@ -461,6 +401,7 @@ export function BossQuiz(props: {
     setPicked(null);
     setShowHint(false);
     setScore(0);
+    setAnswers([]);
     setTheoryScore(0);
     setPracticalScore(0);
     setWrongTopicIndices([]);

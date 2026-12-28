@@ -10,6 +10,31 @@ import { join } from "node:path";
 import { createApp } from "../server/src/app";
 import { migrate, type Db } from "../server/src/db";
 import * as schema from "../server/src/schema";
+import { questionBank } from "../client/src/boss-bank";
+import { MISSIONS } from "../client/src/missions-data";
+import { buildRun } from "../client/src/hackathon-data";
+import { dailyQuestions } from "../client/src/daily-data";
+import { PRO_CHALLENGES, proChallengeFactor, runChecks } from "../client/src/pro-data";
+import { PRACTICE_QUIZ, TRIAGE } from "../client/src/practice-data";
+import { questForDate } from "../client/src/quests";
+
+/** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
+function bossAnswers(week: number, correctCount: number, offset = 0) {
+  const bank = questionBank(week);
+  const theory = bank.filter((q) => q.part === "theory").slice(offset, offset + 10);
+  const practical = bank.filter((q) => q.part === "practical").slice(offset, offset + 10);
+  return [...theory, ...practical].map((q, i) => ({
+    questionId: q.id,
+    choice: i < correctCount ? q.tuple[1] : "definitely wrong answer",
+  }));
+}
+const missionPicks = (id: string, wrongsPerStep: number[] = []) => {
+  const m = MISSIONS.find((x) => x.id === id);
+  return (m?.steps ?? []).map((st, i) => {
+    const wrongs = [0, 1, 2].filter((o) => o !== st.correct).slice(0, wrongsPerStep[i] ?? 0);
+    return [...wrongs, st.correct];
+  });
+};
 
 let passed = 0;
 let failed = 0;
@@ -42,6 +67,20 @@ const homeText = await home.text();
 check("GET / serves built client", home.status === 200 && homeText.includes("SOCShield Academy"));
 const spa = await app(new Request("http://test/some/deep/route"));
 check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("SOCShield Academy"));
+const missingAsset = await app(new Request("http://test/assets/does-not-exist.js"));
+check("unknown asset returns 404, not index.html", missingAsset.status === 404);
+const missingPng = await app(new Request("http://test/nope.png"));
+check("unknown file-extension path returns 404", missingPng.status === 404);
+check("security headers present", (home.headers.get("content-security-policy") ?? "").includes("youtube-nocookie")
+  && home.headers.get("x-content-type-options") === "nosniff"
+  && home.headers.get("x-frame-options") === "DENY");
+const robots = await app(new Request("http://test/robots.txt"));
+check("robots.txt sane", robots.status === 200 && (await robots.text()).includes("User-agent"));
+const huge = await app(new Request("http://test/api/actions", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ action: "getState", args: { token: "x".repeat(300000) } }),
+}));
+check("oversized request body rejected 413", huge.status === 413);
 
 // Register A
 const regA = await call("register", { name: "Amith", email: "amith@example.com", password: "password-a1" });
@@ -99,13 +138,17 @@ check("progress survives password reset", stateAfter.body.doneTopicIds?.includes
 const oldSession = await call("getState", { token: tokenA });
 check("reset logged out old sessions", oldSession.status === 400);
 
-// Boss result + quest + badges quick pass
-const boss = await call("recordBossResult", { token: newPw.body.token, week: 1, score: 17 });
-check("boss pass recorded with 150 XP", boss.body.passed === true && boss.body.xpAwarded === 150, JSON.stringify(boss.body));
-const quest = await call("completeDailyQuest", { token: newPw.body.token, date: "2026-12-23", questId: "lesson-1" });
-check("daily quest awards 75 XP", quest.body.completed === true && quest.body.xpAwarded === 75);
-const badges = await call("awardBadges", { token: newPw.body.token, badgeIds: ["first-step"] });
-check("badge awarded", badges.body.newlyAwarded?.includes("first-step"));
+// Boss result (server-graded) + quest + badges quick pass
+for (let i = 2; i <= 8; i++) await call("setTopicDone", { token: newPw.body.token, topicId: `w1t${i}`, done: true });
+const bossForged = await call("recordBossResult", { token: newPw.body.token, week: 1, score: 20 });
+check("forged boss score payload rejected", bossForged.status === 400);
+const boss = await call("recordBossResult", { token: newPw.body.token, week: 1, answers: bossAnswers(1, 17) });
+check("boss pass graded on server with 150 XP", boss.body.passed === true && boss.body.score === 17
+  && boss.body.xpAwarded === 150, JSON.stringify(boss.body));
+const questPast = await call("completeDailyQuest", { token: newPw.body.token, date: "2026-12-23", questId: "lesson-1" });
+check("past-date quest claim pays nothing", questPast.body.completed === false && questPast.body.xpAwarded === 0);
+const badges = await call("awardBadges", { token: newPw.body.token, badgeIds: ["first-lesson"] });
+check("earned badge awarded with badge XP", badges.body.newlyAwarded?.includes("first-lesson") && badges.body.xpAwarded === 25);
 
 // Email password reset (Brevo mocked — no real key, no real email)
 delete process.env.BREVO_API_KEY;
@@ -188,11 +231,11 @@ for (let i = 1; i <= 7; i++) await call("setTopicDone", { token: tokenRewards, t
 const certsBeforeBoss = await call("getCertificates", { token: tokenRewards });
 check("no week-2 certificate before Knowledge Check pass",
   certsBeforeBoss.body.certificates?.find((c: any) => c.certKey === "week-2")?.certId === null);
-await call("recordBossResult", { token: tokenRewards, week: 2, score: 18 });
+await call("recordBossResult", { token: tokenRewards, week: 2, answers: bossAnswers(2, 18) });
 const certs1 = await call("getCertificates", { token: tokenRewards });
 const week1Cert = certs1.body.certificates?.find((c: any) => c.certKey === "week-2");
-check("week-2 certificate issued after lessons + 18/20", typeof week1Cert?.certId === "string"
-  && week1Cert.certId.startsWith("SSA-W2-") && week1Cert.score === 90, JSON.stringify(week1Cert));
+check("week-2 certificate issued after lessons + 18/20, random ID", typeof week1Cert?.certId === "string"
+  && /^SSA-W2-[0-9A-F]{16}$/.test(week1Cert.certId) && week1Cert.score === 90, JSON.stringify(week1Cert));
 check("final certificate still locked", certs1.body.certificates?.find((c: any) => c.certKey === "final")?.certId === null);
 const certs2 = await call("getCertificates", { token: tokenRewards });
 check("certificate issue idempotent (same ID + date)",
@@ -221,13 +264,13 @@ const istDate = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 
 const dailyStatus0 = await call("getDailyChallenge", { token: tokenRewards });
 check("daily challenge not done yet", dailyStatus0.body.done === false && dailyStatus0.body.date === istDate);
 const xpBeforeDaily = (await call("getState", { token: tokenRewards })).body.xpTotal;
-const daily1 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, correct: 5 });
+const daily1 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, answers: dailyQuestions(istDate).map((q) => q.answer) });
 check("daily challenge 5/5 awards 75 XP, streak 1", daily1.body.xpAwarded === 75 && daily1.body.streak === 1, JSON.stringify(daily1.body));
-const daily2 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, correct: 5 });
+const daily2 = await call("submitDailyChallenge", { token: tokenRewards, date: istDate, answers: dailyQuestions(istDate).map((q) => q.answer) });
 check("daily challenge second submit same day pays 0", daily2.body.alreadyDone === true && daily2.body.xpAwarded === 0);
 const xpAfterDaily = (await call("getState", { token: tokenRewards })).body.xpTotal;
 check("daily XP added exactly once", xpAfterDaily === xpBeforeDaily + 75, `${xpBeforeDaily} -> ${xpAfterDaily}`);
-const dailyWrongDate = await call("submitDailyChallenge", { token: tokenRewards, date: "2020-01-01", correct: 3 });
+const dailyWrongDate = await call("submitDailyChallenge", { token: tokenRewards, date: "2020-01-01", answers: [0, 0, 0, 0, 0] });
 check("daily challenge wrong date rejected", dailyWrongDate.status === 400);
 
 
@@ -236,27 +279,29 @@ const missions0 = await call("getMissions", { token: tokenRewards });
 check("missions start: 0 done, only mission 1 unlocked", missions0.body.completedCount === 0
   && missions0.body.total === 8 && JSON.stringify(missions0.body.unlockedIds) === JSON.stringify(["brute-force"]),
   JSON.stringify(missions0.body));
-const missionLocked = await call("submitMission", { token: tokenRewards, missionId: "phishing", score: 100, timeSeconds: 120 });
+const missionLocked = await call("submitMission", { token: tokenRewards, missionId: "phishing", picks: missionPicks("phishing"), timeSeconds: 120 });
 check("locked mission 2 rejected before mission 1", missionLocked.status === 400 && /locked/.test(missionLocked.body.error ?? ""));
 const xpBeforeMission = (await call("getState", { token: tokenRewards })).body.xpTotal;
-const mission1 = await call("submitMission", { token: tokenRewards, missionId: "brute-force", score: 96, timeSeconds: 180 });
+const mission1 = await call("submitMission", { token: tokenRewards, missionId: "brute-force", picks: missionPicks("brute-force"), timeSeconds: 180 });
 check("mission 1 grade S awards 150 XP, unlocks mission 2", mission1.body.grade === "S"
   && mission1.body.xpAwarded === 150 && mission1.body.firstCompletion === true
   && mission1.body.unlockedIds?.includes("phishing"), JSON.stringify(mission1.body));
-const mission1Replay = await call("submitMission", { token: tokenRewards, missionId: "brute-force", score: 70, timeSeconds: 240 });
+const mission1Replay = await call("submitMission", { token: tokenRewards, missionId: "brute-force", picks: missionPicks("brute-force", [1, 1, 1, 1, 1]), timeSeconds: 240 });
 check("mission replay pays 0 XP, best score kept, attempts 2", mission1Replay.body.xpAwarded === 0
-  && mission1Replay.body.bestScore === 96 && mission1Replay.body.bestGrade === "S"
+  && mission1Replay.body.score === 60 && mission1Replay.body.bestScore === 100 && mission1Replay.body.bestGrade === "S"
   && mission1Replay.body.attempts === 2 && mission1Replay.body.firstCompletion === false,
   JSON.stringify(mission1Replay.body));
 const xpAfterMission = (await call("getState", { token: tokenRewards })).body.xpTotal;
 check("mission XP added exactly once", xpAfterMission === xpBeforeMission + 150, `${xpBeforeMission} -> ${xpAfterMission}`);
-const mission2 = await call("submitMission", { token: tokenRewards, missionId: "phishing", score: 55, timeSeconds: 290 });
+const mission2 = await call("submitMission", { token: tokenRewards, missionId: "phishing", picks: missionPicks("phishing", [0, 1, 2, 2, 2]), timeSeconds: 290 });
 check("mission 2 grade C awards 60 XP", mission2.body.grade === "C" && mission2.body.xpAwarded === 60
   && mission2.body.completedCount === 2, JSON.stringify(mission2.body));
-const missionBad = await call("submitMission", { token: tokenRewards, missionId: "nope", score: 50, timeSeconds: 60 });
+const missionBad = await call("submitMission", { token: tokenRewards, missionId: "nope", picks: [[0]], timeSeconds: 60 });
 check("unknown mission rejected", missionBad.status === 400);
-const missionBadScore = await call("submitMission", { token: tokenRewards, missionId: "ransomware", score: 101, timeSeconds: 60 });
-check("mission score over 100 rejected", missionBadScore.status === 400);
+const missionForged = await call("submitMission", { token: tokenRewards, missionId: "ransomware", score: 100, timeSeconds: 60 });
+check("forged mission score payload rejected", missionForged.status === 400);
+const missionWrongPicks = await call("submitMission", { token: tokenRewards, missionId: "ransomware", picks: [[0], [0], [0], [0], [0]], timeSeconds: 60 });
+check("mission picks not ending correct rejected", missionWrongPicks.status === 400);
 const stateMissions = await call("getState", { token: tokenRewards });
 check("getState includes mission results", stateMissions.body.missionResults?.length === 2
   && stateMissions.body.missionResults?.some((r: any) => r.missionId === "brute-force" && r.bestGrade === "S"));
@@ -270,53 +315,59 @@ check("hackathon starts empty with Monday weekKey + reset", hack0.body.myBest ==
   && /^\d{4}-\d{2}-\d{2}$/.test(hack0.body.weekKey ?? "")
   && new Date(hack0.body.resetAt).getTime() > Date.now(), JSON.stringify(hack0.body));
 const xpBeforeHack = (await call("getState", { token: tokenRewards })).body.xpTotal;
-const hack1 = await call("submitHackathon", { token: tokenRewards, score: 920, timeSeconds: 900 });
+const hackRun = buildRun(hack0.body.weekKey);
+const hackPicks = (wrongs: (i: number) => number) => hackRun.map((c, i) =>
+  [...[0, 1, 2].filter((o) => o !== c.correct).slice(0, wrongs(i)), c.correct]);
+const hack1 = await call("submitHackathon", { token: tokenRewards, weekKey: hack0.body.weekKey, picks: hackPicks(() => 0), timeSeconds: 900 });
 check("hackathon grade S awards 300 XP, rank 1", hack1.body.grade === "S" && hack1.body.xpAwarded === 300
   && hack1.body.firstThisWeek === true && hack1.body.myRank === 1, JSON.stringify(hack1.body).slice(0, 300));
-const hackReplay = await call("submitHackathon", { token: tokenRewards, score: 700, timeSeconds: 1000 });
+const hackReplay = await call("submitHackathon", { token: tokenRewards, weekKey: hack0.body.weekKey, picks: hackPicks(() => 1), timeSeconds: 1000 });
 check("hackathon replay pays 0 XP, best kept", hackReplay.body.xpAwarded === 0
-  && hackReplay.body.bestScore === 920 && hackReplay.body.attempts === 2
+  && hackReplay.body.score === 600 && hackReplay.body.bestScore === 1000 && hackReplay.body.attempts === 2
   && hackReplay.body.firstThisWeek === false, JSON.stringify(hackReplay.body).slice(0, 300));
 const xpAfterHack = (await call("getState", { token: tokenRewards })).body.xpTotal;
 check("hackathon XP added exactly once per week", xpAfterHack === xpBeforeHack + 300, `${xpBeforeHack} -> ${xpAfterHack}`);
-const hackB = await call("submitHackathon", { token: regB.body.token, score: 800, timeSeconds: 800 });
+const hackB = await call("submitHackathon", { token: regB.body.token, weekKey: hack0.body.weekKey, picks: hackPicks((i) => (i < 10 ? 0 : 1)), timeSeconds: 800 });
 check("hackathon second player rank 2, grade A 240 XP", hackB.body.myRank === 2 && hackB.body.grade === "A"
   && hackB.body.xpAwarded === 240 && hackB.body.totalPlayers === 2, JSON.stringify(hackB.body).slice(0, 300));
 const hackBoard = await call("getHackathon", { token: tokenRewards });
-check("hackathon leaderboard sorted, no emails", hackBoard.body.leaderboard?.[0]?.score === 920
+check("hackathon leaderboard sorted, no emails", hackBoard.body.leaderboard?.[0]?.score === 1000
   && hackBoard.body.leaderboard?.[1]?.score === 800
   && !JSON.stringify(hackBoard.body).includes("@example.com"));
-const hackBad = await call("submitHackathon", { token: tokenRewards, score: 1001, timeSeconds: 60 });
-check("hackathon score over 1000 rejected", hackBad.status === 400);
+const hackBad = await call("submitHackathon", { token: tokenRewards, score: 1000, timeSeconds: 60 });
+check("forged hackathon score payload rejected", hackBad.status === 400);
 const stateHack = await call("getState", { token: tokenRewards });
-check("getState hackathon summary", stateHack.body.hackathon?.weeksPlayed === 1 && stateHack.body.hackathon?.bestScore === 920);
+check("getState hackathon summary", stateHack.body.hackathon?.weeksPlayed === 1 && stateHack.body.hackathon?.bestScore === 1000);
 
 // Pro Hackathon (3-phase SOC loop)
 const pro0 = await call("getProHackathon", { token: tokenRewards });
 check("pro hackathon starts empty", pro0.body.myBest === null && pro0.body.totalPlayers === 0, JSON.stringify(pro0.body));
 const xpBeforePro = (await call("getState", { token: tokenRewards })).body.xpTotal;
-const pro1 = await call("submitProHackathon", { token: tokenRewards, score: 940, timeSeconds: 2400, durationMinutes: 45 });
-check("pro grade S awards 500 XP once, rank 1", pro1.body.grade === "S" && pro1.body.xpAwarded === 500
-  && pro1.body.firstCompletion === true && pro1.body.myRank === 1, JSON.stringify(pro1.body).slice(0, 300));
-const proReplay = await call("submitProHackathon", { token: tokenRewards, score: 700, timeSeconds: 3000, durationMinutes: 120 });
+const sampleSubs = PRO_CHALLENGES.map((ch) => ({ text: ch.sample, tries: 1, sampleRevealed: true }));
+const pro1 = await call("submitProHackathon", { token: tokenRewards, submissions: sampleSubs, timeSeconds: 60, durationMinutes: 45 });
+check("pro copied samples capped (not full points), XP once, rank 1", pro1.body.score < 650 && pro1.body.score > 300
+  && pro1.body.xpAwarded > 0 && pro1.body.firstCompletion === true && pro1.body.myRank === 1,
+  JSON.stringify(pro1.body).slice(0, 300));
+const emptySubs = PRO_CHALLENGES.map(() => ({ text: "", tries: 1, sampleRevealed: false }));
+const proReplay = await call("submitProHackathon", { token: tokenRewards, submissions: emptySubs, timeSeconds: 3000, durationMinutes: 120 });
 check("pro replay pays 0 XP, best kept, attempts 2", proReplay.body.xpAwarded === 0
-  && proReplay.body.bestScore === 940 && proReplay.body.bestGrade === "S"
-  && proReplay.body.attempts === 2 && proReplay.body.firstCompletion === false, JSON.stringify(proReplay.body).slice(0, 300));
+  && proReplay.body.bestScore === pro1.body.score && proReplay.body.attempts === 2
+  && proReplay.body.firstCompletion === false, JSON.stringify(proReplay.body).slice(0, 300));
 const xpAfterPro = (await call("getState", { token: tokenRewards })).body.xpTotal;
-check("pro XP added exactly once", xpAfterPro === xpBeforePro + 500, `${xpBeforePro} -> ${xpAfterPro}`);
-const proB = await call("submitProHackathon", { token: regB.body.token, score: 810, timeSeconds: 3600, durationMinutes: 240 });
-check("pro second player rank 2, grade A 400 XP", proB.body.myRank === 2 && proB.body.grade === "A"
-  && proB.body.xpAwarded === 400 && proB.body.totalPlayers === 2, JSON.stringify(proB.body).slice(0, 300));
+check("pro XP added exactly once", xpAfterPro === xpBeforePro + pro1.body.xpAwarded, `${xpBeforePro} -> ${xpAfterPro}`);
+const proB = await call("submitProHackathon", { token: regB.body.token, submissions: emptySubs, timeSeconds: 3600, durationMinutes: 240 });
+check("pro second player rank 2 with low empty score", proB.body.myRank === 2 && proB.body.score < pro1.body.score
+  && proB.body.totalPlayers === 2, JSON.stringify(proB.body).slice(0, 300));
 const proBoard = await call("getProHackathon", { token: tokenRewards });
-check("pro leaderboard sorted, no emails", proBoard.body.leaderboard?.[0]?.score === 940
-  && proBoard.body.leaderboard?.[1]?.score === 810
+check("pro leaderboard sorted, no emails", proBoard.body.leaderboard?.[0]?.score === pro1.body.score
+  && proBoard.body.leaderboard?.[1]?.score === proB.body.score
   && !JSON.stringify(proBoard.body).includes("@example.com"));
-const proBad = await call("submitProHackathon", { token: tokenRewards, score: 1001, timeSeconds: 60, durationMinutes: 45 });
-check("pro score over 1000 rejected", proBad.status === 400);
-const proBadDur = await call("submitProHackathon", { token: tokenRewards, score: 500, timeSeconds: 60, durationMinutes: 60 });
+const proBad = await call("submitProHackathon", { token: tokenRewards, score: 1000, timeSeconds: 60, durationMinutes: 45 });
+check("forged pro score payload rejected", proBad.status === 400);
+const proBadDur = await call("submitProHackathon", { token: tokenRewards, submissions: emptySubs, timeSeconds: 60, durationMinutes: 60 });
 check("pro invalid duration rejected", proBadDur.status === 400);
 const statePro = await call("getState", { token: tokenRewards });
-check("getState pro hackathon summary", statePro.body.proHackathon?.attempts === 2 && statePro.body.proHackathon?.bestScore === 940);
+check("getState pro hackathon summary", statePro.body.proHackathon?.attempts === 2 && statePro.body.proHackathon?.bestScore === pro1.body.score);
 
 
 // Study pace: register choice, default, change, invalid
@@ -346,10 +397,10 @@ check("tutor requires login", tutorNoAuth.status === 400 && /Please login again/
 const tutorSiem = await call("askTutor", { token: tokenRewards, question: "What is SIEM?" });
 check("tutor offline SIEM answer + mode + remaining", tutorSiem.status === 200
   && tutorSiem.body.mode === "offline" && /central place/.test(tutorSiem.body.answer ?? "")
-  && tutorSiem.body.remainingToday === 29 && tutorSiem.body.dailyLimit === 30, JSON.stringify(tutorSiem.body).slice(0, 300));
+  && tutorSiem.body.remainingToday === 30 && tutorSiem.body.dailyLimit === 30, JSON.stringify(tutorSiem.body).slice(0, 300));
 const tutor4625 = await call("askTutor", { token: tokenRewards, question: "Explain Event ID 4625 simply", history: [{ role: "user", text: "What is SIEM?" }, { role: "assistant", text: "A central log place." }] });
 check("tutor offline 4625 answer", tutor4625.body.mode === "offline" && /login FAILED/.test(tutor4625.body.answer ?? "")
-  && tutor4625.body.remainingToday === 28);
+  && tutor4625.body.remainingToday === 30);
 const tutorUnknown = await call("askTutor", { token: tokenRewards, question: "How do I bake a chocolate cake?" });
 check("tutor offline fallback suggests topics", tutorUnknown.body.mode === "offline"
   && /offline mode/.test(tutorUnknown.body.answer ?? "") && /SIEM/.test(tutorUnknown.body.answer ?? ""));
@@ -417,7 +468,7 @@ check("normal account payload is not master", regB.body.user?.isMaster === false
 
 // Master flag is display only: it unlocks nothing (locked mission stays
 // locked, bad tokens stay rejected) and changes no authorization.
-const masterLockedMission = await call("submitMission", { token: regMaster.body.token, missionId: "phishing", score: 100, timeSeconds: 60 });
+const masterLockedMission = await call("submitMission", { token: regMaster.body.token, missionId: "phishing", picks: missionPicks("phishing"), timeSeconds: 60 });
 check("master flag does not bypass mission locking", masterLockedMission.status === 400
   && /locked/.test(masterLockedMission.body.error ?? ""));
 const masterBadToken = await call("getState", { token: "y".repeat(30) });
@@ -425,9 +476,9 @@ check("bad token still rejected (auth unchanged)", masterBadToken.status === 400
   && /Please login again/.test(masterBadToken.body.error ?? ""));
 
 // Leaderboards: master row carries the flag, normal rows do not, no emails.
-await call("awardXp", { token: regMaster.body.token, events: [{ eventKey: "lesson:w1t1", kind: "lesson" }] });
-await call("submitHackathon", { token: regMaster.body.token, score: 500, timeSeconds: 1200 });
-await call("submitProHackathon", { token: regMaster.body.token, score: 500, timeSeconds: 2400, durationMinutes: 45 });
+await call("setTopicDone", { token: regMaster.body.token, topicId: "w1t1", done: true });
+await call("submitHackathon", { token: regMaster.body.token, picks: hackPicks((i) => (i < 10 ? 0 : 2)), timeSeconds: 1200 });
+await call("submitProHackathon", { token: regMaster.body.token, submissions: PRO_CHALLENGES.map(() => ({ text: "", tries: 1, sampleRevealed: false })), timeSeconds: 2400, durationMinutes: 45 });
 const boardMaster = await call("getLeaderboard", { token: regB.body.token });
 const masterRow = boardMaster.body.allTime?.find((r: any) => r.name === "Site Owner");
 const normalRow = boardMaster.body.allTime?.find((r: any) => r.name === "Priya");
@@ -461,6 +512,73 @@ check("ADMIN_EMAILS env decides master status", stateEnvMaster.body.user?.isMast
 delete process.env.ADMIN_EMAILS;
 const stateDefaultAgain = await call("getState", { token: regMaster.body.token });
 check("removing ADMIN_EMAILS restores owner as Master ID", stateDefaultAgain.body.user?.isMaster === true);
+
+// Forgery / server-grading checks (bug hunt 2026-12-28)
+const regForge = await call("register", { name: "Forge Tester", email: "forge@example.com", password: "password-f1" });
+const tokenForge: string = regForge.body.token;
+const lockedTopic = await call("setTopicDone", { token: tokenForge, topicId: "w5t1", done: true });
+check("locked week topic cannot be marked done", lockedTopic.status === 400 && /locked/.test(lockedTopic.body.error ?? ""));
+const fakeTopic = await call("setTopicDone", { token: tokenForge, topicId: "w99t9", done: true });
+check("nonexistent topic rejected", fakeTopic.status === 400);
+const forgedXp = await call("awardXp", { token: tokenForge, events: [
+  { eventKey: "lesson:w5t1", kind: "lesson" },
+  { eventKey: "boss:week-14", kind: "boss" },
+  { eventKey: "badge:soc-master", kind: "badge" },
+  { eventKey: "quest:2020-01-01", kind: "quest" },
+  { eventKey: "practice-quiz:2020-01-01:q1", kind: "practice-quiz" },
+] });
+check("forged XP events pay nothing", forgedXp.body.newlyAwarded?.length === 0 && forgedXp.body.xpTotal === 0,
+  JSON.stringify(forgedXp.body));
+const unearnedBadge = await call("awardBadges", { token: tokenForge, badgeIds: ["soc-master", "not-a-badge"] });
+check("unearned/unknown badges ignored", unearnedBadge.body.newlyAwarded?.length === 0 && unearnedBadge.body.xpAwarded === 0);
+const missionNoProof = await call("setMissionDone", { token: tokenForge, missionId: "linux-1", done: true });
+check("terminal mission without command proof rejected", missionNoProof.status === 400);
+const missionProof = await call("setMissionDone", { token: tokenForge, missionId: "linux-1", done: true, command: "pwd" });
+check("terminal mission with proof pays 40 XP", missionProof.status === 200 && missionProof.body.xpAwarded === 40);
+const kcNoLessons = await call("recordBossResult", { token: tokenForge, week: 1, answers: bossAnswers(1, 20) });
+check("Knowledge Check blocked before lessons done", kcNoLessons.status === 400 && /lessons/.test(kcNoLessons.body.error ?? ""));
+for (let i = 1; i <= 8; i++) await call("setTopicDone", { token: tokenForge, topicId: `w1t${i}`, done: true });
+const kcWrong = await call("recordBossResult", { token: tokenForge, week: 1, answers: bossAnswers(1, 0) });
+check("all-wrong Knowledge Check fails with score 0", kcWrong.body.passed === false && kcWrong.body.score === 0 && kcWrong.body.xpAwarded === 0);
+const kcReuse = await call("recordBossResult", { token: tokenForge, week: 1, answers: bossAnswers(1, 20) });
+check("retry reusing seen questions rejected (fresh rule)", kcReuse.status === 400 && /fresh/.test(kcReuse.body.error ?? ""));
+const kcFresh = await call("recordBossResult", { token: tokenForge, week: 1, answers: bossAnswers(1, 16, 10) });
+check("fresh-question retry can pass 16/20", kcFresh.body.passed === true && kcFresh.body.score === 16 && kcFresh.body.xpAwarded === 150);
+const certForge = await call("getCertificates", { token: tokenForge });
+const forgeWeek1 = certForge.body.certificates?.find((c: any) => c.certKey === "week-1");
+check("certificate only after real lessons + KC pass", /^SSA-W1-[0-9A-F]{16}$/.test(forgeWeek1?.certId ?? "")
+  && certForge.body.certificates?.find((c: any) => c.certKey === "week-2")?.certId === null);
+// Old-format certificate (pre-fix) still verifies from its stored ID.
+const forgeState = await call("getState", { token: tokenForge });
+await client.query(
+  "INSERT INTO certificates (cert_id, user_id, cert_key, title, score) VALUES ('SSA-W9-OLDSTYLE01', $1, 'week-9', 'Week 9: Old', 85)",
+  [forgeState.body.user.id],
+);
+const verifyOld = await call("verifyCertificate", { certId: "SSA-W9-OLDSTYLE01" });
+check("old-format issued certificate still verifies", verifyOld.body.valid === true && verifyOld.body.score === 85);
+// Practice grading
+const practiceQuiz = await call("submitPractice", { token: tokenForge, game: "quiz", answers: PRACTICE_QUIZ.map((q) => q.answer) });
+check("practice quiz graded on server, perfect badge", practiceQuiz.body.correct === PRACTICE_QUIZ.length
+  && practiceQuiz.body.badgeAwarded === "practice-quiz-perfect" && practiceQuiz.body.xpAwarded === 125,
+  JSON.stringify(practiceQuiz.body));
+const practiceTriage = await call("submitPractice", { token: tokenForge, game: "triage", answers: TRIAGE.map((t) => !t.truth) });
+check("practice triage wrong calls score 0, game XP once", practiceTriage.body.correct === 0 && practiceTriage.body.xpAwarded === 55);
+// Pro checks: comment stuffing + sample cap (unit level, same code server runs)
+const ch0 = PRO_CHALLENGES[0];
+const stuffed = runChecks(ch0 as never, "# 4625 count() > 10 timeframe 5m by SourceIP filter 10.0.0.0/8 t1110");
+check("comment-only keyword stuffing fails detection checks", stuffed[0] === false && stuffed[1] === false);
+check("sample copy factor caps at 40%", proChallengeFactor(ch0 as never, ch0?.sample ?? "", false) === 0.4
+  && proChallengeFactor(ch0 as never, "my own different rule text here", true) === 0.4);
+// Daily target custom setting is honoured
+await call("updateSettings", { token: tokenForge, dailyTargetMinutes: 90, startDate: null });
+const stateTarget = await call("getState", { token: tokenForge });
+check("custom daily target returned by getState", stateTarget.body.settings?.dailyTargetMinutes === 90);
+// Today's quest completes only with real activity
+const todayQuest = questForDate(istDate);
+await call("logSession", { token: tokenForge, date: istDate, minutes: 90, kind: "revise", topic: "Revision", note: "" });
+const questReal = await call("completeDailyQuest", { token: tokenForge, date: istDate, questId: todayQuest.id });
+check("today's quest completes with real activity (or already counted)", questReal.body.completed === true
+  && questReal.body.xpAwarded === 75, `${todayQuest.id} ${JSON.stringify(questReal.body)}`);
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

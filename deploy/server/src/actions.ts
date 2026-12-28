@@ -3,6 +3,17 @@ import { z } from "zod";
 import type { Db } from "./db";
 import * as schema from "./schema";
 import { askGemini, offlineTutorAnswer, TUTOR_DAILY_LIMIT } from "./tutor";
+/* Shared pure data/logic: the server grades answers against the same banks
+   the client displays, instead of trusting client-reported scores. */
+import { ALL_TOPICS, WEEKS } from "../../client/src/curriculum";
+import { questionBank } from "../../client/src/boss-bank";
+import { MISSIONS } from "../../client/src/missions-data";
+import { buildRun } from "../../client/src/hackathon-data";
+import { PRO_CHALLENGES, PRO_CHECK_POINTS, PRO_MAX, PRO_SPEED_MAX, proChallengeFactor, runChecks } from "../../client/src/pro-data";
+import { dailyQuestions } from "../../client/src/daily-data";
+import { computeBadges } from "../../client/src/badge-logic";
+import { questForDate, questProgress } from "../../client/src/quests";
+import { FLASHCARDS, MATCH_PAIRS, PRACTICE_QUIZ, TRIAGE } from "../../client/src/practice-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -62,6 +73,8 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;
 }
+/* Fixed-format hash used only to equalize login timing for unknown emails. */
+const DUMMY_PASSWORD_HASH = `pbkdf2$600000$${"00".repeat(16)}$${"00".repeat(32)}`;
 function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -199,6 +212,159 @@ function defineAction<Req extends z.ZodType, Res>(def: {
   return def;
 }
 
+/* ---------- server-side grading helpers ----------
+   Scores, XP and badges are derived here from answers/progress stored on
+   the server. Client-reported scores are never trusted. */
+const VALID_TOPIC_IDS = new Set(ALL_TOPICS.map((t) => t.id));
+const TOPIC_WEEK = new Map(ALL_TOPICS.map((t) => [t.id, Number(t.id.match(/^w(\d+)t/)?.[1] ?? 0)]));
+/* Terminal missions: the command (or typed answer) that proves completion.
+   Patterns mirror the client mission checks in terminals.tsx. */
+const TERMINAL_MISSION_PROOF: Record<string, { cmd?: RegExp; answer?: string }> = {
+  "linux-1": { cmd: /^pwd\b/ },
+  "linux-2": { cmd: /^ls\b.*\/var\/log/ },
+  "linux-3": { cmd: /grep.*failed/i },
+  "linux-4": { answer: "185.220.14.9" },
+  "linux-5": { cmd: /grep.*failed.*(-c|wc)/i },
+  "linux-6": { cmd: /^ps\b/ },
+  "linux-7": { cmd: /^(ss|netstat)\b/ },
+  "linux-8": { cmd: /^chmod\b.*(\+x|7\d\d).*check_logs/ },
+  "windows-1": { cmd: /get-localuser/ },
+  "windows-2": { cmd: /(get-winevent|get-eventlog).*4625/ },
+  "windows-3": { cmd: /(get-winevent|get-eventlog).*4624/ },
+  "windows-4": { cmd: /get-localgroupmember/ },
+  "windows-5": { cmd: /get-process/ },
+  "windows-6": { cmd: /netstat|get-nettcpconnection/ },
+  "windows-7": { cmd: /^ipconfig\b/ },
+  "windows-8": { cmd: /(get-winevent|get-eventlog).*4720/ },
+  "siem-1": { cmd: /eventcode\s*=\s*4625/ },
+  "siem-2": { cmd: /stats\s+count\s+by\s+user/ },
+  "siem-3": { cmd: /where\s+eventid\s*==\s*4625/ },
+  "siem-4": { cmd: /summarize\s+count\(\)\s+by\s+account/ },
+  "siem-5": { answer: "185.220.14.9" },
+  "siem-6": { cmd: /src_ip=185\.220\.14\.9/ },
+  "siem-7": { cmd: /project.*4624|4624.*project/ },
+  "siem-8": { cmd: /where\s+count\s*>/ },
+};
+const VALID_TERMINAL_IDS = new Set(Object.keys(TERMINAL_MISSION_PROOF));
+const PRACTICE_DECKS = new Set(Object.keys(FLASHCARDS).map((d) => d.toLowerCase().replace(/[^a-z]+/g, "-")));
+
+function istDateKeyOf(date: Date): string {
+  return new Date(date.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+async function awardXpOnce(db: Db, userId: number, eventKey: string, kind: string, xp: number, backfilled = false): Promise<number> {
+  if (xp <= 0) return 0;
+  const inserted = await db.insert(schema.xpEvents).values({
+    userId, eventKey, kind, xp, backfilled: backfilled ? 1 : 0, createdAt: new Date(),
+  }).onConflictDoNothing().returning();
+  return inserted[0]?.xp ?? 0;
+}
+/** Grade retry-style picks: each step lists option indices tried in order;
+    the last must be correct, earlier ones wrong and distinct. */
+function gradePicks(correct: number[], picks: number[][], points: [number, number, number]): number | null {
+  if (picks.length !== correct.length) return null;
+  let score = 0;
+  for (let i = 0; i < correct.length; i++) {
+    const step = picks[i] ?? [];
+    if (step.length === 0 || step.length > 6) return null;
+    if (new Set(step).size !== step.length) return null;
+    if (step[step.length - 1] !== correct[i]) return null;
+    if (step.slice(0, -1).some((p) => p === correct[i])) return null;
+    const wrongs = step.length - 1;
+    score += wrongs === 0 ? points[0] : wrongs === 1 ? points[1] : points[2];
+  }
+  return score;
+}
+async function doneTopicIdsOf(db: Db, userId: number): Promise<Set<string>> {
+  const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
+  return new Set(rows.filter((r) => r.done === 1 && VALID_TOPIC_IDS.has(r.topicId)).map((r) => r.topicId));
+}
+async function bossPassedWeeksOf(db: Db, userId: number): Promise<Set<number>> {
+  const rows = await db.select().from(schema.bossResults).where(eq(schema.bossResults.userId, userId));
+  return new Set(rows.filter((r) => r.passedAt && r.bestScore >= 16).map((r) => r.week));
+}
+/** Sequential locking, server-side: week 1 open; week N opens when week N-1
+    lessons are all done AND its Knowledge Check passed. Grandfather rule:
+    a week the learner already has progress in stays open (pre-locking data). */
+function weekUnlocked(week: number, done: Set<string>, bossPassed: Set<number>): boolean {
+  if (week <= 1) return true;
+  const prev = WEEKS.find((w) => w.week === week - 1);
+  if (prev && prev.topics.every((t) => done.has(t.id)) && bossPassed.has(week - 1)) return true;
+  const thisWeek = WEEKS.find((w) => w.week === week);
+  return !!thisWeek && thisWeek.topics.some((t) => done.has(t.id));
+}
+/** Badge IDs the user has actually earned, derived from server progress.
+    Practice (eventOnly) badges are awarded only by submitPractice grading. */
+async function derivedBadgeIds(db: Db, userId: number): Promise<Set<string>> {
+  const [done, bossPassed, terminalRows, sessionRows, missionRows, hackRows, proRows] = await Promise.all([
+    doneTopicIdsOf(db, userId),
+    bossPassedWeeksOf(db, userId),
+    db.select().from(schema.terminalProgress).where(eq(schema.terminalProgress.userId, userId)),
+    db.select().from(schema.studySessions).where(eq(schema.studySessions.userId, userId)),
+    db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, userId)),
+    db.select().from(schema.hackathonResults).where(eq(schema.hackathonResults.userId, userId)),
+    db.select().from(schema.proHackathonResults).where(eq(schema.proHackathonResults.userId, userId)),
+  ]);
+  const badges = computeBadges({
+    doneSet: done,
+    terminalDoneIds: new Set(terminalRows.filter((r) => r.done === 1 && VALID_TERMINAL_IDS.has(r.missionId)).map((r) => r.missionId)),
+    sessions: sessionRows.map((s) => ({ date: s.date, minutes: s.minutes, kind: s.kind })),
+    bossPassedWeeks: bossPassed,
+    socMissionsCompleted: missionRows.length,
+    hackathonWeeks: hackRows.length,
+    hackathonBest: hackRows.reduce((m, r) => Math.max(m, r.bestScore), 0),
+    proHackathonAttempts: proRows[0]?.attempts ?? 0,
+    proHackathonBest: proRows[0]?.bestScore ?? 0,
+    persisted: new Map(),
+  });
+  return new Set(badges.filter((b) => b.earned).map((b) => b.id));
+}
+/** Validate one client-claimed XP event against server progress.
+    Returns true only when the underlying achievement exists on the server
+    (or is a capped, dated practice event). */
+async function xpEventIsReal(db: Db, userId: number, eventKey: string, kind: string): Promise<boolean> {
+  const today = istToday();
+  const yesterday = addDays(today, -1);
+  if (kind === "lesson") {
+    const topicId = eventKey.replace(/^lesson:/, "");
+    return VALID_TOPIC_IDS.has(topicId) && (await doneTopicIdsOf(db, userId)).has(topicId);
+  }
+  if (kind === "mission") {
+    const missionId = eventKey.replace(/^mission:/, "");
+    if (!VALID_TERMINAL_IDS.has(missionId)) return false;
+    const rows = await db.select().from(schema.terminalProgress)
+      .where(and(eq(schema.terminalProgress.userId, userId), eq(schema.terminalProgress.missionId, missionId)));
+    return rows[0]?.done === 1;
+  }
+  if (kind === "badge") {
+    const badgeId = eventKey.replace(/^badge:/, "");
+    const rows = await db.select().from(schema.earnedBadges)
+      .where(and(eq(schema.earnedBadges.userId, userId), eq(schema.earnedBadges.badgeId, badgeId)));
+    return rows.length > 0;
+  }
+  if (kind === "boss") {
+    const week = Number(eventKey.replace(/^boss:week-/, ""));
+    return Number.isInteger(week) && (await bossPassedWeeksOf(db, userId)).has(week);
+  }
+  if (kind === "quest") {
+    const date = eventKey.replace(/^quest:/, "");
+    const rows = await db.select().from(schema.dailyQuests)
+      .where(and(eq(schema.dailyQuests.userId, userId), eq(schema.dailyQuests.questDate, date)));
+    return rows.length > 0;
+  }
+  if (kind === "practice-quiz") {
+    // Graded by submitPractice; direct claims only accepted for today/yesterday
+    // question slots that do not exist yet is still a claim — reject direct.
+    return false;
+  }
+  if (kind === "practice-game") {
+    // Flashcards are self-known (cannot be graded); accept only a real deck
+    // for today/yesterday. Match/triage are graded by submitPractice.
+    const m = eventKey.match(/^practice-game:flashcards-([a-z0-9-]+):(\d{4}-\d{2}-\d{2})$/);
+    return !!m && PRACTICE_DECKS.has(m[1] ?? "") && (m[2] === today || m[2] === yesterday);
+  }
+  return false;
+}
+
 /* ---------- certificates, leaderboard, avatar, daily challenge ---------- */
 export const WEEK_INFO: { week: number; level: string; title: string; topics: number }[] = [
   { week: 1, level: "Foundation", title: "Networking I — how data travels", topics: 8 },
@@ -276,10 +442,12 @@ async function certDefsFor(db: Db, userId: number): Promise<CertDef[]> {
   });
   return defs;
 }
-async function certIdFor(userId: number, certKey: string): Promise<string> {
-  const hash = (await sha256Hex(`socshield-cert:${userId}:${certKey}`)).slice(0, 10).toUpperCase();
+/* Certificate IDs are random (64 bits) and stored in the DB, so they cannot
+   be computed from the public repo + a sequential user ID. Certificates
+   issued before this change keep their old stored ID and still verify. */
+function newCertId(certKey: string): string {
   const tag = certKey === "final" ? "FINAL" : certKey.replace("week-", "W").replace("level-", "LV-").toUpperCase();
-  return `SSA-${tag}-${hash}`;
+  return `SSA-${tag}-${toHex(crypto.getRandomValues(new Uint8Array(8))).toUpperCase()}`;
 }
 function istToday(): string {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -546,7 +714,9 @@ export const Actions = {
       }
       const userRows = await db.select().from(schema.users).where(eq(schema.users.email, args.email));
       const user = userRows[0];
-      const ok = user ? await verifyPassword(args.password, user.passwordHash) : false;
+      // Unknown email still pays the PBKDF2 cost, so response timing does
+      // not reveal whether an account exists.
+      const ok = await verifyPassword(args.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
       if (!user || !ok) {
         const fails = (attempt?.fails ?? 0) + 1;
         const lockedUntil = fails >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
@@ -664,7 +834,7 @@ export const Actions = {
         terminalDoneIds: terminalProgress.filter((p) => p.done === 1).map((p) => p.missionId),
         badges: badgeRows.map((b) => ({ badgeId: b.badgeId, earnedAt: b.earnedAt.toISOString() })),
         notes: notes.map((n) => ({ id: n.id, text: n.text, created_at: n.createdAt.toISOString() })),
-        settings: { dailyTargetMinutes: PACE_TARGET_MINUTES[publicUser(user).pace], startDate: settings?.startDate ?? null },
+        settings: { dailyTargetMinutes: settings?.dailyTargetMinutes ?? PACE_TARGET_MINUTES[publicUser(user).pace], startDate: settings?.startDate ?? null },
         xpTotal: xpRows.reduce((sum, r) => sum + r.xp, 0),
         xpEvents: xpRows.map((r) => ({ eventKey: r.eventKey, kind: r.kind, xp: r.xp, backfilled: r.backfilled === 1, createdAt: r.createdAt.toISOString() })),
         bossResults: bossRows.map((r) => ({ week: r.week, bestScore: r.bestScore, lastScore: r.lastScore, attempts: r.attempts, passedAt: r.passedAt ? r.passedAt.toISOString() : null })),
@@ -702,42 +872,65 @@ export const Actions = {
     },
   }),
 
+
   setTopicDone: defineAction({
-    description: "Marks one roadmap topic done or not done for the logged-in user.",
+    description: "Marks one roadmap topic done or not done. Topic must exist and its week must be unlocked (sequential locking is enforced on the server); lesson XP is paid here once.",
     request: z.object({ token: tokenSchema, topicId: z.string().trim().min(1).max(40), done: z.boolean() }),
-    response: okResponse,
-    async handler(db: Db, args): Promise<z.infer<typeof okResponse>> {
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number() }),
+    async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
+      if (!VALID_TOPIC_IDS.has(args.topicId)) throw new Error("That lesson does not exist.");
+      if (args.done) {
+        const [done, bossPassed] = await Promise.all([doneTopicIdsOf(db, user.id), bossPassedWeeksOf(db, user.id)]);
+        const week = TOPIC_WEEK.get(args.topicId) ?? 1;
+        if (!done.has(args.topicId) && !weekUnlocked(week, done, bossPassed)) {
+          throw new Error(`Week ${week} is locked. Finish Week ${week - 1} lessons and pass its Knowledge Check first.`);
+        }
+      }
       await db.insert(schema.topicProgress).values({ userId: user.id, topicId: args.topicId, done: args.done ? 1 : 0, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: args.done ? 1 : 0, updatedAt: new Date() } });
-      return { ok: true };
+      const xpAwarded = args.done ? await awardXpOnce(db, user.id, `lesson:${args.topicId}`, "lesson", XP_BY_KIND.lesson ?? 50) : 0;
+      return { ok: true as const, xpAwarded };
     },
   }),
 
   setMissionDone: defineAction({
-    description: "Marks one terminal mission done or not done for the logged-in user.",
-    request: z.object({ token: tokenSchema, missionId: z.string().trim().min(1).max(40), done: z.boolean() }),
-    response: okResponse,
-    async handler(db: Db, args): Promise<z.infer<typeof okResponse>> {
+    description: "Marks one terminal mission done after checking the command/answer proof on the server; mission XP is paid here once.",
+    request: z.object({ token: tokenSchema, missionId: z.string().trim().min(1).max(40), done: z.boolean(), command: z.string().trim().max(300).optional(), answer: z.string().trim().max(120).optional() }),
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number() }),
+    async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
+      const proof = TERMINAL_MISSION_PROOF[args.missionId];
+      if (!proof) throw new Error("That mission does not exist.");
+      if (args.done) {
+        const cmdOk = proof.cmd ? proof.cmd.test((args.command ?? "").trim().toLowerCase()) : false;
+        const ansOk = proof.answer ? (args.answer ?? "").trim() === proof.answer : false;
+        if (!cmdOk && !ansOk) throw new Error("Run the mission command in the terminal first — then it counts.");
+      }
       await db.insert(schema.terminalProgress).values({ userId: user.id, missionId: args.missionId, done: args.done ? 1 : 0, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [schema.terminalProgress.userId, schema.terminalProgress.missionId], set: { done: args.done ? 1 : 0, updatedAt: new Date() } });
-      return { ok: true };
+      const xpAwarded = args.done ? await awardXpOnce(db, user.id, `mission:${args.missionId}`, "mission", XP_BY_KIND.mission ?? 40) : 0;
+      return { ok: true as const, xpAwarded };
     },
   }),
 
   awardBadges: defineAction({
-    description: "Records badges as earned for the logged-in user; already-earned badges keep their date.",
+    description: "Records badges the server can derive from the user's real progress; unearned or unknown badge IDs are ignored. Badge XP is paid here once per badge.",
     request: z.object({ token: tokenSchema, badgeIds: z.array(z.string().trim().min(1).max(40).regex(/^[a-z0-9-]+$/)).min(1).max(60) }),
-    response: z.object({ newlyAwarded: z.array(z.string()) }),
+    response: z.object({ newlyAwarded: z.array(z.string()), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const inserted = await db.insert(schema.earnedBadges).values(args.badgeIds.map((badgeId) => ({ userId: user.id, badgeId, earnedAt: new Date() }))).onConflictDoNothing().returning();
-      return { newlyAwarded: inserted.map((r) => r.badgeId) };
+      const eligible = await derivedBadgeIds(db, user.id);
+      const wanted = [...new Set(args.badgeIds)].filter((id) => eligible.has(id));
+      if (wanted.length === 0) return { newlyAwarded: [], xpAwarded: 0 };
+      const inserted = await db.insert(schema.earnedBadges).values(wanted.map((badgeId) => ({ userId: user.id, badgeId, earnedAt: new Date() }))).onConflictDoNothing().returning();
+      let xpAwarded = 0;
+      for (const row of inserted) xpAwarded += await awardXpOnce(db, user.id, `badge:${row.badgeId}`, "badge", XP_BY_KIND.badge ?? 25);
+      return { newlyAwarded: inserted.map((r) => r.badgeId), xpAwarded };
     },
   }),
 
-  addNote: defineAction({
+    addNote: defineAction({
     description: "Adds a study note for the logged-in user.",
     request: z.object({ token: tokenSchema, text: z.string().trim().min(1).max(1000) }),
     response: z.object({ id: z.number() }),
@@ -786,85 +979,213 @@ export const Actions = {
     },
   }),
 
+
   awardXp: defineAction({
-    description: "Awards XP to the logged-in user once per unique event key; repeats pay nothing.",
+    description: "Awards XP once per unique event key, only when the achievement exists on the server (lesson done, boss passed, badge earned, quest completed, dated flashcard deck). Forged events pay nothing.",
     request: z.object({ token: tokenSchema, events: z.array(z.object({ eventKey: z.string().trim().min(3).max(80).regex(/^[a-z0-9:._-]+$/), kind: xpKindSchema, backfilled: z.boolean().default(false) })).min(1).max(200) }),
     response: z.object({ newlyAwarded: z.array(z.object({ eventKey: z.string(), kind: z.string(), xp: z.number() })), xpTotal: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const inserted = await db.insert(schema.xpEvents).values(args.events.map((e) => ({ userId: user.id, eventKey: e.eventKey, kind: e.kind, xp: XP_BY_KIND[e.kind] ?? 0, backfilled: e.backfilled ? 1 : 0, createdAt: new Date() }))).onConflictDoNothing().returning();
+      const newlyAwarded: { eventKey: string; kind: string; xp: number }[] = [];
+      for (const e of args.events) {
+        if (!(await xpEventIsReal(db, user.id, e.eventKey, e.kind))) continue;
+        const xp = await awardXpOnce(db, user.id, e.eventKey, e.kind, XP_BY_KIND[e.kind] ?? 0, e.backfilled);
+        if (xp > 0) newlyAwarded.push({ eventKey: e.eventKey, kind: e.kind, xp });
+      }
       const all = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, user.id));
-      return { newlyAwarded: inserted.map((r) => ({ eventKey: r.eventKey, kind: r.kind, xp: r.xp })), xpTotal: all.reduce((sum, r) => sum + r.xp, 0) };
+      return { newlyAwarded, xpTotal: all.reduce((sum, r) => sum + r.xp, 0) };
     },
   }),
 
   recordBossResult: defineAction({
-    description: "Records the logged-in user's boss-quiz attempt for a week and awards boss XP once on first pass (16/20 or more).",
-    request: z.object({ token: tokenSchema, week: z.number().int().min(1).max(14), score: z.number().int().min(0).max(20) }),
-    response: z.object({ passed: z.boolean(), firstPass: z.boolean(), bestScore: z.number(), attempts: z.number(), xpAwarded: z.number() }),
+    description: "Grades a Knowledge Check attempt on the server from the submitted answers (20 fresh questions, 10 theory + 10 practical) and awards boss XP once on first pass (16/20 or more). Client-reported scores are not accepted.",
+    request: z.object({
+      token: tokenSchema, week: z.number().int().min(1).max(14),
+      answers: z.array(z.object({ questionId: z.string().trim().min(3).max(80), choice: z.string().max(500) })).min(1).max(20),
+    }),
+    response: z.object({ passed: z.boolean(), firstPass: z.boolean(), score: z.number(), bestScore: z.number(), attempts: z.number(), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const existingRows = await db.select().from(schema.bossResults).where(and(eq(schema.bossResults.userId, user.id), eq(schema.bossResults.week, args.week)));
+      const weekDef = WEEKS.find((w) => w.week === args.week);
+      if (!weekDef) throw new Error("That week does not exist.");
+      const [done, bossPassed, existingRows] = await Promise.all([
+        doneTopicIdsOf(db, user.id), bossPassedWeeksOf(db, user.id),
+        db.select().from(schema.bossResults).where(and(eq(schema.bossResults.userId, user.id), eq(schema.bossResults.week, args.week))),
+      ]);
       const existing = existingRows[0];
-      const passed = args.score >= 16;
-      const firstPass = passed && !existing?.passedAt;
-      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
-      const attempts = (existing?.attempts ?? 0) + 1;
-      const passedAt = existing?.passedAt ?? (passed ? new Date() : null);
-      await db.insert(schema.bossResults).values({ userId: user.id, week: args.week, bestScore, lastScore: args.score, attempts, passedAt, updatedAt: new Date() })
-        .onConflictDoUpdate({ target: [schema.bossResults.userId, schema.bossResults.week], set: { bestScore, lastScore: args.score, attempts, passedAt, updatedAt: new Date() } });
-      let xpAwarded = 0;
-      if (firstPass) {
-        const inserted = await db.insert(schema.xpEvents).values({ userId: user.id, eventKey: `boss:week-${args.week}`, kind: "boss", xp: XP_BY_KIND.boss ?? 150, backfilled: 0, createdAt: new Date() }).onConflictDoNothing().returning();
-        xpAwarded = inserted[0]?.xp ?? 0;
+      const alreadyPassed = !!existing?.passedAt;
+      if (!alreadyPassed) {
+        if (!weekUnlocked(args.week, done, bossPassed)) throw new Error(`Week ${args.week} is locked. Finish the previous week first.`);
+        if (!weekDef.topics.every((t) => done.has(t.id))) throw new Error(`Finish all Week ${args.week} lessons before the Knowledge Check.`);
       }
-      return { passed, firstPass, bestScore, attempts, xpAwarded };
+      const bank = new Map(questionBank(args.week).map((q) => [q.id, q]));
+      const seenRows = await db.select().from(schema.bossSeenQuestions)
+        .where(and(eq(schema.bossSeenQuestions.userId, user.id), eq(schema.bossSeenQuestions.week, args.week)));
+      const seen = new Set(seenRows.map((r) => r.questionId));
+      const freshLeft = [...bank.keys()].filter((id) => !seen.has(id)).length;
+      const ids = args.answers.map((a) => a.questionId);
+      if (new Set(ids).size !== ids.length) throw new Error("Each question can be answered only once in an attempt.");
+      let score = 0;
+      for (const a of args.answers) {
+        const q = bank.get(a.questionId);
+        if (!q) throw new Error("One of those questions is not from this week's bank. Start the check again.");
+        if (a.choice === q.tuple[1]) score++;
+      }
+      const theory = args.answers.filter((a) => bank.get(a.questionId)?.part === "theory").length;
+      const practical = args.answers.length - theory;
+      if (args.answers.length !== 20 || theory !== 10 || practical !== 10) {
+        throw new Error("A Knowledge Check attempt needs 20 answers: 10 theory + 10 practical. Start the check again.");
+      }
+      // Fresh-question rule: while the bank still has unseen questions, an
+      // attempt may not reuse seen ones (retries must be fresh).
+      if (freshLeft >= 20 && ids.some((id) => seen.has(id))) {
+        throw new Error("Those questions were already attended. Start the check again for fresh questions.");
+      }
+      const now = new Date();
+      for (const questionId of ids) {
+        await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: args.week, seenAt: now })
+          .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: args.week } });
+      }
+      const passed = score >= 16;
+      const firstPass = passed && !alreadyPassed;
+      const bestScore = Math.max(existing?.bestScore ?? 0, score);
+      const attempts = (existing?.attempts ?? 0) + 1;
+      const passedAt = existing?.passedAt ?? (passed ? now : null);
+      await db.insert(schema.bossResults).values({ userId: user.id, week: args.week, bestScore, lastScore: score, attempts, passedAt, updatedAt: now })
+        .onConflictDoUpdate({ target: [schema.bossResults.userId, schema.bossResults.week], set: { bestScore, lastScore: score, attempts, passedAt, updatedAt: now } });
+      const xpAwarded = firstPass ? await awardXpOnce(db, user.id, `boss:week-${args.week}`, "boss", XP_BY_KIND.boss ?? 150) : 0;
+      return { passed, firstPass, score, bestScore, attempts, xpAwarded };
     },
   }),
 
   markBossQuestionsSeen: defineAction({
-    description: "Records Knowledge Check questions the logged-in user attended, so their retries draw fresh questions.",
+    description: "Records Knowledge Check questions the logged-in user attended, so their retries draw fresh questions. IDs must belong to that week's bank.",
     request: z.object({ token: tokenSchema, week: z.number().int().min(1).max(14), questionIds: z.array(z.string().trim().min(3).max(80).regex(/^[a-z0-9-]+$/)).min(1).max(20) }),
     response: z.object({ marked: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
+      const bankIds = new Set(questionBank(args.week).map((q) => q.id));
+      const valid = [...new Set(args.questionIds)].filter((id) => bankIds.has(id));
       const now = new Date();
-      for (const questionId of args.questionIds) {
+      for (const questionId of valid) {
         await db.insert(schema.bossSeenQuestions).values({ userId: user.id, questionId, week: args.week, seenAt: now })
           .onConflictDoUpdate({ target: [schema.bossSeenQuestions.userId, schema.bossSeenQuestions.questionId], set: { seenAt: now, week: args.week } });
       }
-      return { marked: args.questionIds.length };
+      return { marked: valid.length };
     },
   }),
 
   completeDailyQuest: defineAction({
-    description: "Marks the logged-in user's daily quest complete once per date and awards the bonus XP once.",
+    description: "Completes today's daily quest only when the quest matches today's date (IST) and the server-recorded activity reaches its target; awards bonus XP once.",
     request: z.object({ token: tokenSchema, date: dateSchema, questId: z.string().trim().min(1).max(40).regex(/^[a-z0-9-]+$/) }),
     response: z.object({ completed: z.boolean(), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const insertedQuest = await db.insert(schema.dailyQuests).values({ userId: user.id, questDate: args.date, questId: args.questId, completedAt: new Date() }).onConflictDoNothing().returning();
-      let xpAwarded = 0;
-      if (insertedQuest.length > 0) {
-        const inserted = await db.insert(schema.xpEvents).values({ userId: user.id, eventKey: `quest:${args.date}`, kind: "quest", xp: XP_BY_KIND.quest ?? 75, backfilled: 0, createdAt: new Date() }).onConflictDoNothing().returning();
-        xpAwarded = inserted[0]?.xp ?? 0;
-      }
+      const today = istToday();
+      if (args.date !== today) return { completed: false, xpAwarded: 0 };
+      const quest = questForDate(today);
+      if (args.questId !== quest.id) return { completed: false, xpAwarded: 0 };
+      const [sessions, topics, terminals, xp] = await Promise.all([
+        db.select().from(schema.studySessions).where(eq(schema.studySessions.userId, user.id)),
+        db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id)),
+        db.select().from(schema.terminalProgress).where(eq(schema.terminalProgress.userId, user.id)),
+        db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, user.id)),
+      ]);
+      const xpTodayRows = xp.filter((e) => !e.backfilled && istDateKeyOf(e.createdAt) === today);
+      const progress = questProgress(quest, {
+        lessonsToday: topics.filter((t) => t.done === 1 && istDateKeyOf(t.updatedAt) === today).length,
+        missionsToday: terminals.filter((t) => t.done === 1 && istDateKeyOf(t.updatedAt) === today).length,
+        minutesToday: sessions.filter((s) => s.date === today).reduce((n, s) => n + s.minutes, 0),
+        reviseMinutesToday: sessions.filter((s) => s.date === today && s.kind === "revise").reduce((n, s) => n + s.minutes, 0),
+        quizCorrectToday: xpTodayRows.filter((e) => e.kind === "practice-quiz").length,
+        gamesToday: xpTodayRows.filter((e) => e.kind === "practice-game").length,
+        xpToday: xpTodayRows.reduce((n, e) => n + e.xp, 0),
+        courseComplete: topics.filter((t) => t.done === 1 && VALID_TOPIC_IDS.has(t.topicId)).length >= ALL_TOPICS.length,
+      });
+      if (progress < quest.target) return { completed: false, xpAwarded: 0 };
+      const insertedQuest = await db.insert(schema.dailyQuests).values({ userId: user.id, questDate: today, questId: quest.id, completedAt: new Date() }).onConflictDoNothing().returning();
+      const xpAwarded = insertedQuest.length > 0 ? await awardXpOnce(db, user.id, `quest:${today}`, "quest", XP_BY_KIND.quest ?? 75) : 0;
       return { completed: insertedQuest.length > 0, xpAwarded };
     },
   }),
-  getCertificates: defineAction({
+
+  submitPractice: defineAction({
+    description: "Grades a practice game on the server (quiz answers, triage calls, or port matches) and pays its XP/badge once per day. Client-reported scores are not accepted.",
+    request: z.object({
+      token: tokenSchema,
+      game: z.enum(["quiz", "triage", "match"]),
+      answers: z.array(z.union([z.number().int().min(0).max(65535), z.boolean()])).min(1).max(20),
+    }),
+    response: z.object({ correct: z.number(), total: z.number(), xpAwarded: z.number(), badgeAwarded: z.string().nullable() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const today = istToday();
+      let correct = 0;
+      let total = 0;
+      let badgeId: string | null = null;
+      if (args.game === "quiz") {
+        total = PRACTICE_QUIZ.length;
+        if (args.answers.length !== total) throw new Error("Answer all quiz questions, then finish.");
+        PRACTICE_QUIZ.forEach((q, i) => { if (args.answers[i] === q.answer) correct++; });
+        if (correct === total) badgeId = "practice-quiz-perfect";
+      } else if (args.game === "triage") {
+        total = TRIAGE.length;
+        if (args.answers.length !== total) throw new Error("Call every alert, then finish.");
+        TRIAGE.forEach((t, i) => { if (args.answers[i] === t.truth) correct++; });
+        badgeId = "practice-triage";
+      } else {
+        total = MATCH_PAIRS.length;
+        if (args.answers.length !== total) throw new Error("Match every port, then finish.");
+        MATCH_PAIRS.forEach((pair, i) => { if (String(args.answers[i]) === pair.port) correct++; });
+        if (correct < total) throw new Error("Some matches are wrong — fix them and finish again.");
+        badgeId = "practice-match";
+      }
+      let xpAwarded = 0;
+      if (args.game === "quiz") {
+        for (let i = 0; i < correct; i++) {
+          xpAwarded += await awardXpOnce(db, user.id, `practice-quiz:${today}:${i + 1}`, "practice-quiz", XP_BY_KIND["practice-quiz"] ?? 10);
+        }
+      } else {
+        xpAwarded += await awardXpOnce(db, user.id, `practice-game:${args.game}:${today}`, "practice-game", XP_BY_KIND["practice-game"] ?? 30);
+      }
+      let badgeAwarded: string | null = null;
+      if (badgeId) {
+        const inserted = await db.insert(schema.earnedBadges).values({ userId: user.id, badgeId, earnedAt: new Date() }).onConflictDoNothing().returning();
+        if (inserted.length > 0) {
+          badgeAwarded = badgeId;
+          xpAwarded += await awardXpOnce(db, user.id, `badge:${badgeId}`, "badge", XP_BY_KIND.badge ?? 25);
+        }
+      }
+      return { correct, total, xpAwarded, badgeAwarded };
+    },
+  }),
+
+    getCertificates: defineAction({
     description: "Lists the logged-in user's certificates; eligible ones are issued once (idempotent) with a stable certificate ID.",
     request: z.object({ token: tokenSchema }),
     response: z.object({ name: z.string(), avatarId: z.string(), avatarFrame: z.string(), certificates: z.array(certOut) }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const defs = await certDefsFor(db, user.id);
+      const existing = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, user.id));
+      const existingByKey = new Map(existing.map((c) => [c.certKey, c]));
       for (const def of defs) {
         if (!def.eligible) continue;
-        await db.insert(schema.certificates).values({
-          certId: await certIdFor(user.id, def.certKey), userId: user.id,
-          certKey: def.certKey, title: def.title, score: def.score, issuedAt: new Date(),
-        }).onConflictDoNothing();
+        const already = existingByKey.get(def.certKey);
+        if (already) {
+          // Keep the original ID/issue date; refresh the score if improved.
+          if (def.score > already.score) {
+            await db.update(schema.certificates).set({ score: def.score }).where(eq(schema.certificates.certId, already.certId));
+          }
+          continue;
+        }
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const inserted = await db.insert(schema.certificates).values({
+            certId: newCertId(def.certKey), userId: user.id,
+            certKey: def.certKey, title: def.title, score: def.score, issuedAt: new Date(),
+          }).onConflictDoNothing().returning();
+          if (inserted.length > 0) break;
+        }
       }
       const issued = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, user.id));
       const byKey = new Map(issued.map((c) => [c.certKey, c]));
@@ -985,8 +1306,8 @@ export const Actions = {
   }),
 
   submitDailyChallenge: defineAction({
-    description: "Submits today's 5-question daily challenge once per day; awards +10 XP per correct answer and +25 bonus for 5/5, once.",
-    request: z.object({ token: tokenSchema, date: dateSchema, correct: z.number().int().min(0).max(5) }),
+    description: "Submits today's 5 daily-challenge answers once per day; the server grades them and awards +10 XP per correct answer and +25 bonus for 5/5, once.",
+    request: z.object({ token: tokenSchema, date: dateSchema, answers: z.array(z.number().int().min(0).max(10)).length(5) }),
     response: z.object({
       correct: z.number(), xpAwarded: z.number(), streak: z.number(), freezes: z.number(),
       freezeUsed: z.boolean(), freezeEarned: z.boolean(), alreadyDone: z.boolean(),
@@ -994,6 +1315,8 @@ export const Actions = {
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       if (args.date !== istToday()) throw new Error("This challenge is for today only. Refresh the page.");
+      const questions = dailyQuestions(args.date);
+      const correct = questions.reduce((n, q, i) => n + (args.answers[i] === q.answer ? 1 : 0), 0);
       const existing = await db.select().from(schema.dailyChallenges)
         .where(and(eq(schema.dailyChallenges.userId, user.id), eq(schema.dailyChallenges.challengeDate, args.date)));
       const stateRows = await db.select().from(schema.dailyChallengeState).where(eq(schema.dailyChallengeState.userId, user.id));
@@ -1001,12 +1324,12 @@ export const Actions = {
       if (existing[0]) {
         return { correct: existing[0].correct, xpAwarded: 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1, freezeUsed: false, freezeEarned: false, alreadyDone: true };
       }
-      const xp = args.correct * 10 + (args.correct === 5 ? 25 : 0);
+      const xp = correct * 10 + (correct === 5 ? 25 : 0);
       const inserted = await db.insert(schema.dailyChallenges).values({
-        userId: user.id, challengeDate: args.date, correct: args.correct, total: 5, xpAwarded: xp, completedAt: new Date(),
+        userId: user.id, challengeDate: args.date, correct: correct, total: 5, xpAwarded: xp, completedAt: new Date(),
       }).onConflictDoNothing().returning();
       if (inserted.length === 0) {
-        return { correct: args.correct, xpAwarded: 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1, freezeUsed: false, freezeEarned: false, alreadyDone: true };
+        return { correct: correct, xpAwarded: 0, streak: st?.streak ?? 0, freezes: st?.freezes ?? 1, freezeUsed: false, freezeEarned: false, alreadyDone: true };
       }
       let xpAwarded = 0;
       if (xp > 0) {
@@ -1027,7 +1350,7 @@ export const Actions = {
       await db.insert(schema.dailyChallengeState).values({
         userId: user.id, streak, freezes, lastDate: args.date, updatedAt: new Date(),
       }).onConflictDoUpdate({ target: schema.dailyChallengeState.userId, set: { streak, freezes, lastDate: args.date, updatedAt: new Date() } });
-      return { correct: args.correct, xpAwarded, streak, freezes, freezeUsed, freezeEarned, alreadyDone: false };
+      return { correct: correct, xpAwarded, streak, freezes, freezeUsed, freezeEarned, alreadyDone: false };
     },
   }),
   getMissions: defineAction({
@@ -1049,12 +1372,13 @@ export const Actions = {
     },
   }),
 
+
   submitMission: defineAction({
-    description: "Finishes one SOC Mission: saves best score/grade/time and attempts, enforces one-by-one unlocking, and awards XP once on first completion (by grade, capped). Replays improve the best score but pay no extra XP.",
+    description: "Finishes one SOC Mission: the server grades the submitted decision picks (20/12/6 points per step by retries), saves best score/grade/time, enforces one-by-one unlocking, and awards XP once on first completion. Client-reported scores are not accepted.",
     request: z.object({
       token: tokenSchema,
       missionId: z.enum(SOC_MISSION_IDS, { error: "That mission does not exist." }),
-      score: z.number().int().min(0).max(100),
+      picks: z.array(z.array(z.number().int().min(0).max(10)).min(1).max(6)).min(1).max(10),
       timeSeconds: z.number().int().min(0).max(3600),
     }),
     response: z.object({
@@ -1065,14 +1389,19 @@ export const Actions = {
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const idx = SOC_MISSION_IDS.indexOf(args.missionId);
+      const mission = MISSIONS.find((m) => m.id === args.missionId);
+      if (!mission) throw new Error("That mission does not exist.");
       const rows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, user.id));
       const done = new Set(rows.map((r) => r.missionId));
       if (idx > 0 && !done.has(SOC_MISSION_IDS[idx - 1] ?? "")) {
         throw new Error("This mission is locked. Finish the mission before it first.");
       }
+      const graded = gradePicks(mission.steps.map((st) => st.correct), args.picks, [20, 12, 6]);
+      if (graded == null) throw new Error("Finish every decision in the mission, then submit.");
+      const score = graded;
       const existing = rows.find((r) => r.missionId === args.missionId);
-      const grade = missionGrade(args.score);
-      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
+      const grade = missionGrade(score);
+      const bestScore = Math.max(existing?.bestScore ?? 0, score);
       const bestGrade = missionGrade(bestScore);
       const attempts = (existing?.attempts ?? 0) + 1;
       const bestTimeSeconds = existing?.bestTimeSeconds == null
@@ -1085,24 +1414,18 @@ export const Actions = {
         target: [schema.missionResults.userId, schema.missionResults.missionId],
         set: { bestScore, bestGrade, attempts, bestTimeSeconds, updatedAt: now },
       });
-      let xpAwarded = 0;
-      if (!existing) {
-        const xp = Math.min(MISSION_XP_BY_GRADE[grade] ?? 60, 150);
-        const inserted = await db.insert(schema.xpEvents).values({
-          userId: user.id, eventKey: `soc-mission:${args.missionId}`, kind: "soc-mission",
-          xp, backfilled: 0, createdAt: now,
-        }).onConflictDoNothing().returning();
-        xpAwarded = inserted[0]?.xp ?? 0;
-      }
+      const xpAwarded = !existing
+        ? await awardXpOnce(db, user.id, `soc-mission:${args.missionId}`, "soc-mission", Math.min(MISSION_XP_BY_GRADE[grade] ?? 60, 150))
+        : 0;
       const after = new Set([...done, args.missionId]);
       return {
-        missionId: args.missionId, score: args.score, grade, bestScore, bestGrade, attempts,
+        missionId: args.missionId, score, grade, bestScore, bestGrade, attempts,
         firstCompletion: !existing, xpAwarded, completedCount: after.size,
         unlockedIds: SOC_MISSION_IDS.filter((_id, i) => i === 0 || after.has(SOC_MISSION_IDS[i - 1] ?? "")),
       };
     },
   }),
-  getHackathon: defineAction({
+    getHackathon: defineAction({
     description: "This week's Hackathon Challenge (resets Monday, India time): your best score, countdown reset time, and the weekly leaderboard (names only).",
     request: z.object({ token: tokenSchema }),
     response: z.object({
@@ -1125,11 +1448,13 @@ export const Actions = {
     },
   }),
 
+
   submitHackathon: defineAction({
-    description: "Finishes a Hackathon Challenge run (score out of 1000): saves this week's best score/grade/time, awards XP once per week by grade, and returns your weekly rank. Replays can improve score/rank but pay no extra XP that week.",
+    description: "Finishes a Hackathon Challenge run: the server rebuilds that week's run and grades the submitted picks (50/30/15 per challenge by retries, max 1000), saves the week's best, awards XP once per week. Client-reported scores are not accepted; elapsed time is only a leaderboard tiebreak.",
     request: z.object({
       token: tokenSchema,
-      score: z.number().int().min(0).max(1000),
+      weekKey: dateSchema.optional(),
+      picks: z.array(z.array(z.number().int().min(0).max(10)).min(1).max(6)).length(20),
       timeSeconds: z.number().int().min(0).max(7200),
     }),
     response: z.object({
@@ -1140,12 +1465,21 @@ export const Actions = {
     }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const weekKey = hackathonWeekKey();
+      const currentWeek = hackathonWeekKey();
+      const weekKey = args.weekKey ?? currentWeek;
+      // A run started just before Monday reset may finish in the new week.
+      if (weekKey !== currentWeek && weekKey !== addDays(currentWeek, -7)) {
+        throw new Error("That hackathon week is over. Start this week's run.");
+      }
+      const run = buildRun(weekKey);
+      const graded = gradePicks(run.map((c) => c.correct), args.picks, [50, 30, 15]);
+      if (graded == null) throw new Error("Finish all 20 challenges, then submit.");
+      const score = graded;
       const existingRows = await db.select().from(schema.hackathonResults)
         .where(and(eq(schema.hackathonResults.userId, user.id), eq(schema.hackathonResults.weekKey, weekKey)));
       const existing = existingRows[0];
-      const grade = hackathonGrade(args.score);
-      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
+      const grade = hackathonGrade(score);
+      const bestScore = Math.max(existing?.bestScore ?? 0, score);
       const bestGrade = hackathonGrade(bestScore);
       const attempts = (existing?.attempts ?? 0) + 1;
       const bestTimeSeconds = existing?.bestTimeSeconds == null
@@ -1158,25 +1492,18 @@ export const Actions = {
         target: [schema.hackathonResults.userId, schema.hackathonResults.weekKey],
         set: { bestScore, bestGrade, attempts, bestTimeSeconds, updatedAt: now },
       });
-      let xpAwarded = 0;
-      if (!existing) {
-        const xp = Math.min(HACKATHON_XP_BY_GRADE[grade] ?? 120, 300);
-        const inserted = await db.insert(schema.xpEvents).values({
-          userId: user.id, eventKey: `hackathon:${weekKey}`, kind: "hackathon",
-          xp, backfilled: 0, createdAt: now,
-        }).onConflictDoNothing().returning();
-        xpAwarded = inserted[0]?.xp ?? 0;
-      }
+      const xpAwarded = !existing
+        ? await awardXpOnce(db, user.id, `hackathon:${weekKey}`, "hackathon", Math.min(HACKATHON_XP_BY_GRADE[grade] ?? 120, 300))
+        : 0;
       const { board, myRank, totalPlayers } = await hackathonBoard(db, weekKey, user.id);
       return {
-        weekKey, resetAt: hackathonResetAt().toISOString(), score: args.score, grade,
+        weekKey, resetAt: hackathonResetAt().toISOString(), score, grade,
         bestScore, bestGrade, attempts, firstThisWeek: !existing, xpAwarded,
         leaderboard: board, myRank, totalPlayers,
       };
     },
   }),
-
-  getProHackathon: defineAction({
+    getProHackathon: defineAction({
     description: "Pro Hackathon (3-phase SOC loop): your all-time best score/grade/time/attempts and the all-time leaderboard (names/avatars only).",
     request: z.object({ token: tokenSchema }),
     response: z.object({
@@ -1196,11 +1523,16 @@ export const Actions = {
     },
   }),
 
+
   submitProHackathon: defineAction({
-    description: "Finishes a Pro Hackathon run (score out of 1000): saves all-time best score/grade/time, awards XP once on first completion by grade, returns rank. Replays improve best/rank, pay no extra XP.",
+    description: "Finishes a Pro Hackathon run: the server re-runs every challenge check on the submitted texts (comment-only keywords do not pass detection checks; revealing/copying the sample caps that challenge at 40%), saves all-time best, awards XP once. Client-reported scores are not accepted; elapsed time only sets the speed portion within the chosen duration.",
     request: z.object({
       token: tokenSchema,
-      score: z.number().int().min(0).max(1000),
+      submissions: z.array(z.object({
+        text: z.string().max(8000),
+        tries: z.number().int().min(1).max(50),
+        sampleRevealed: z.boolean(),
+      })).length(12),
       timeSeconds: z.number().int().min(0).max(28800),
       durationMinutes: z.union([z.literal(45), z.literal(120), z.literal(240)]),
     }),
@@ -1211,11 +1543,27 @@ export const Actions = {
     }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
+      const earned: Record<"tp" | "fp" | "mitre", number> = { tp: 0, fp: 0, mitre: 0 };
+      PRO_CHALLENGES.forEach((ch, i) => {
+        const sub = args.submissions[i];
+        if (!sub) return;
+        const passed = runChecks(ch, sub.text);
+        const factor = proChallengeFactor(ch, sub.text, sub.sampleRevealed);
+        ch.checks.forEach((k, j) => {
+          if (passed[j]) earned[k.cat] += (PRO_CHECK_POINTS[i]?.[j] ?? 0) * factor;
+        });
+      });
+      const capped = (cat: "tp" | "fp" | "mitre") => Math.min(PRO_MAX[cat], Math.round(earned[cat]));
+      const extraTries = args.submissions.reduce((n, sub) => n + Math.max(0, sub.tries - 1), 0);
+      const ratio = args.timeSeconds / Math.max(1, args.durationMinutes * 60);
+      const speedBase = ratio <= 1 ? 1 - 0.5 * ratio : Math.max(0, 0.5 - (ratio - 1));
+      const speedScore = Math.round(PRO_SPEED_MAX * speedBase * Math.max(0.7, 1 - extraTries * 0.02));
+      const score = Math.min(1000, capped("tp") + capped("fp") + capped("mitre") + speedScore);
       const existingRows = await db.select().from(schema.proHackathonResults)
         .where(eq(schema.proHackathonResults.userId, user.id));
       const existing = existingRows[0];
-      const grade = hackathonGrade(args.score);
-      const bestScore = Math.max(existing?.bestScore ?? 0, args.score);
+      const grade = hackathonGrade(score);
+      const bestScore = Math.max(existing?.bestScore ?? 0, score);
       const bestGrade = hackathonGrade(bestScore);
       const attempts = (existing?.attempts ?? 0) + 1;
       const bestTimeSeconds = existing?.bestTimeSeconds == null
@@ -1228,23 +1576,17 @@ export const Actions = {
         target: schema.proHackathonResults.userId,
         set: { bestScore, bestGrade, attempts, bestTimeSeconds, updatedAt: now },
       });
-      let xpAwarded = 0;
-      if (!existing) {
-        const xp = Math.min(PRO_HACKATHON_XP_BY_GRADE[grade] ?? 200, 500);
-        const inserted = await db.insert(schema.xpEvents).values({
-          userId: user.id, eventKey: "pro-hackathon:first", kind: "pro-hackathon",
-          xp, backfilled: 0, createdAt: now,
-        }).onConflictDoNothing().returning();
-        xpAwarded = inserted[0]?.xp ?? 0;
-      }
+      const xpAwarded = !existing
+        ? await awardXpOnce(db, user.id, "pro-hackathon:first", "pro-hackathon", Math.min(PRO_HACKATHON_XP_BY_GRADE[grade] ?? 200, 500))
+        : 0;
       const { board, myRank, totalPlayers } = await proHackathonBoard(db, user.id);
       return {
-        score: args.score, grade, bestScore, bestGrade, attempts,
+        score, grade, bestScore, bestGrade, attempts,
         firstCompletion: !existing, xpAwarded, leaderboard: board, myRank, totalPlayers,
       };
     },
   }),
-  askTutor: defineAction({
+    askTutor: defineAction({
     description: "AI Tutor chatbot: answers SOC/cyber doubts in very simple English. Uses Google Gemini when GEMINI_API_KEY is set on the server; otherwise (or if the API fails) answers from a built-in offline knowledge base. Login required, max 30 questions per user per day (IST), question max 500 characters. Questions/answers are not stored.",
     request: z.object({
       token: tokenSchema,
@@ -1279,12 +1621,24 @@ export const Actions = {
       try {
         answer = await askGemini(args.question, args.history);
         mode = "ai";
-      } catch {
+      } catch (err) {
         // No key, API down, timeout, blocked reply: offline tutor answers.
+        // Log the reason (never the key or the question) for diagnosis.
+        console.error("tutor fallback:", err instanceof Error ? err.message : "unknown error");
         answer = offlineTutorAnswer(args.question);
         mode = "offline";
       }
-      return { answer, mode, remainingToday: Math.max(0, TUTOR_DAILY_LIMIT - used), dailyLimit: TUTOR_DAILY_LIMIT };
+      // Offline answers are free: refund the reserved slot so only real AI
+      // answers count toward the daily limit.
+      let usedFinal = used;
+      if (mode === "offline") {
+        const refunded = await db.update(schema.aiTutorUsage)
+          .set({ count: sql`GREATEST(${schema.aiTutorUsage.count} - 1, 0)`, updatedAt: new Date() })
+          .where(and(eq(schema.aiTutorUsage.userId, user.id), eq(schema.aiTutorUsage.usageDate, today)))
+          .returning();
+        usedFinal = refunded[0]?.count ?? Math.max(0, used - 1);
+      }
+      return { answer, mode, remainingToday: Math.max(0, TUTOR_DAILY_LIMIT - usedFinal), dailyLimit: TUTOR_DAILY_LIMIT };
     },
   }),
 };

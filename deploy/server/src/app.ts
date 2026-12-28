@@ -26,17 +26,45 @@ const MIME: Record<string, string> = {
   ".map": "application/json",
 };
 
+/* Security headers on every response. CSP allows the in-page
+   youtube-nocookie embeds, YouTube thumbnails and Google Fonts the
+   client actually uses; everything else is same-origin. */
+const SECURITY_HEADERS: Record<string, string> = {
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https://img.youtube.com https://i.ytimg.com",
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+};
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: { "content-type": "application/json; charset=utf-8", ...SECURITY_HEADERS },
   });
 }
 
+const MAX_BODY_BYTES = 256 * 1024;
+
 async function handleAction(db: Db, req: Request): Promise<Response> {
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) return json({ error: "Request too large." }, 413);
   let payload: { action?: unknown; args?: unknown };
   try {
-    payload = (await req.json()) as { action?: unknown; args?: unknown };
+    const text = await req.text();
+    if (text.length > MAX_BODY_BYTES) return json({ error: "Request too large." }, 413);
+    payload = JSON.parse(text) as { action?: unknown; args?: unknown };
   } catch {
     return json({ error: "Bad request. Try again." }, 400);
   }
@@ -79,13 +107,24 @@ export function createApp(db: Db, clientDistDir: string) {
       return json({ error: "Not found." }, 404);
     }
 
-    // Static client with SPA fallback. Block path traversal.
+    if (path === "/robots.txt") {
+      return new Response("User-agent: *\nAllow: /\n", {
+        headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS },
+      });
+    }
+    // Static client. Block path traversal. SPA fallback ONLY for
+    // extensionless routes: a missing /assets/*.js or *.png is a real 404,
+    // not index.html with a 200 (which breaks browsers and hides bad links).
     const rel = normalize(path).replace(/^(\.\.[/\\])+/, "").replace(/^\/+/, "");
     const filePath = join(clientDistDir, rel === "" ? "index.html" : rel);
+    const looksLikeFile = /\.[a-zA-Z0-9]{1,10}$/.test(path) || path.startsWith("/assets/");
+    if (looksLikeFile && !(existsSync(filePath) && !filePath.endsWith("/"))) {
+      return new Response("Not found.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    }
     const target = existsSync(filePath) && !filePath.endsWith("/") ? filePath : join(clientDistDir, "index.html");
     const file = Bun.file(target);
     if (!(await file.exists())) {
-      return new Response("Client not built. Run: bun run build", { status: 503 });
+      return new Response("Client not built. Run: bun run build", { status: 503, headers: SECURITY_HEADERS });
     }
     const ext = target.slice(target.lastIndexOf("."));
     const isIndex = target.endsWith("index.html");
@@ -95,6 +134,7 @@ export function createApp(db: Db, clientDistDir: string) {
         // Hashed assets can cache forever; index.html must revalidate so
         // new deploys show up immediately.
         "cache-control": isIndex ? "no-cache" : "public, max-age=31536000, immutable",
+        ...SECURITY_HEADERS,
       },
     });
   };

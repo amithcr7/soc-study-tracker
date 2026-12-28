@@ -35,7 +35,12 @@ export async function askGemini(question: string, history: TutorTurn[]): Promise
     { role: "user", parts: [{ text: question }] },
   ];
   let lastError: Error = new Error("Gemini unavailable");
+  // Short waits: max 8s per model, 15s total, then the offline tutor answers
+  // instead of leaving the learner staring at a spinner.
+  const deadline = Date.now() + 15000;
   for (const model of models) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 1500) break;
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -47,7 +52,7 @@ export async function askGemini(question: string, history: TutorTurn[]): Promise
             contents,
             generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
           }),
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(Math.min(8000, remainingMs)),
         },
       );
       if (!res.ok) { console.error(`Gemini API failed: HTTP ${res.status} (model ${model})`); lastError = new Error(`Gemini HTTP ${res.status}`); continue; }
@@ -123,7 +128,7 @@ const KB: KbEntry[] = [
   },
   {
     keys: ["linux", "bash", "grep", "chmod", "sudo"],
-    answer: "Linux is an operating system, like Windows, but very common on servers. SOC analysts read Linux logs often.\n\nMust-know commands:\n- ls = list files. cd = change folder. pwd = where am I?\n- cat file = read a file. grep word file = find lines with a word.\n- ps aux = running programs. ss -tulpn = open network ports.\n- sudo = run as admin. whoami = my user name.\n\nExample: grep 'Failed password' /var/log/auth.log shows failed SSH logins.\n\nNext step: Terminal tab, Linux missions. Your prompt shows your name, like amith@soc-lab:~$",
+    answer: "Linux is an operating system, like Windows, but very common on servers. SOC analysts read Linux logs often.\n\nMust-know commands:\n- ls = list files. cd = change folder. pwd = where am I?\n- cat file = read a file. grep word file = find lines with a word.\n- ps aux = running programs. ss -tulpn = open network ports.\n- sudo = run as admin. whoami = my user name.\n\nExample: grep 'Failed password' /var/log/auth.log shows failed SSH logins.\n\nNext step: Terminal tab, Linux missions. Your prompt shows your name, like yourname@soc-lab:~$",
   },
   {
     keys: ["port", "ports"],

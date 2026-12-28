@@ -939,7 +939,7 @@ export const EXAMPLES: Record<string, string> = {
   w2t3: "Nmap basics (your own lab only):  nmap -sS 192.168.1.10  (SYN scan) · nmap -sV  (service versions) · nmap -O  (OS guess)",
   w2t6: "/24=254 hosts · /25=126 · /26=62 · /27=30 · /28=14 · /29=6 · /30=2. Block size = 256 − last mask octet.",
   w3t1: "ls -la · cd /var/log · cat auth.log | grep -i failed · find /var -name '*.log' · tail -f /var/log/syslog",
-  w3t2: "chmod 755 script.sh  (rwxr-xr-x) · chmod 600 key.pem  (rw-------) · chown amith:amith file · ls -l shows permissions",
+  w3t2: "chmod 755 script.sh  (rwxr-xr-x) · chmod 600 key.pem  (rw-------) · chown learner:learner file · ls -l shows permissions",
   w3t3: "ps aux | grep ssh · top · systemctl status ssh · crontab -l · ls -la /proc/<pid>/exe",
   w3t4: "grep 'Failed password' /var/log/auth.log · journalctl -u ssh --since today · last · lastb  (failed logins)",
   w3t5: "grep 'Failed password' /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr | head",

@@ -421,13 +421,11 @@ export function App() {
 
   const setTopicDone = useMutation({
     mutationFn: (args: { topicId: string; done: boolean }) => api.setTopicDone({ ...args, token }),
-    onSuccess: (_data, args) => {
+    onSuccess: (res, args) => {
       if (args.done) {
         celebrate();
         const topic = ALL_TOPICS.find((t) => t.id === args.topicId);
-        awardXp([
-          { eventKey: `lesson:${args.topicId}`, kind: "lesson", label: topic?.title ?? "Lesson complete" },
-        ]);
+        if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, topic?.title ?? "Lesson complete");
         const wk = WEEKS.find((w) => w.topics.some((t) => t.id === args.topicId));
         const weekDone =
           wk && wk.topics.every((t) => t.id === args.topicId || doneSet.has(t.id));
@@ -445,16 +443,20 @@ export function App() {
     onSettled: invalidate,
   });
   const setMissionDone = useMutation({
-    mutationFn: (missionId: string) => api.setMissionDone({ token, missionId, done: true }),
-    onSuccess: (_data, missionId) => {
+    mutationFn: (args: { missionId: string; command?: string; answer?: string }) =>
+      api.setMissionDone({ token, missionId: args.missionId, done: true, command: args.command, answer: args.answer }),
+    onSuccess: (res) => {
       celebrate();
-      awardXp([{ eventKey: `mission:${missionId}`, kind: "mission", label: "Terminal mission complete" }]);
+      if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, "Terminal mission complete");
     },
     onError,
     onSettled: invalidate,
   });
   const awardBadges = useMutation({
     mutationFn: (badgeIds: string[]) => api.awardBadges({ token, badgeIds }),
+    onSuccess: (res) => {
+      if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, "Badge earned");
+    },
     onError,
     onSettled: invalidate,
   });
@@ -504,7 +506,7 @@ export function App() {
   const bossSeenCount = (weekNum: number) => bossSeenByWeek.get(weekNum)?.size ?? 0;
   const sessions = data?.sessions ?? [];
   const pace = pacePlan(data?.user.pace);
-  const target = pace.totalMinutes;
+  const target = data?.settings.dailyTargetMinutes ?? pace.totalMinutes;
   const today = todayKey();
   const todayMinutes = minutesOn(sessions, today);
   const streak = currentStreak(sessions);
@@ -592,32 +594,25 @@ export function App() {
     if (missing.length > 0) {
       missing.forEach((id) => awardingBadges.current.add(id));
       awardBadges.mutate(missing);
-      awardXp(
-        missing.map((id) => ({
-          eventKey: `badge:${id}`,
-          kind: "badge" as const,
-          label: `Badge: ${badges.find((b) => b.id === id)?.name ?? id}`,
-        })),
-      );
       setBadgeQueue((q) => [...q, ...missing.filter((id) => !q.includes(id))]);
       celebrate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, badges, persistedBadges]);
 
+  /* Practice badges/XP are graded and paid by the server (submitPractice);
+     this only shows the celebration. */
   const onPracticeBadge = (badgeId: string) => {
-    if (persistedBadges.has(badgeId) || awardingBadges.current.has(badgeId)) return;
-    awardingBadges.current.add(badgeId);
-    awardBadges.mutate([badgeId]);
-    awardXp([
-      {
-        eventKey: `badge:${badgeId}`,
-        kind: "badge",
-        label: `Badge: ${badges.find((b) => b.id === badgeId)?.name ?? badgeId}`,
-      },
-    ]);
+    if (persistedBadges.has(badgeId)) return;
     setBadgeQueue((q) => (q.includes(badgeId) ? q : [...q, badgeId]));
     celebrate();
+  };
+  const onPracticeSubmit = async (game: "quiz" | "triage" | "match", answers: (number | boolean)[]) => {
+    const res = await api.submitPractice({ token, game, answers });
+    if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, "Practice complete");
+    if (res.badgeAwarded) onPracticeBadge(res.badgeAwarded);
+    invalidate();
+    return res;
   };
   /* XP backfill: progress earned before XP existed (or any missed award)
      is credited silently once — unique event keys prevent double-counting. */
@@ -674,9 +669,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, questCompleted, questProg, quest, questDate]);
 
-  const finishBoss = async (weekNum: number, score: number) => {
+  const finishBoss = async (weekNum: number, answers: { questionId: string; choice: string }[]) => {
     const oldTotal = dataRef.current?.xpTotal ?? 0;
-    const res = await api.recordBossResult({ token, week: weekNum, score });
+    const res = await api.recordBossResult({ token, week: weekNum, answers });
     if (res.firstPass) {
       celebrate();
       if (res.xpAwarded > 0) {
@@ -694,7 +689,7 @@ export function App() {
     }
     invalidate();
     return {
-      score,
+      score: res.score,
       passed: res.passed,
       firstPass: res.firstPass,
       xpAwarded: res.xpAwarded,
@@ -1125,13 +1120,7 @@ export function App() {
             bestScore={bossByWeek.get(bossWeek)?.bestScore ?? null}
             alreadyPassed={bossPassedWeeks.has(bossWeek)}
             seenAt={bossSeenByWeek.get(bossWeek) ?? new Map()}
-            onMarkSeen={(questionIds) => {
-              api
-                .markBossQuestionsSeen({ token, week: bossWeek, questionIds })
-                .then(() => invalidate())
-                .catch(onError);
-            }}
-            onFinish={(score) => finishBoss(bossWeek, score)}
+            onFinish={(answers) => finishBoss(bossWeek, answers)}
             onBack={() => {
               setBossWeek(null);
               window.scrollTo({ top: 0 });
@@ -1178,7 +1167,7 @@ export function App() {
         )}
 
         {data && tab === "practice" && (
-          <PracticeTab onOpenTerminal={openTerminal} onBadge={onPracticeBadge} onXp={onPracticeXp} />
+          <PracticeTab onOpenTerminal={openTerminal} onBadge={onPracticeBadge} onXp={onPracticeXp} onPracticeSubmit={onPracticeSubmit} />
         )}
 
         {data && tab === "missions" && (
@@ -1214,7 +1203,7 @@ export function App() {
             kind={terminalKind}
             onKindChange={setTerminalKind}
             doneIds={new Set(data.terminalDoneIds)}
-            onMissionDone={(missionId) => setMissionDone.mutate(missionId)}
+            onMissionDone={(missionId, proof) => setMissionDone.mutate({ missionId, command: proof?.command, answer: proof?.answer })}
           />
         )}
 
