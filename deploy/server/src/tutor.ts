@@ -21,12 +21,40 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 /** Ask Google Gemini. Throws on any problem so the caller can fall back
-    to the offline tutor. The key travels in a header, never in the URL. */
-export async function askGemini(question: string, history: TutorTurn[]): Promise<string> {
+    to the offline tutor. The key travels in a header, never in the URL.
+
+    Strengthened 2026-12-28 (free tier still cannot promise 100% uptime):
+    - HTTP 503 (high demand): one auto-retry of the same model after a
+      short backoff, then the next fallback model.
+    - Timeout / network failure: move to the next fallback model after a
+      short backoff (retrying a hung model would just burn the budget).
+    - HTTP 429 (quota): never retry the same model in a tight loop; try
+      the next fallback model, which may have separate quota.
+    - Fallback models verified available 2026-12-28.
+    - Total wait capped ~22s so the learner is not stuck on a spinner. */
+export const GEMINI_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-lite-latest",
+];
+
+export interface AskGeminiOptions {
+  fetchFn?: typeof fetch;
+  sleepFn?: (ms: number) => Promise<void>;
+  deadlineMs?: number;
+  perAttemptMs?: number;
+}
+
+export async function askGemini(
+  question: string,
+  history: TutorTurn[],
+  opts: AskGeminiOptions = {},
+): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
   const primary = (process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite").replace(/[^a-zA-Z0-9._-]/g, "");
-  const models = [...new Set(["gemini-3.5-flash-lite", primary, "gemini-3.6-flash", "gemini-3.1-flash-lite"])];
+  const models = [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
   const contents = [
     ...history.slice(-8).map((t) => ({
       role: t.role === "assistant" ? "model" : "user",
@@ -34,40 +62,55 @@ export async function askGemini(question: string, history: TutorTurn[]): Promise
     })),
     { role: "user", parts: [{ text: question }] },
   ];
+  const fetchFn = opts.fetchFn ?? fetch;
+  const sleep = opts.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const perAttemptMs = opts.perAttemptMs ?? 7000;
+  const deadline = Date.now() + (opts.deadlineMs ?? 22000);
   let lastError: Error = new Error("Gemini unavailable");
-  // Short waits: max 8s per model, 15s total, then the offline tutor answers
-  // instead of leaving the learner staring at a spinner.
-  const deadline = Date.now() + 15000;
   for (const model of models) {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs < 1500) break;
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-            generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
-          }),
-          signal: AbortSignal.timeout(Math.min(8000, remainingMs)),
-        },
-      );
-      if (!res.ok) { console.error(`Gemini API failed: HTTP ${res.status} (model ${model})`); lastError = new Error(`Gemini HTTP ${res.status}`); continue; }
-      const body = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      const text = (body.candidates?.[0]?.content?.parts ?? [])
-        .map((part) => part.text ?? "")
-        .join("")
-        .trim();
-      if (!text) { lastError = new Error("Gemini returned no text"); continue; }
-      return text.slice(0, 4000);
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error("Gemini request failed");
-      console.error(`Gemini request failed (model ${model}): ${lastError.name}`);
+    // attempt 0 = first try, attempt 1 = the single 503 auto-retry.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs < 1200) throw lastError;
+      try {
+        const res = await fetchFn(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents,
+              generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+            }),
+            signal: AbortSignal.timeout(Math.min(perAttemptMs, remainingMs)),
+          },
+        );
+        if (!res.ok) {
+          console.error(`Gemini API failed: HTTP ${res.status} (model ${model}, attempt ${attempt + 1})`);
+          lastError = new Error(`Gemini HTTP ${res.status}`);
+          if (res.status === 503 && attempt === 0) {
+            await sleep(700); // short backoff, then retry same model once
+            continue;
+          }
+          break; // 429 / other errors: next fallback model, no tight retry
+        }
+        const body = (await res.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const text = (body.candidates?.[0]?.content?.parts ?? [])
+          .map((part) => part.text ?? "")
+          .join("")
+          .trim();
+        if (!text) { lastError = new Error("Gemini returned no text"); break; }
+        return text.slice(0, 4000);
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error("Gemini request failed");
+        console.error(`Gemini request failed (model ${model}): ${lastError.name}`);
+        // Timeout/network: short backoff, then retry via next fallback model.
+        if (deadline - Date.now() > 2000) await sleep(500);
+        break;
+      }
     }
   }
   throw lastError;

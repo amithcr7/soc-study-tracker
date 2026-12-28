@@ -17,6 +17,7 @@ import { dailyQuestions } from "../client/src/daily-data";
 import { PRO_CHALLENGES, proChallengeFactor, runChecks } from "../client/src/pro-data";
 import { PRACTICE_QUIZ, TRIAGE } from "../client/src/practice-data";
 import { questForDate } from "../client/src/quests";
+import { askGemini } from "../server/src/tutor";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -436,6 +437,58 @@ globalThis.fetch = (async () => new Response("quota", { status: 429 })) as unkno
 const tutorFallback = await call("askTutor", { token: tokenRewards, question: "What is a firewall?" });
 check("tutor falls back offline when Gemini fails", tutorFallback.status === 200
   && tutorFallback.body.mode === "offline" && /security guard/.test(tutorFallback.body.answer ?? ""));
+check("offline tutor answer refunds daily quota", tutorFallback.body.remainingToday === 29,
+  JSON.stringify(tutorFallback.body));
+
+// Strengthened tutor retry/fallback (mocked Gemini, no real network)
+{
+  const okBody = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Retry answer." }] } }] }), { status: 200 });
+  const noSleep = async () => {};
+  // 503 once, then success on the same model after backoff
+  const urls503: string[] = []; let sleeps503 = 0;
+  const ans503 = await askGemini("What is DNS?", [], {
+    sleepFn: async () => { sleeps503++; },
+    fetchFn: (async (url: any) => { urls503.push(String(url)); return urls503.length === 1 ? new Response("busy", { status: 503 }) : okBody(); }) as typeof fetch,
+  });
+  check("tutor 503 auto-retries same model then succeeds", ans503 === "Retry answer."
+    && urls503.length === 2 && urls503[0] === urls503[1]
+    && urls503[0]!.includes("gemini-3.5-flash-lite") && sleeps503 === 1, urls503.join(" | "));
+  // Timeout on first model, success on fallback model
+  const urlsTimeout: string[] = [];
+  const ansTimeout = await askGemini("What is DNS?", [], {
+    sleepFn: noSleep,
+    fetchFn: (async (url: any) => {
+      urlsTimeout.push(String(url));
+      if (urlsTimeout.length === 1) { const e = new Error("timed out"); e.name = "TimeoutError"; throw e; }
+      return okBody();
+    }) as typeof fetch,
+  });
+  check("tutor timeout falls to next fallback model", ansTimeout === "Retry answer."
+    && urlsTimeout.length === 2 && urlsTimeout[0]!.includes("gemini-3.5-flash-lite")
+    && urlsTimeout[1]!.includes("gemini-3.1-flash-lite"), urlsTimeout.join(" | "));
+  // 429 quota: no tight retry of same model; each fallback tried once
+  const urls429: string[] = [];
+  let threw429 = false;
+  try {
+    await askGemini("What is DNS?", [], {
+      sleepFn: noSleep,
+      fetchFn: (async (url: any) => { urls429.push(String(url)); return new Response("quota", { status: 429 }); }) as typeof fetch,
+    });
+  } catch { threw429 = true; }
+  check("tutor 429 no tight retry, fallbacks once each", threw429
+    && urls429.length === 4 && new Set(urls429).size === 4
+    && urls429.some((u) => u.includes("gemini-2.5-flash-lite"))
+    && urls429.some((u) => u.includes("gemini-flash-lite-latest")), urls429.join(" | "));
+  // All models 503: one retry each (8 calls), then throws -> offline fallback
+  let calls503All = 0; let threwAll = false;
+  try {
+    await askGemini("What is DNS?", [], {
+      sleepFn: noSleep,
+      fetchFn: (async () => { calls503All++; return new Response("busy", { status: 503 }); }) as unknown as typeof fetch,
+    });
+  } catch { threwAll = true; }
+  check("tutor all-503 retries once per model then gives up", threwAll && calls503All === 8, String(calls503All));
+}
 delete process.env.GEMINI_API_KEY;
 
 // Daily rate limit: seed user B at 30 today, next question blocked
