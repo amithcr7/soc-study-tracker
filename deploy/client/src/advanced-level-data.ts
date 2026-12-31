@@ -1,7 +1,6 @@
-/* Advanced level (Amith, 2026-12-31): two tracks, 6 modules each.
-   SOC Modules 1-3 are fully built; the other 9 modules are
-   syllabus outlines marked "Next after approval" until
-   Amith approves building them. Original simple-English advanced
+/* Advanced level (Amith, 2026-12-31): two tracks, 6 modules each,
+   all 12 modules fully built (Amith approved everything).
+   Original simple-English advanced
    content. Shared by client (display) and server (grading + unlocks).
    Golden rule in every lesson: test only systems you have permission
    to test; practice here uses sample logs and safe built-in labs. */
@@ -18,6 +17,11 @@ export interface AdvModule {
   id: string; track: "soc" | "bugbounty"; num: number; glyph: string; title: string;
   focus: string; outline: string[]; built: boolean;
 }
+
+import { ADV_SOC_M4_LESSONS, ADV_SOC_M5_LESSONS, ADV_SOC_M6_LESSONS } from "./advanced-soc-data2";
+import { ADV_BB_M1_LESSONS, ADV_BB_M2_LESSONS, ADV_BB_M3_LESSONS } from "./advanced-bb-data1";
+import { ADV_BB_M4_LESSONS, ADV_BB_M5_LESSONS, ADV_BB_M6_LESSONS } from "./advanced-bb-data2";
+export { ADV_SOC_M4_LESSONS, ADV_SOC_M5_LESSONS, ADV_SOC_M6_LESSONS, ADV_BB_M1_LESSONS, ADV_BB_M2_LESSONS, ADV_BB_M3_LESSONS, ADV_BB_M4_LESSONS, ADV_BB_M5_LESSONS, ADV_BB_M6_LESSONS };
 
 export const ADV_REFS: Record<"kql" | "spl" | "elastic" | "sigma" | "mitre" | "mitreTactics", AdvRef> = {
   mitre: { label: "MITRE ATT&CK — official matrix", url: "https://attack.mitre.org/" },
@@ -38,31 +42,31 @@ export const ADV_MODULES: AdvModule[] = [
   { id: "adv-soc-m3", track: "soc", num: 3, glyph: "🎯", title: "Threat hunting with MITRE ATT&CK", built: true,
     focus: "Hunt for attacker techniques before alerts fire.",
     outline: ["MITRE ATT&CK tactics and techniques map", "Hypothesis-driven hunting", "Hunting persistence and privilege escalation", "Hunting lateral movement and C2", "Hunt in logs with KQL/SPL pivots", "Capstone hunt report"] },
-  { id: "adv-soc-m4", track: "soc", num: 4, glyph: "🪟", title: "Windows incident response and digital forensics", built: false,
+  { id: "adv-soc-m4", track: "soc", num: 4, glyph: "🪟", title: "Windows incident response and digital forensics", built: true,
     focus: "Contain a Windows incident and collect evidence safely.",
     outline: ["IR phases and triage", "Volatile evidence order", "Registry and persistence artefacts", "Event log forensics", "Timeline building", "IR report writing"] },
-  { id: "adv-soc-m5", track: "soc", num: 5, glyph: "☁️", title: "Cloud security monitoring", built: false,
+  { id: "adv-soc-m5", track: "soc", num: 5, glyph: "☁️", title: "Cloud security monitoring", built: true,
     focus: "Watch Azure/AWS logs for identity and resource attacks.",
     outline: ["Cloud log sources", "Identity sign-in attacks", "Impossible travel and token theft", "Storage exposure detection", "Privilege escalation in cloud", "Cloud IR basics"] },
-  { id: "adv-soc-m6", track: "soc", num: 6, glyph: "🎣", title: "Phishing and basic malware analysis", built: false,
+  { id: "adv-soc-m6", track: "soc", num: 6, glyph: "🎣", title: "Phishing and basic malware analysis", built: true,
     focus: "Analyse phishing mail and triage suspicious files safely.",
     outline: ["Email headers and authentication", "URL and attachment triage", "Sandbox report reading", "Hashes and IOC extraction", "Static analysis basics", "Phishing incident playbook"] },
-  { id: "adv-bb-m1", track: "bugbounty", num: 1, glyph: "🔭", title: "Reconnaissance within a program's scope", built: false,
+  { id: "adv-bb-m1", track: "bugbounty", num: 1, glyph: "🔭", title: "Reconnaissance within a program's scope", built: true,
     focus: "Map the attack surface only where the program allows.",
     outline: ["Reading scope like a contract", "Subdomain discovery (in scope)", "Technology fingerprinting", "JS file and endpoint mining", "Building a target map", "Recon notes that pay off"] },
-  { id: "adv-bb-m2", track: "bugbounty", num: 2, glyph: "🔑", title: "Access control and IDOR", built: false,
+  { id: "adv-bb-m2", track: "bugbounty", num: 2, glyph: "🔑", title: "Access control and IDOR", built: true,
     focus: "Find broken object-level authorization with two accounts.",
     outline: ["Two-account method", "IDOR in APIs", "Horizontal vs vertical escalation", "UUID and encoded ID cases", "Detect and fix: server-side checks", "Writing the IDOR report"] },
-  { id: "adv-bb-m3", track: "bugbounty", num: 3, glyph: "💉", title: "Injection flaws (SQL injection, XSS)", built: false,
+  { id: "adv-bb-m3", track: "bugbounty", num: 3, glyph: "💉", title: "Injection flaws (SQL injection, XSS)", built: true,
     focus: "Detect injection safely and prove impact without harm.",
     outline: ["SQL injection detection", "Blind SQLi signals", "Reflected and stored XSS", "DOM XSS basics", "Detect and fix: parameterisation + encoding", "Safe proof-of-concept rules"] },
-  { id: "adv-bb-m4", track: "bugbounty", num: 4, glyph: "🌐", title: "SSRF and API security", built: false,
+  { id: "adv-bb-m4", track: "bugbounty", num: 4, glyph: "🌐", title: "SSRF and API security", built: true,
     focus: "Server-side request forgery and API abuse cases.",
     outline: ["SSRF basics and cloud metadata risk", "Blind SSRF detection", "API auth and rate limits", "Mass assignment", "Detect and fix: allowlists + egress control", "API report writing"] },
-  { id: "adv-bb-m5", track: "bugbounty", num: 5, glyph: "🧮", title: "Business logic flaws", built: false,
+  { id: "adv-bb-m5", track: "bugbounty", num: 5, glyph: "🧮", title: "Business logic flaws", built: true,
     focus: "Break the rules of the app, not just the code.",
     outline: ["Price and quantity tampering", "Coupon and referral abuse", "Race conditions", "Workflow skipping", "Detect and fix: server-side state checks", "Logic bug reports"] },
-  { id: "adv-bb-m6", track: "bugbounty", num: 6, glyph: "📝", title: "Writing clear reports", built: false,
+  { id: "adv-bb-m6", track: "bugbounty", num: 6, glyph: "📝", title: "Writing clear reports", built: true,
     focus: "Reports that triagers accept fast.",
     outline: ["Title and severity", "Steps to reproduce", "Impact in business words", "Evidence without oversharing", "Fix suggestion", "Handling duplicates and N/A"] },
 ];
@@ -501,11 +505,17 @@ export const ADV_SOC_M3_LESSONS: AdvLesson[] = [
 ];
 
 export const ADV_MODULE_LESSONS: Record<string, AdvLesson[]> = {
-  "adv-soc-m1": ADV_SOC_M1_LESSONS,
-  "adv-soc-m2": ADV_SOC_M2_LESSONS,
-  "adv-soc-m3": ADV_SOC_M3_LESSONS,
+  "adv-soc-m1": ADV_SOC_M1_LESSONS, "adv-soc-m2": ADV_SOC_M2_LESSONS, "adv-soc-m3": ADV_SOC_M3_LESSONS,
+  "adv-soc-m4": ADV_SOC_M4_LESSONS, "adv-soc-m5": ADV_SOC_M5_LESSONS, "adv-soc-m6": ADV_SOC_M6_LESSONS,
+  "adv-bb-m1": ADV_BB_M1_LESSONS, "adv-bb-m2": ADV_BB_M2_LESSONS, "adv-bb-m3": ADV_BB_M3_LESSONS,
+  "adv-bb-m4": ADV_BB_M4_LESSONS, "adv-bb-m5": ADV_BB_M5_LESSONS, "adv-bb-m6": ADV_BB_M6_LESSONS,
 };
-export const ADV_ALL_LESSONS: AdvLesson[] = [...ADV_SOC_M1_LESSONS, ...ADV_SOC_M2_LESSONS, ...ADV_SOC_M3_LESSONS];
+export const ADV_ALL_LESSONS: AdvLesson[] = [
+  ...ADV_SOC_M1_LESSONS, ...ADV_SOC_M2_LESSONS, ...ADV_SOC_M3_LESSONS,
+  ...ADV_SOC_M4_LESSONS, ...ADV_SOC_M5_LESSONS, ...ADV_SOC_M6_LESSONS,
+  ...ADV_BB_M1_LESSONS, ...ADV_BB_M2_LESSONS, ...ADV_BB_M3_LESSONS,
+  ...ADV_BB_M4_LESSONS, ...ADV_BB_M5_LESSONS, ...ADV_BB_M6_LESSONS,
+];
 export const ADV_LESSON_IDS = new Set(ADV_ALL_LESSONS.map((l) => l.id));
 export const ADV_TOTAL_BUILT = ADV_ALL_LESSONS.length;
 export const ADV_BADGE_ID = "adv-soc-siem";
@@ -513,6 +523,15 @@ export const ADV_MODULE_BADGES: Record<string, { id: string; name: string }> = {
   "adv-soc-m1": { id: "adv-soc-siem", name: "SIEM Log Analyst" },
   "adv-soc-m2": { id: "adv-soc-detection", name: "Detection Rule Builder" },
   "adv-soc-m3": { id: "adv-soc-threat-hunter", name: "Threat Hunter" },
+  "adv-soc-m4": { id: "adv-soc-ir", name: "Windows IR Responder" },
+  "adv-soc-m5": { id: "adv-soc-cloud", name: "Cloud Watcher" },
+  "adv-soc-m6": { id: "adv-soc-phishing", name: "Phishing Analyst" },
+  "adv-bb-m1": { id: "adv-bb-recon", name: "Scope Recon Scout" },
+  "adv-bb-m2": { id: "adv-bb-idor", name: "IDOR Hunter" },
+  "adv-bb-m3": { id: "adv-bb-injection", name: "Injection Defender" },
+  "adv-bb-m4": { id: "adv-bb-api", name: "API Guardian" },
+  "adv-bb-m5": { id: "adv-bb-logic", name: "Logic Breaker" },
+  "adv-bb-m6": { id: "adv-bb-reporter", name: "Clear Report Writer" },
 };
 export const ADV_MODULE_XP = 100;
 export const ADV_LESSON_XP = 40;
@@ -524,8 +543,9 @@ export function advModuleOfLesson(lessonId: string): string | null {
   return null;
 }
 
-/** Sequential unlock across built SOC modules in order
-    (Module 3 after Module 2; Master ID bypasses server-side). */
+/** Sequential unlock across all Advanced lessons in order
+    (SOC Modules 1-6, then Bug Bounty Modules 1-6;
+    Master ID bypasses server-side). */
 export function advLessonUnlocked(lessonId: string, done: Set<string>): boolean {
   const idx = ADV_ALL_LESSONS.findIndex((l) => l.id === lessonId);
   if (idx <= 0) return idx === 0;

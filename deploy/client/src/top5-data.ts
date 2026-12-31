@@ -314,6 +314,107 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<persistence>_<lateral>_<c2>}",
     hint1: "Three technique IDs, lower-case t plus numbers, joined by underscores. Drop the sub-technique part after the dot.",
   },
+  {
+    id: "flag-adv-ir-capstone", course: "soc", lessonId: "adv-soc-m4t6", glyph: "🪟", xp: 40,
+    title: "Advanced Windows IR capstone flag",
+    task: "From the capstone evidence, build the flag from the two compromised hosts in scope order.",
+    evidence: [
+      "analyst_note scope=WS-118,WS-204 evidence_preserved=yes",
+      "Run key persistence on WS-118; helpdesk2 admin on WS-204",
+    ],
+    format: "CSA{<first_host>_<second_host>}",
+    hint1: "Both hosts lower-case with hyphens, joined by underscore.",
+  },
+  {
+    id: "flag-adv-cloud-capstone", course: "soc", lessonId: "adv-soc-m5t6", glyph: "☁️", xp: 40,
+    title: "Advanced cloud capstone flag",
+    task: "Build the flag from the two cloud identity attack signs in this module: travel that cannot be real, and a stolen session token.",
+    evidence: [
+      "Sign-in Bengaluru 09:00, sign-in Frankfurt 09:20, same user",
+      "Session token replayed from a new device and IP",
+    ],
+    format: "CSA{<travel_sign>_<token_attack>}",
+    hint1: "First part is two words joined by underscore; second part also two words.",
+  },
+  {
+    id: "flag-adv-phishing-capstone", course: "soc", lessonId: "adv-soc-m6t6", glyph: "🎣", xp: 40,
+    title: "Advanced phishing capstone flag",
+    task: "Build the flag from the three email authentication checks in lesson order.",
+    evidence: [
+      "SPF checks the sending server",
+      "DKIM checks the message signature",
+      "DMARC sets the policy when checks fail",
+    ],
+    format: "CSA{<sender_ip_check>_<signature_check>_<policy_check>}",
+    hint1: "Three short abbreviations, lower-case, joined by underscores.",
+  },
+  {
+    id: "flag-adv-recon-capstone", course: "bugbounty", lessonId: "adv-bb-m1t6", glyph: "🔭", xp: 40,
+    title: "Advanced recon capstone flag",
+    task: "Build the flag from the golden recon rule: only targets the program allows.",
+    evidence: [
+      "Program scope lists app.example.test only",
+      "admin.example.test is explicitly out of scope",
+      "Golden rule: test only systems you have permission to test",
+    ],
+    format: "CSA{<allowed>_<boundary>_<only>}",
+    hint1: "Three words: in, scope, only.",
+  },
+  {
+    id: "flag-adv-idor-capstone", course: "bugbounty", lessonId: "adv-bb-m2t6", glyph: "🔑", xp: 40,
+    title: "Advanced IDOR capstone flag",
+    task: "Build the flag from the IDOR method and bug name: how many test accounts, then the bug.",
+    evidence: [
+      "Account A owns invoice 5001, account B owns invoice 5002",
+      "Account A session reads invoice 5002: broken object-level authorization",
+    ],
+    format: "CSA{<accounts>_<bug>}",
+    hint1: "Number word first: two. Then idor.",
+  },
+  {
+    id: "flag-adv-injection-capstone", course: "bugbounty", lessonId: "adv-bb-m3t6", glyph: "💉", xp: 40,
+    title: "Advanced injection capstone flag",
+    task: "Build the flag from the two fixes: SQL fix, joining word, XSS fix.",
+    evidence: [
+      "SQL injection fix: parameterised queries",
+      "XSS fix: output encoding",
+    ],
+    format: "CSA{<sql_fix>_and_<xss_fix>}",
+    hint1: "SQL fix is parameterise; XSS fix is encode.",
+  },
+  {
+    id: "flag-adv-api-capstone", course: "bugbounty", lessonId: "adv-bb-m4t6", glyph: "🌐", xp: 40,
+    title: "Advanced SSRF/API capstone flag",
+    task: "Build the flag from the two SSRF defences in lesson order.",
+    evidence: [
+      "Server fetches only allowlisted hosts",
+      "Outbound traffic blocked by egress control",
+    ],
+    format: "CSA{<allowed_list>_<outbound_control>}",
+    hint1: "First word allowlist; second part egress control.",
+  },
+  {
+    id: "flag-adv-logic-capstone", course: "bugbounty", lessonId: "adv-bb-m5t6", glyph: "🧮", xp: 40,
+    title: "Advanced business logic capstone flag",
+    task: "Build the flag from where state checks must live, and what they check.",
+    evidence: [
+      "Browser sends price=1; server must recalculate",
+      "Workflow step skipped; server must verify state",
+    ],
+    format: "CSA{<where>_<what>_checks}",
+    hint1: "Server-side first (two words), then state.",
+  },
+  {
+    id: "flag-adv-report-capstone", course: "bugbounty", lessonId: "adv-bb-m6t6", glyph: "📝", xp: 40,
+    title: "Advanced report writing capstone flag",
+    task: "Build the flag from the two things a triager needs most: clear steps, business impact.",
+    evidence: [
+      "Steps to reproduce with two test accounts",
+      "Impact written in business words, not only technical words",
+    ],
+    format: "CSA{<steps>_<impact>}",
+    hint1: "First part clear_steps; second part business_impact.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));

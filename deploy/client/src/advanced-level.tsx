@@ -211,8 +211,8 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">🚀 Advanced level</h2>
         <p className="mt-1 text-sm leading-6">
-          Two tracks, 6 modules each. SOC Modules 1-2 are fully built now; the other modules
-          show their syllabus and build one by one after approval. Every lesson: simple
+          Two tracks, 6 modules each — all 12 modules fully built, 72 lessons.
+          Every lesson: simple
           explanation, realistic scenario, hands-on sample-log task, quiz, official references,
           detect + fix. Golden rule: test only systems you have permission to test.
         </p>
@@ -231,8 +231,9 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
           </>
         )}
         <p className="mt-2 text-sm">
-          Built lessons progress: {doneCount}/{ADV_ALL_LESSONS.length} lessons · +{ADV_LESSON_XP} XP per lesson ·
-          module bonus +{ADV_MODULE_XP} XP and 🏅 SIEM Log Analyst / Detection Rule Builder / Threat Hunter badges
+          Progress: {doneCount}/{ADV_ALL_LESSONS.length} lessons · +{ADV_LESSON_XP} XP per lesson ·
+          module bonus +{ADV_MODULE_XP} XP and a 🏅 badge per module (SIEM Log Analyst, Threat Hunter,
+          Windows IR Responder, Cloud Watcher, Phishing Analyst, IDOR Hunter, Clear Report Writer and more)
           {doneCount === ADV_ALL_LESSONS.length ? " — earned ✅" : ""}
         </p>
       </div>

@@ -27,6 +27,15 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-adv-siem-capstone": "94e265888a555beac8124f1ef635f7e1710535877485bc14667dfa3ce07ce6e3",
   "flag-adv-detection-capstone": "26650a1ec441b19473cd04d0c525c6f3d8fc6605a42e3f1904f22d8f6430c665",
   "flag-adv-hunting-capstone": "bd95c061117929aab6d3c67e4be932a7a1cf0115e7488d4b335b27cc9d4657fa",
+  "flag-adv-ir-capstone": "9214804d076d07531397995df39a3d20209acd76f55f6e0b64031c88ebfec6ba",
+  "flag-adv-cloud-capstone": "74fd1c1b8427a69383fa4f9103c87db5f37175125ecc424ef6cbb6c3f00f138b",
+  "flag-adv-phishing-capstone": "95863f85140cc07c0db4f856f39e162ef2a4e8cf124159ce0058d0b4ae7b03e9",
+  "flag-adv-recon-capstone": "a599de782b1dc61bddc54e290bd1d1a8bd92430894606380404546ae36d0b0c7",
+  "flag-adv-idor-capstone": "df07292da338fb26aeae4c666cda091e413e054d83410249f7e3bd62ce6c8fa9",
+  "flag-adv-injection-capstone": "054034ad10d48a7c12defb9a919928ac0a59c30c340d96c06d1ee694d045c735",
+  "flag-adv-api-capstone": "f316563db6b2508452cdd74e68f2823da43f6a85cb30a1f084ff2951f8cac49b",
+  "flag-adv-logic-capstone": "6052de7743713084b155e26610c49ea134c9dc43b68013adca3b953ae1da1849",
+  "flag-adv-report-capstone": "dcc7cff6a51a193b7066ff148b6715d2455c1d33d7fc409b2ba075d2754d5cd1",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -54,6 +63,15 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-adv-siem-capstone": "The backup service account, underscore, then ws-214 in lower-case.",
   "flag-adv-detection-capstone": "sigma, then kql, then spl — three parts joined by underscores.",
   "flag-adv-hunting-capstone": "t1547, then t1021, then t1071 — main technique IDs joined by underscores.",
+  "flag-adv-ir-capstone": "ws-118 first, then ws-204.",
+  "flag-adv-cloud-capstone": "impossible_travel, then token_theft.",
+  "flag-adv-phishing-capstone": "spf, then dkim, then dmarc.",
+  "flag-adv-recon-capstone": "in_scope_only, three parts.",
+  "flag-adv-idor-capstone": "two_accounts, then idor.",
+  "flag-adv-injection-capstone": "parameterise, and, encode.",
+  "flag-adv-api-capstone": "allowlist, then egress_control.",
+  "flag-adv-logic-capstone": "server_side, then state_checks.",
+  "flag-adv-report-capstone": "clear_steps, then business_impact.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.

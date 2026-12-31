@@ -25,7 +25,7 @@ import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/pr
 import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
 import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
-import { ADV_MODULES, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
+import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -1178,12 +1178,19 @@ check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
   && top5UiSrc.includes("14 sections") && top5UiSrc.includes("every path free")
   && top5UiSrc.includes("certification preparation"));
 
-/* Advanced level: SOC Modules 1-3 built, 9 outlines next after approval */
-check("advanced: 12 modules, SOC modules 1-3 built, outlines for rest",
+/* Advanced level: all 12 modules built (Amith approved everything) */
+check("advanced: 12 modules, all built, 72 lessons",
   ADV_MODULES.length === 12
   && ADV_MODULES.filter((m) => m.track === "soc").length === 6
   && ADV_MODULES.filter((m) => m.track === "bugbounty").length === 6
-  && ADV_MODULES.filter((m) => m.built).length === 3
+  && ADV_MODULES.filter((m) => m.built).length === 12
+  && ADV_ALL_LESSONS.length === 72
+  && ADV_MODULES.every((m) => (ADV_MODULE_LESSONS[m.id] ?? []).length === 6)
+  && ADV_ALL_LESSONS.every((l) => l.summary.length > 80 && l.scenario.length > 40
+    && l.sampleLogs.length >= 3 && l.task.options.length === 4 && l.quiz.options.length === 4
+    && l.detect.length >= 2 && l.fix.length >= 2 && l.refs.length >= 2
+    && l.refs.every((r) => r.url.startsWith("https://")))
+  && Object.keys(ADV_MODULE_BADGES).length === 12
   && ADV_MODULES[1]?.title === "Detection rules (Sigma, KQL, Splunk SPL)"
   && ADV_MODULES[0]?.title === "SIEM and log analysis"
   && ADV_MODULES.every((m) => m.outline.length === 6));
@@ -1200,7 +1207,7 @@ const advStateStudent = await call("getState", { token: tokenTop5 });
 check("advanced: getState shows foundation progress + locked",
   advStateStudent.body.advanced?.unlocked === false
   && typeof advStateStudent.body.advanced?.foundationDone === "number"
-  && advStateStudent.body.advanced?.lessonsTotal === 18);
+  && advStateStudent.body.advanced?.lessonsTotal === 72);
 const advWrongTask = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advFirst.id, taskAnswer: (advFirst.task.correct + 1) % 4, quizAnswer: advFirst.quiz.correct });
 check("advanced: wrong hands-on task fails (Master too)", advWrongTask.status === 400 && /task/.test(advWrongTask.body.error ?? ""));
 const advWrongQuiz = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advFirst.id, taskAnswer: advFirst.task.correct, quizAnswer: (advFirst.quiz.correct + 1) % 4 });
@@ -1234,7 +1241,7 @@ for (const l of ADV_SOC_M2_LESSONS) {
 check("advanced module 2: Master completes all 6, module bonus + Detection Rule Builder badge",
   advM2Last.status === 200 && advM2Last.body.moduleComplete === true
   && advM2Last.body.badgeId === "adv-soc-detection" && advM2Last.body.xpAwarded === 40 + 100 + 25
-  && advM2Last.body.lessonsDone === 12 && advM2Last.body.lessonsTotal === 18);
+  && advM2Last.body.lessonsDone === 12 && advM2Last.body.lessonsTotal === 72);
 const advM2Repeat = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advM2First.id, taskAnswer: advM2First.task.correct, quizAnswer: advM2First.quiz.correct });
 check("advanced module 2: XP once only on repeat", advM2Repeat.body.xpAwarded === 0);
 const advM2FlagWrong = await call("submitFlag", { token: regMaster.body.token, taskId: "flag-adv-detection-capstone", flag: "CSA{wrong_flag}" });
@@ -1257,16 +1264,56 @@ for (const l of ADV_SOC_M3_LESSONS) {
 check("advanced module 3: Master completes all 6, module bonus + Threat Hunter badge",
   advM3Last.status === 200 && advM3Last.body.moduleComplete === true
   && advM3Last.body.badgeId === "adv-soc-threat-hunter" && advM3Last.body.xpAwarded === 40 + 100 + 25
-  && advM3Last.body.lessonsDone === 18 && advM3Last.body.lessonsTotal === 18);
+  && advM3Last.body.lessonsDone === 18 && advM3Last.body.lessonsTotal === 72);
 const advM3Repeat = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advM3First.id, taskAnswer: advM3First.task.correct, quizAnswer: advM3First.quiz.correct });
 check("advanced module 3: XP once only on repeat", advM3Repeat.body.xpAwarded === 0);
 const advM3FlagWrong = await call("submitFlag", { token: regMaster.body.token, taskId: "flag-adv-hunting-capstone", flag: "CSA{wrong_flag}" });
 check("advanced module 3: capstone flag wrong fails", advM3FlagWrong.body.correct === false);
 const advM3Flag = await call("submitFlag", { token: regMaster.body.token, taskId: "flag-adv-hunting-capstone", flag: "CSA{t1547_t1021_t1071}" });
 check("advanced module 3: capstone flag correct pays XP", advM3Flag.body.correct === true && advM3Flag.body.xpAwarded === 40);
+/* Remaining 9 modules: Master completes each, bonus + unique badge, capstone flags */
+const advRest: [string, string, string][] = [
+  ["adv-soc-m4", "adv-soc-ir", "flag-adv-ir-capstone"],
+  ["adv-soc-m5", "adv-soc-cloud", "flag-adv-cloud-capstone"],
+  ["adv-soc-m6", "adv-soc-phishing", "flag-adv-phishing-capstone"],
+  ["adv-bb-m1", "adv-bb-recon", "flag-adv-recon-capstone"],
+  ["adv-bb-m2", "adv-bb-idor", "flag-adv-idor-capstone"],
+  ["adv-bb-m3", "adv-bb-injection", "flag-adv-injection-capstone"],
+  ["adv-bb-m4", "adv-bb-api", "flag-adv-api-capstone"],
+  ["adv-bb-m5", "adv-bb-logic", "flag-adv-logic-capstone"],
+  ["adv-bb-m6", "adv-bb-reporter", "flag-adv-report-capstone"],
+];
+const advFlagAnswers: Record<string, string> = {
+  "flag-adv-ir-capstone": "CSA{ws-118_ws-204}",
+  "flag-adv-cloud-capstone": "CSA{impossible_travel_token_theft}",
+  "flag-adv-phishing-capstone": "CSA{spf_dkim_dmarc}",
+  "flag-adv-recon-capstone": "CSA{in_scope_only}",
+  "flag-adv-idor-capstone": "CSA{two_accounts_idor}",
+  "flag-adv-injection-capstone": "CSA{parameterise_and_encode}",
+  "flag-adv-api-capstone": "CSA{allowlist_egress_control}",
+  "flag-adv-logic-capstone": "CSA{server_side_state_checks}",
+  "flag-adv-report-capstone": "CSA{clear_steps_business_impact}",
+};
+for (const [moduleId, badgeId, flagId] of advRest) {
+  const lessons = ADV_MODULE_LESSONS[moduleId]!;
+  const wrong = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: lessons[0]!.id, taskAnswer: (lessons[0]!.task.correct + 1) % 4, quizAnswer: lessons[0]!.quiz.correct });
+  check(`advanced ${moduleId}: wrong task fails`, wrong.status === 400);
+  let last: any = null;
+  for (const l of lessons) last = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: l.id, taskAnswer: l.task.correct, quizAnswer: l.quiz.correct });
+  check(`advanced ${moduleId}: Master completes 6, bonus + badge ${badgeId}`,
+    last.status === 200 && last.body.moduleComplete === true && last.body.badgeId === badgeId
+    && last.body.xpAwarded === 40 + 100 + 25 && last.body.lessonsTotal === 72);
+  const flagWrong = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: "CSA{wrong_flag}" });
+  const flagOk = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: advFlagAnswers[flagId] });
+  check(`advanced ${moduleId}: capstone flag wrong fails, correct pays XP`,
+    flagWrong.body.correct === false && flagOk.body.correct === true && flagOk.body.xpAwarded === 40);
+}
+const advAllState = await call("getState", { token: regMaster.body.token });
+check("advanced: Master progress 72/72 after all modules",
+  advAllState.body.advanced?.lessonsDone === 72 && advAllState.body.advanced?.lessonsTotal === 72);
 const advUiSrc = await Bun.file(join(import.meta.dir, "../client/src/advanced-level.tsx")).text();
-check("advanced UI: tracks, unlock rule, next-after-approval, golden rule, no coming-soon",
-  advUiSrc.includes("Advanced level") && advUiSrc.includes("Next after approval") && advUiSrc.includes("Threat Hunter")
+check("advanced UI: tracks, unlock rule, all built, golden rule, no coming-soon",
+  advUiSrc.includes("Advanced level") && advUiSrc.includes("all 12 modules fully built") && advUiSrc.includes("Threat Hunter")
   && advUiSrc.includes("permission to test") && advUiSrc.includes("Official references")
   && !/coming soon/i.test(advUiSrc));
 

@@ -1934,13 +1934,13 @@ export const Actions = {
   }),
 
   completeAdvancedLesson: defineAction({
-    description: "Advanced level SOC Modules 1-3: server grades hands-on task + quiz, enforces foundation unlock (Master ID bypass) and sequential lessons, pays lesson XP once; finishing a module pays bonus XP once and earns its badge (SIEM Log Analyst / Detection Rule Builder / Threat Hunter).",
+    description: "Advanced level, all 12 modules (SOC 1-6 + Bug Bounty 1-6): server grades hands-on task + quiz, enforces foundation unlock (Master ID bypass) and sequential lessons, pays lesson XP once; finishing a module pays bonus XP once and earns its badge.",
     request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(40), taskAnswer: z.number().int().min(0).max(10), quizAnswer: z.number().int().min(0).max(10) }),
     response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number(), moduleComplete: z.boolean(), badgeId: z.string().nullable() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const lesson = ADV_ALL_LESSONS.find((l) => l.id === args.lessonId);
-      if (!lesson) throw new Error("That Advanced lesson does not exist yet. SOC Modules 1-2 are built; other modules build after approval.");
+      if (!lesson) throw new Error("That Advanced lesson does not exist.");
       const done = await allDoneIdsOf(db, user.id);
       const master = isMasterEmail(user.email);
       if (!master && !advancedFoundation(done).unlocked) {
