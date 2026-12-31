@@ -572,6 +572,44 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[]; initi
   );
 }
 
+
+/* Certificate badge visual for certification-prep paths (Amith: add the
+   certificate as shown in the image). Original CSS/SVG shield, per-cert
+   color + code; honest preparation wording stays. */
+export const CERT_BADGES: Record<string, { code: string; color: string }> = {
+  "sal1-prep": { code: "SAL1", color: "#38BDF8" },
+  "sal2-prep": { code: "SAL2", color: "#818CF8" },
+  "pt1-prep": { code: "PT1", color: "#F87171" },
+  "web1-prep": { code: "WEB1", color: "#FB923C" },
+  "pt2-prep": { code: "PT2", color: "#E879F9" },
+  "ai1-prep": { code: "AI1", color: "#A78BFA" },
+};
+export function CertBadge(props: { pathId: string; size?: number }) {
+  const cert = CERT_BADGES[props.pathId];
+  if (!cert) return null;
+  const size = props.size ?? 54;
+  return (
+    <span className="cert-badge inline-flex items-center gap-2" role="img"
+      aria-label={`${cert.code} Professional Certification preparation badge`}>
+      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true"
+        style={{ filter: `drop-shadow(0 0 8px ${cert.color})` }}>
+        <path d="M32 3 54 10v18c0 15-9.5 26-22 33C19.5 54 10 43 10 28V10Z"
+          fill="#121A2B" stroke={cert.color} strokeWidth="3" />
+        <path d="M32 9 48 14v14c0 11.5-7 20-16 25.5C23 48 16 39.5 16 28V14Z"
+          fill={cert.color} opacity="0.18" />
+        <text x="32" y="31" textAnchor="middle" fontSize="11" fontWeight="800"
+          fill={cert.color} fontFamily="JetBrains Mono, monospace">{cert.code}</text>
+        <text x="32" y="44" textAnchor="middle" fontSize="6.5" fontWeight="700"
+          fill="#E6EDF7" fontFamily="Inter, sans-serif">PREP</text>
+      </svg>
+      <span className="text-xs font-bold" style={{ color: cert.color }}>
+        Professional Certification
+        <span className="block font-semibold text-[var(--dim)]">preparation</span>
+      </span>
+    </span>
+  );
+}
+
 /* ---------------- Career Skills ---------------- */
 export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string) => void }) {
   return (
@@ -595,7 +633,7 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                 return (
                   <button key={p.id} type="button" onClick={() => props.onOpen(p.id)}
                     className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-transparent hover:ring-[var(--accent)]">
-                    <span className="text-xl" aria-hidden="true">{p.glyph}</span>
+                    {CERT_BADGES[p.id] ? <CertBadge pathId={p.id} /> : <span className="text-xl" aria-hidden="true">{p.glyph}</span>}
                     <span className="block font-bold">{p.title}</span>
                     <span className="block text-xs font-semibold text-[var(--dim)]">
                       {p.kind} · <DifficultySignal label={p.difficulty} /> {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
@@ -700,7 +738,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
         ← Back to Career Skills
       </button>
       <div className="mt-3 rounded-3xl bg-[var(--surface)] p-5">
-        <p className="text-4xl" aria-hidden="true">{path.glyph}</p>
+        {CERT_BADGES[path.id] ? <CertBadge pathId={path.id} size={72} /> : <p className="text-4xl" aria-hidden="true">{path.glyph}</p>}
         <h2 className="mt-2 text-2xl font-bold">{path.title}</h2>
         <p className="mt-1 text-sm font-semibold">{path.column} · {path.kind} · <DifficultySignal label={path.difficulty} /> {path.difficulty} · ~{path.hours} hours · {path.sections.length} sections · {lessons.length} lessons · Free</p>
         <p className="mt-2 text-sm leading-6">{path.blurb}</p>
@@ -717,6 +755,11 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
           </p>
         )}
         <p className="mt-3 text-sm font-bold">Progress: {doneCount}/{lessons.length} lessons · {percent}%</p>
+        {percent === 100 && CERT_BADGES[path.id] && (
+          <p className="mt-2 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 text-sm font-bold">
+            <CertBadge pathId={path.id} /> Preparation complete — ready for the external exam. Cyber Sec Academy does not issue that certificate.
+          </p>
+        )}
         <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
           <div className="h-full bg-[var(--accent)]" style={{ width: `${percent}%` }} />
         </div>

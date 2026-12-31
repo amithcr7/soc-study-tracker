@@ -1005,6 +1005,9 @@ check("old hash links convert to clean URLs, verify/share links clean",
   const top5Src = readFileSync(new URL("../client/src/top5.tsx", import.meta.url), "utf8");
   const mapSrc2 = readFileSync(new URL("../client/src/learning-map.tsx", import.meta.url), "utf8");
   const advSrc = readFileSync(new URL("../client/src/advanced-level.tsx", import.meta.url), "utf8");
+  check("cert badges: SAL1/SAL2/PT1/WEB1/PT2/AI1 shield + honest prep wording",
+    ["SAL1", "SAL2", "PT1", "WEB1", "PT2", "AI1"].every((c) => top5Src.includes(`code: "${c}"`))
+    && top5Src.includes("Professional Certification") && top5Src.includes("cert-badge"));
   check("difficulty network signal bars: Beginner 1, Intermediate 2, Advanced 3",
     diffSrc.includes("DifficultySignal") && diffSrc.includes("network signal")
     && diffSrc.includes("Beginner = 1 bar") && diffSrc.includes("Advanced = 3 bars")
