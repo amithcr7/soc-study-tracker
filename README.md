@@ -44,24 +44,26 @@ Practice, Compete. Every card opens its own content page.
 - **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
   next step), server-graded score/report, best score kept, XP once/day.
 - **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,
-  6 modules each, unlocks after a foundation path (Pre Security,
-  Cyber Security 101, or SOC Foundation Weeks 1-5; Master ID open
-  access). SOC Module 1 "SIEM and log analysis", Module 2
-  "Detection rules (Sigma, KQL, Splunk SPL)" and Module 3 "Threat
-  hunting with MITRE ATT&CK" are fully built
-  (6 lessons each: log sources, Windows auth logs, KQL/SPL, correlation
-  and tuning, timeline pivoting, capstone with flag task; good-rule
-  design, Sigma anatomy, KQL detections, SPL detections, false-positive
-  tuning/testing, capstone with flag task; ATT&CK map, hypothesis
-  hunting, persistence/privilege escalation, lateral movement/C2,
-  KQL/SPL hunt pivots, capstone hunt report with flag task; simple
-  explanation, scenario, sample-log task, quiz, official references,
-  detect + fix, +40 XP/lesson, +100 XP module bonus, SIEM Log Analyst,
-  Detection Rule Builder and Threat Hunter badges). The other 9 modules
-  show syllabus outlines
-  and build one
-  by one after approval. Golden rule: test only systems you have
-  permission to test.
+  6 modules each, **all 12 modules fully built (72 lessons)**,
+  unlocks after a foundation path (Pre Security, Cyber Security 101,
+  or SOC Foundation Weeks 1-5; Master ID open access).
+  SOC: 1 SIEM and log analysis, 2 Detection rules (Sigma, KQL, Splunk
+  SPL), 3 Threat hunting with MITRE ATT&CK, 4 Windows incident
+  response and digital forensics, 5 Cloud security monitoring,
+  6 Phishing and basic malware analysis.
+  Bug Bounty: 1 Reconnaissance within a program's scope, 2 Access
+  control and IDOR, 3 Injection flaws (SQL injection, XSS),
+  4 SSRF and API security, 5 Business logic flaws, 6 Writing clear
+  reports. Each module: 6 lessons with simple explanation, realistic
+  scenario, sample-log / safe practice task, quiz, official references
+  (Microsoft, MITRE, OWASP, PortSwigger Academy, AWS, CISA, NIST),
+  detect + fix, capstone flag task (server hash-checked), +40 XP per
+  lesson once, +100 XP module bonus once, and a unique badge per
+  module (SIEM Log Analyst, Detection Rule Builder, Threat Hunter,
+  Windows IR Responder, Cloud Watcher, Phishing Analyst, Scope Recon
+  Scout, IDOR Hunter, Injection Defender, API Guardian, Logic
+  Breaker, Clear Report Writer). Sequential unlocking for students.
+  Golden rule: test only systems you have permission to test.
 - **Public learner profile** — opt-in share link (off by default) with
   paths/%, badges, certificates, streak; email never shown; owner is
   shown as Master ID.
