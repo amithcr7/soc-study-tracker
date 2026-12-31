@@ -59,6 +59,8 @@ import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePag
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { AdvancedLevelPage } from "./advanced-level";
+import { RelatedLessons } from "./related";
+import { searchCatalog } from "./related-data";
 import { ADV_MODULE_BADGES } from "./advanced-level-data";
 import { JR_PENTESTER_BADGE } from "./jr-pentester-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
@@ -123,7 +125,7 @@ const TAB_HASH: Record<Tab, string> = {
   leaderboard: "#/leaderboard", challenge: "#/daily", core: "#/core",
   history: "#/history", profile: "#/profile",
 };
-type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null; careerPathId?: string | null; shareId?: string | null };
+type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null; careerPathId?: string | null; shareId?: string | null; lessonId?: string | null };
 function parseRoute(hash: string): Route | null {
   const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
   if (!clean) return null;
@@ -140,7 +142,16 @@ function parseRoute(hash: string): Route | null {
     return { tab: "presecurity", psModule: null, psLessonId: null };
   }
   if ((parts[0] === "careers" || parts[0] === "career-skills") && parts[1]) {
-    return { tab: "careerpath", psModule: null, psLessonId: null, careerPathId: parts[1] };
+    return { tab: "careerpath", psModule: null, psLessonId: null, careerPathId: parts[1],
+      lessonId: parts[2] === "lesson" && parts[3] ? parts[3] : null };
+  }
+  /* Lesson deep links (related-lesson binding): click opens content. */
+  const lessonTabs: Record<string, Tab> = {
+    "soc-analyst": "course", "bug-bounty": "bugbounty",
+    "cyber-security-101": "cs101", "advanced": "advanced",
+  };
+  if (parts[1] === "lesson" && parts[2] && lessonTabs[parts[0] ?? ""]) {
+    return { tab: lessonTabs[parts[0] ?? ""]!, psModule: null, psLessonId: null, lessonId: parts[2] };
   }
   if (parts[0] === "learner" && parts[1]) {
     return { tab: "learner", psModule: null, psLessonId: null, shareId: parts[1] };
@@ -158,7 +169,13 @@ function routeHash(route: Route): string {
   if (route.tab === "presecurity" && route.psLessonId) return `#/pre-security/lesson/${route.psLessonId}`;
   if (route.tab === "presecurity" && route.psModule) return `#/pre-security/module/${route.psModule}`;
   if (route.tab === "stage" && route.stageId) return `#/stage/${route.stageId}`;
-  if (route.tab === "careerpath" && route.careerPathId) return `#/careers/${route.careerPathId}`;
+  if (route.tab === "careerpath" && route.careerPathId) {
+    return route.lessonId ? `#/careers/${route.careerPathId}/lesson/${route.lessonId}` : `#/careers/${route.careerPathId}`;
+  }
+  if (route.lessonId) {
+    const base: Partial<Record<Tab, string>> = { course: "soc-analyst", bugbounty: "bug-bounty", cs101: "cyber-security-101", advanced: "advanced" };
+    if (base[route.tab]) return `#/${base[route.tab]}/lesson/${route.lessonId}`;
+  }
   if (route.tab === "learner" && route.shareId) return `#/learner/${route.shareId}`;
   return TAB_HASH[route.tab];
 }
@@ -330,6 +347,7 @@ export function App() {
   const [stageId, setStageId] = useState<StageId | null>(null);
   const [careerPathId, setCareerPathId] = useState<string | null>(null);
   const [shareId, setShareId] = useState<string | null>(null);
+  const [deepLessonId, setDeepLessonId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -404,8 +422,9 @@ export function App() {
     setStageId(route.stageId ?? null);
     setCareerPathId(route.careerPathId ?? null);
     setShareId(route.shareId ?? null);
+    setDeepLessonId(route.lessonId ?? null);
     if (route.tab === "course") {
-      setLessonId(null);
+      setLessonId(route.lessonId ?? null);
       setBossWeek(null);
     }
     setMenuOpen(false);
@@ -444,8 +463,8 @@ export function App() {
       setStageId(route.stageId ?? null);
       setCareerPathId(route.careerPathId ?? null);
       setShareId(route.shareId ?? null);
-    setCareerPathId(route.careerPathId ?? null);
-    setShareId(route.shareId ?? null);
+      setDeepLessonId(route.lessonId ?? null);
+      if (route.tab === "course") { setLessonId(route.lessonId ?? null); setBossWeek(null); }
       setMenuOpen(false);
       window.scrollTo({ top: 0 });
     };
@@ -1368,6 +1387,7 @@ export function App() {
             onToggleDone={(topicId, done) => setTopicDone.mutate({ topicId, done })}
             onFinishKc={finishBbKc}
             onSubmitLab={submitBbLab}
+            initialLessonId={deepLessonId}
             onOpenCertificates={() => goTab("certificates")}
             onNotice={setNotice}
             onSaveNote={async (text) => { await addNote.mutateAsync(text); }}
@@ -1492,11 +1512,11 @@ export function App() {
           <CareersPage done={doneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
         )}
         {data && tab === "careerpath" && careerPathId && (
-          <CareerPathPage pathId={careerPathId} done={doneSet} flagsDone={data.flagsDone} onBack={() => goTab("careers")} />
+          <CareerPathPage pathId={careerPathId} done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} onBack={() => goTab("careers")} />
         )}
-        {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} />}
+        {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />}
         {data && tab === "advanced" && (
-          <AdvancedLevelPage done={doneSet} flagsDone={data.flagsDone} advanced={data.advanced} />
+          <AdvancedLevelPage done={doneSet} flagsDone={data.flagsDone} advanced={data.advanced} initialLessonId={deepLessonId} />
         )}
         {data && tab === "simulator" && (
           <SocSimulatorPage bestScore={data.socSimulator.bestScore} attempts={data.socSimulator.attempts} />
@@ -1504,7 +1524,7 @@ export function App() {
         {tab === "learner" && shareId && <PublicProfilePage shareId={shareId} />}
 
         {data && tab === "stage" && stageId === "cyber-101" && (
-          <Cs101Page done={doneSet} flagsDone={data.flagsDone} />
+          <Cs101Page done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />
         )}
         {data && tab === "stage" && stageId !== null && stageId !== "cyber-101" && (
           <StagePage
@@ -3297,7 +3317,8 @@ function SearchResults(props: {
     const week = WEEKS.find((w) => w.topics.some((x) => x.id === t.id));
     return `${t.title} ${t.detail} ${week?.title ?? ""}`.toLowerCase().includes(q);
   });
-  if (matches.length === 0) {
+  const crossCourse = q ? searchCatalog(q).filter((l) => l.course !== "soc") : [];
+  if (matches.length === 0 && crossCourse.length === 0) {
     return (
       <p className="mt-3 text-sm text-[var(--dim)]">
         No lessons match. Try “Sigma”, “phishing”, “Kerberos”, or clear the level filter.
@@ -3305,6 +3326,7 @@ function SearchResults(props: {
     );
   }
   return (
+    <>
     <ul className="mt-3 space-y-1" aria-label={`${matches.length} matching lessons`}>
       {matches.slice(0, 30).map((t) => {
         const week = WEEKS.find((w) => w.topics.some((x) => x.id === t.id));
@@ -3353,6 +3375,26 @@ function SearchResults(props: {
         </li>
       )}
     </ul>
+    {crossCourse.length > 0 && (
+      <div className="mt-4">
+        <h3 className="text-sm font-bold">🔗 Same topic in other courses — bound together</h3>
+        <ul className="mt-2 space-y-1" aria-label="Matching lessons in other courses">
+          {crossCourse.slice(0, 12).map((l) => (
+            <li key={l.id}>
+              <a href={l.hash} aria-label={`Open lesson: ${l.title} in ${l.courseLabel}`}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-[var(--surface-2)]">
+                <span className="min-w-0">
+                  <span className="font-medium">{l.title}</span>
+                  <span className="block text-sm text-[var(--dim)]">{l.courseLabel} · {l.section}</span>
+                </span>
+                <span className="shrink-0 text-sm font-bold text-[var(--accent)]">Open →</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -3762,6 +3804,7 @@ function LessonView(props: {
         </button>
       </article>
 
+      <RelatedLessons lessonId={topic.id} doneSet={props.doneSet} />
       {lockedNavMsg && (
         <p role="status" className="pop-in rounded-2xl bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed ring-1 ring-[var(--border)]">
           {lockedNavMsg}

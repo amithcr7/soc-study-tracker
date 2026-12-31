@@ -25,6 +25,7 @@ import { CAREER_LESSON_MAP, CAREER_PATHS } from "../../client/src/career-data";
 import { JR_PENTESTER_BADGE } from "../../client/src/jr-pentester-data";
 import { FLAG_HASHES, FLAG_HINT2, SIM_ANSWERS } from "./top5-secrets";
 import { ADV_ALL_LESSONS, ADV_LESSON_XP, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_MODULE_XP, ADV_TOTAL_BUILT, advLessonUnlocked, advModuleOfLesson } from "../../client/src/advanced-level-data";
+import { BOUND_GROUPS, BOUND_GROUP_OF } from "../../client/src/related-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -272,6 +273,51 @@ async function awardXpOnce(db: Db, userId: number, eventKey: string, kind: strin
     userId, eventKey, kind, xp, backfilled: backfilled ? 1 : 0, createdAt: new Date(),
   }).onConflictDoNothing().returning();
   return inserted[0]?.xp ?? 0;
+}
+/* ---------- bound equivalent lessons (Amith: "if anything is similar
+   bind it" + "has i have already completed") ----------
+   Truly equivalent starter lessons (BOUND_GROUPS) share completion:
+   completing one marks its equivalents done in their courses, XP is
+   paid once total for the group, and syncBoundCompletions binds
+   existing progress retroactively on load. Related-but-deeper lessons
+   are links only and never share completion. */
+async function markLessonDone(db: Db, userId: number, lessonId: string): Promise<void> {
+  await db.insert(schema.topicProgress).values({ userId, topicId: lessonId, done: 1, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
+}
+async function markBoundComplete(db: Db, userId: number, lessonId: string): Promise<string[]> {
+  const group = BOUND_GROUP_OF.get(lessonId);
+  if (!group) return [];
+  const added: string[] = [];
+  for (const id of group.lessonIds) {
+    if (id === lessonId) continue;
+    await markLessonDone(db, userId, id);
+    added.push(id);
+  }
+  return added;
+}
+/** Retroactive binding: any completed lesson binds its equivalents. */
+export async function syncBoundCompletions(db: Db, userId: number): Promise<number> {
+  const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
+  const done = new Set(rows.filter((r) => r.done === 1).map((r) => r.topicId));
+  let added = 0;
+  for (const group of BOUND_GROUPS) {
+    if (!group.lessonIds.some((id) => done.has(id))) continue;
+    for (const id of group.lessonIds) {
+      if (!done.has(id)) { await markLessonDone(db, userId, id); done.add(id); added += 1; }
+    }
+  }
+  return added;
+}
+/** Lesson XP, paid once total for a bound group (no duplicate farming). */
+async function awardLessonXp(db: Db, userId: number, lessonId: string, xp: number): Promise<number> {
+  const group = BOUND_GROUP_OF.get(lessonId);
+  if (group) {
+    const rows = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, userId));
+    const paidKeys = new Set(rows.map((r) => r.eventKey));
+    if (group.lessonIds.some((id) => paidKeys.has(`lesson:${id}`))) return 0;
+  }
+  return awardXpOnce(db, userId, `lesson:${lessonId}`, "lesson", xp);
 }
 /** Grade retry-style picks: each step lists option indices tried in order;
     the last must be correct, earlier ones wrong and distinct. */
@@ -946,6 +992,7 @@ export const Actions = {
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const uid = user.id;
+      await syncBoundCompletions(db, uid); // already-completed lessons bind equivalents
       const sessions = await db.select().from(schema.studySessions).where(eq(schema.studySessions.userId, uid)).orderBy(desc(schema.studySessions.date), desc(schema.studySessions.id));
       const progress = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, uid));
       const terminalProgress = await db.select().from(schema.terminalProgress).where(eq(schema.terminalProgress.userId, uid));
@@ -1069,7 +1116,20 @@ export const Actions = {
       }
       await db.insert(schema.topicProgress).values({ userId: user.id, topicId: args.topicId, done: args.done ? 1 : 0, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: args.done ? 1 : 0, updatedAt: new Date() } });
-      const xpAwarded = args.done ? await awardXpOnce(db, user.id, `lesson:${args.topicId}`, "lesson", XP_BY_KIND.lesson ?? 50) : 0;
+      if (args.done) {
+        await markBoundComplete(db, user.id, args.topicId);
+      } else {
+        // Undo unmarks the whole bound group, else retroactive sync re-marks it.
+        const group = BOUND_GROUP_OF.get(args.topicId);
+        if (group) {
+          for (const id of group.lessonIds) {
+            if (id === args.topicId) continue;
+            await db.insert(schema.topicProgress).values({ userId: user.id, topicId: id, done: 0, updatedAt: new Date() })
+              .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 0, updatedAt: new Date() } });
+          }
+        }
+      }
+      const xpAwarded = args.done ? await awardLessonXp(db, user.id, args.topicId, XP_BY_KIND.lesson ?? 50) : 0;
       return { ok: true as const, xpAwarded };
     },
   }),
@@ -1089,9 +1149,9 @@ export const Actions = {
       if (args.answers.length !== lesson.checks.length || lesson.checks.some((c, i) => args.answers[i] !== c.correct)) {
         throw new Error("Quick check not passed yet. Read the hint, fix the wrong answer, and try again.");
       }
-      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
-        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
-      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", 30);
+      await markLessonDone(db, user.id, lesson.id);
+      await markBoundComplete(db, user.id, lesson.id);
+      const xpAwarded = await awardLessonXp(db, user.id, lesson.id, 30);
       const after = await psDoneIdsOf(db, user.id);
       return { ok: true as const, xpAwarded, lessonsDone: after.size, lessonsTotal: PS_TOTAL };
     },
@@ -1192,6 +1252,16 @@ export const Actions = {
       const newlyAwarded: { eventKey: string; kind: string; xp: number }[] = [];
       for (const e of args.events) {
         if (!(await xpEventIsReal(db, user.id, e.eventKey, e.kind))) continue;
+        if (e.kind === "lesson") {
+          // Bound group XP is paid once total, even via backfill claims.
+          const topicId = e.eventKey.replace(/^lesson:/, "");
+          const group = BOUND_GROUP_OF.get(topicId);
+          if (group) {
+            const rows = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, user.id));
+            const paidKeys = new Set(rows.map((r) => r.eventKey));
+            if (group.lessonIds.some((id) => id !== topicId && paidKeys.has(`lesson:${id}`))) continue;
+          }
+        }
         const xp = await awardXpOnce(db, user.id, e.eventKey, e.kind, XP_BY_KIND[e.kind] ?? 0, e.backfilled);
         if (xp > 0) newlyAwarded.push({ eventKey: e.eventKey, kind: e.kind, xp });
       }
@@ -1906,9 +1976,9 @@ export const Actions = {
       const done = new Set(rows.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).map((r) => r.topicId));
       if (!isMasterEmail(user.email) && !cs101Unlocked(lesson.id, done)) throw new Error("This lesson is locked. Finish the previous Cyber Security 101 lesson first.");
       if (args.answer !== lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
-      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
-        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
-      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", 30);
+      await markLessonDone(db, user.id, lesson.id);
+      await markBoundComplete(db, user.id, lesson.id);
+      const xpAwarded = await awardLessonXp(db, user.id, lesson.id, 30);
       const after = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
       return { ok: true as const, xpAwarded, lessonsDone: after.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).length, lessonsTotal: CS101_TOTAL };
     },
@@ -1930,9 +2000,9 @@ export const Actions = {
         throw new Error("This lesson is locked. Finish the previous lesson in this path first.");
       }
       if (args.answer !== entry.lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
-      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: args.lessonId, done: 1, updatedAt: new Date() })
-        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
-      let xpAwarded = await awardXpOnce(db, user.id, `lesson:${args.lessonId}`, "lesson", 20);
+      await markLessonDone(db, user.id, args.lessonId);
+      await markBoundComplete(db, user.id, args.lessonId);
+      let xpAwarded = await awardLessonXp(db, user.id, args.lessonId, 20);
       const after = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
       const doneAfter = new Set(after.filter((r) => r.done === 1).map((r) => r.topicId));
       const lessonsDone = entry.pathLessons.filter((l) => doneAfter.has(l.id)).length;
@@ -1968,9 +2038,9 @@ export const Actions = {
       }
       if (args.taskAnswer !== lesson.task.correct) throw new Error("Hands-on task not correct yet. Read the sample logs again, use Hint 1 (free), and retry.");
       if (args.quizAnswer !== lesson.quiz.correct) throw new Error("Quiz not passed yet. Use a hint, fix the answer, try again.");
-      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
-        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
-      let xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", ADV_LESSON_XP);
+      await markLessonDone(db, user.id, lesson.id);
+      await markBoundComplete(db, user.id, lesson.id);
+      let xpAwarded = await awardLessonXp(db, user.id, lesson.id, ADV_LESSON_XP);
       const after = await allDoneIdsOf(db, user.id);
       const moduleId = advModuleOfLesson(lesson.id) ?? "adv-soc-m1";
       const moduleLessons = ADV_MODULE_LESSONS[moduleId] ?? [];
@@ -2077,6 +2147,7 @@ export const Actions = {
       const userRows = await db.select().from(schema.users).where(eq(schema.users.id, share.userId));
       const owner = userRows[0];
       if (!owner) throw new Error("This profile link is off or does not exist.");
+      await syncBoundCompletions(db, owner.id);
       const progress = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, owner.id));
       const done = new Set(progress.filter((r) => r.done === 1).map((r) => r.topicId));
       const xp = await xpTotalOf(db, owner.id);

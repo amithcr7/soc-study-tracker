@@ -8,6 +8,7 @@ import { PS_INTERVIEW, PS_LESSONS, PS_MODULES, PS_TOTAL, psUnlocked, type PsLess
 import { FlagForLesson, RoomHeader } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import { PS_FILE_TASKS, PS_SAFETY_LINE } from "./presecurity-file-data";
+import { RelatedLessons } from "./related";
 
 export function PageBreadcrumb(props: {
   trail: { label: string; onClick?: () => void }[];
@@ -478,6 +479,7 @@ export function PreSecurityLessonPage(props: PsPageProps & { lessonId: string })
           props.onOpenModule(lesson.module);
         }}
       />
+      <RelatedLessons lessonId={lesson.id} doneSet={props.doneSet} />
     </section>
   );
 }

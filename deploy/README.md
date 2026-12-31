@@ -60,6 +60,17 @@ Practice, Compete. Every card opens its own content page.
   (server hash-checked, answers never in the client bundle, XP once),
   Hint 1 free / Hint 2 costs 5 XP once per question, room-style lesson
   headers (difficulty, minutes, Guided/Challenge, task checklist).
+- **Similar lessons bound together** — every lesson page shows
+  "Similar lessons — bound together": related lessons on the same
+  topic in other courses (660-lesson catalog, 36 topics, deep links
+  that open the lesson), and search finds bound topics across all
+  courses. Truly equivalent starter lessons (32 groups, 66 lessons —
+  e.g. Defensive/Offensive Intro, OWASP Top 10, Burp/SQLi/XSS/SSRF/
+  IDOR starters) share completion: finishing one counts the bound
+  equivalents as completed in their courses (progress % updates,
+  unlocking respects it, existing progress binds retroactively on
+  load), with XP paid once total for the group. Deeper related
+  lessons are links only and never share completion.
 - **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
   next step), server-graded score/report, best score kept, XP once/day.
 - **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,

@@ -15,6 +15,7 @@ import { CS101_ADVANCED, CS101_LESSONS, CS101_SAFETY_LINE, CS101_SECTIONS, CS101
 import { CAREER_COLUMNS, CAREER_PATHS, CAREER_PATH_MAP, type CareerLesson, type CareerPath } from "./career-data";
 import { JR_PENTESTER_BADGE, JR_PENTESTER_SAFETY_LINE } from "./jr-pentester-data";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
+import { RelatedLessons } from "./related";
 
 function useInvalidate() {
   const qc = useQueryClient();
@@ -463,7 +464,7 @@ function Cs101AdvancedChallenges(props: { section: number }) {
   );
 }
 
-function Cs101LessonView(props: { lesson: Cs101Lesson; done: boolean; flagsDone: string[]; onBack: () => void }) {
+function Cs101LessonView(props: { lesson: Cs101Lesson; done: boolean; doneSet: Set<string>; flagsDone: string[]; onBack: () => void }) {
   const { lesson } = props;
   const invalidate = useInvalidate();
   return (
@@ -500,18 +501,20 @@ function Cs101LessonView(props: { lesson: Cs101Lesson; done: boolean; flagsDone:
           invalidate();
           return `✅ Correct! ${lesson.check.why}${r.xpAwarded ? ` +${r.xpAwarded} XP` : " (XP already paid)"} · ${r.lessonsDone}/${r.lessonsTotal} lessons`;
         }} />
+      <RelatedLessons lessonId={lesson.id} doneSet={props.doneSet} />
     </article>
   );
 }
 
-export function Cs101Page(props: { done: Set<string>; flagsDone: string[] }) {
+export function Cs101Page(props: { done: Set<string>; flagsDone: string[]; initialLessonId?: string | null }) {
   const [openSection, setOpenSection] = useState<number | null>(1);
   const [lessonId, setLessonId] = useState<string | null>(null);
+  useEffect(() => { if (props.initialLessonId) setLessonId(props.initialLessonId); }, [props.initialLessonId]);
   const doneCount = CS101_LESSONS.filter((l) => props.done.has(l.id)).length;
   const percent = Math.round((doneCount / CS101_TOTAL) * 100);
   const lesson = CS101_LESSONS.find((l) => l.id === lessonId);
   if (lesson) {
-    return <Cs101LessonView lesson={lesson} done={props.done.has(lesson.id)} flagsDone={props.flagsDone} onBack={() => setLessonId(null)} />;
+    return <Cs101LessonView lesson={lesson} done={props.done.has(lesson.id)} doneSet={props.done} flagsDone={props.flagsDone} onBack={() => setLessonId(null)} />;
   }
   return (
     <section className="cs101-page mx-auto mt-6 max-w-4xl text-left">
@@ -638,7 +641,7 @@ function CareerFileTaskCard(props: { lesson: CareerLesson }) {
   );
 }
 
-function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done: boolean; flagsDone: string[]; onBack: () => void }) {
+function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done: boolean; doneSet: Set<string>; flagsDone: string[]; onBack: () => void }) {
   const invalidate = useInvalidate();
   const { path, lesson } = props;
   return (
@@ -667,14 +670,16 @@ function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done:
           invalidate();
           return `✅ Correct!${r.xpAwarded ? ` +${r.xpAwarded} XP` : " (XP already paid)"} · Path progress ${r.lessonsDone}/${r.lessonsTotal}${r.badgeId ? ` · 🏅 ${JR_PENTESTER_BADGE.name} badge earned!` : ""}`;
         }} />
+      <RelatedLessons lessonId={lesson.id} doneSet={props.doneSet} />
     </article>
   );
 }
 
-export function CareerPathPage(props: { pathId: string; done: Set<string>; flagsDone?: string[]; onBack: () => void }) {
+export function CareerPathPage(props: { pathId: string; done: Set<string>; flagsDone?: string[]; initialLessonId?: string | null; onBack: () => void }) {
   const path = CAREER_PATH_MAP.get(props.pathId);
   const [openSection, setOpenSection] = useState<number | null>(0);
   const [lessonId, setLessonId] = useState<string | null>(null);
+  useEffect(() => { if (props.initialLessonId) setLessonId(props.initialLessonId); }, [props.initialLessonId]);
   const lessons = useMemo(() => path?.sections.flatMap((s) => s.lessons) ?? [], [path]);
   if (!path) {
     return (
@@ -685,7 +690,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
     );
   }
   const lesson = lessons.find((l) => l.id === lessonId);
-  if (lesson) return <CareerLessonView path={path} lesson={lesson} done={props.done.has(lesson.id)} flagsDone={props.flagsDone ?? []} onBack={() => setLessonId(null)} />;
+  if (lesson) return <CareerLessonView path={path} lesson={lesson} done={props.done.has(lesson.id)} doneSet={props.done} flagsDone={props.flagsDone ?? []} onBack={() => setLessonId(null)} />;
   const doneCount = lessons.filter((l) => props.done.has(l.id)).length;
   const percent = lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0;
   return (

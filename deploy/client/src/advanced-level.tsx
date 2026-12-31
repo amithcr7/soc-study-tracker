@@ -2,11 +2,12 @@
    6 modules each. SOC Modules 1-2 fully built; other modules show their
    syllabus outline as "Next after approval". Unlocks after foundation
    modules for students; Master ID open access. Current design kept. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { loadToken } from "./auth";
 import { FlagForLesson, HintLadder } from "./top5";
+import { RelatedLessons } from "./related";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import {
   ADV_MODULES, ADV_ALL_LESSONS, ADV_MODULE_LESSONS, ADV_MODULE_BADGES,
@@ -39,7 +40,7 @@ function CheckBlock(props: {
   );
 }
 
-function AdvLessonView(props: { lesson: AdvLesson; done: boolean; flagsDone: string[]; onBack: () => void }) {
+function AdvLessonView(props: { lesson: AdvLesson; done: boolean; doneSet: Set<string>; flagsDone: string[]; onBack: () => void }) {
   const { lesson } = props;
   const [taskPick, setTaskPick] = useState<number | null>(null);
   const [quizPick, setQuizPick] = useState<number | null>(null);
@@ -126,6 +127,7 @@ function AdvLessonView(props: { lesson: AdvLesson; done: boolean; flagsDone: str
 
         <FlagForLesson lessonId={lesson.id} flagsDone={props.flagsDone} />
 
+        <RelatedLessons lessonId={lesson.id} doneSet={props.doneSet} />
         <h3 className="mt-6 font-bold">Official references</h3>
         <ul className="mt-1 grid gap-1 text-sm">
           {lesson.refs.map((r) => (
@@ -139,14 +141,15 @@ function AdvLessonView(props: { lesson: AdvLesson; done: boolean; flagsDone: str
   );
 }
 
-export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[]; advanced: AdvancedState }) {
+export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[]; advanced: AdvancedState; initialLessonId?: string | null }) {
   const [lessonId, setLessonId] = useState<string | null>(null);
+  useEffect(() => { if (props.initialLessonId) setLessonId(props.initialLessonId); }, [props.initialLessonId]);
   const [openModule, setOpenModule] = useState<string | null>("adv-soc-m1");
   const master = isMasterOpen();
   const unlocked = master || props.advanced.unlocked;
   const lesson = ADV_ALL_LESSONS.find((l) => l.id === lessonId);
   if (lesson && unlocked) {
-    return <AdvLessonView lesson={lesson} done={props.done.has(lesson.id)} flagsDone={props.flagsDone} onBack={() => setLessonId(null)} />;
+    return <AdvLessonView lesson={lesson} done={props.done.has(lesson.id)} doneSet={props.done} flagsDone={props.flagsDone} onBack={() => setLessonId(null)} />;
   }
   const doneCount = ADV_ALL_LESSONS.filter((l) => props.done.has(l.id)).length;
   const fPct = props.advanced.foundationTotal

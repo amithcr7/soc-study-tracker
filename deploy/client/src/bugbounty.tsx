@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BB_ALL_LESSONS, BB_BADGES, BB_GOLDEN_RULES, BB_KC_PASS, BB_LABS, BB_WEEKS,
   BB_WEEK_OFFSET, bbDrawQuestions, bbEarnedBadgeIds,
@@ -8,6 +8,7 @@ import { BB_ADV_DAILY_SHAPE, BB_ADV_MODULES, type BbAdvModule } from "./bugbount
 import { BB_ADV_EXTRA_LESSONS } from "./bugbounty-advanced-lessons";
 import { FlagForLesson, HintLadder, RoomHeader } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
+import { RelatedLessons } from "./related";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -149,11 +150,21 @@ export function BugBountyTab(props: {
   onToggleDone: (topicId: string, done: boolean) => void;
   onFinishKc: (week: number, answers: { questionId: string; choice: string }[]) => Promise<{ score: number; passed: boolean; firstPass: boolean; xpAwarded: number; bestScore: number }>;
   onSubmitLab: (labId: string, answers: number[]) => Promise<{ passed: boolean; correct: number; total: number; xpAwarded: number; badgesAwarded: string[] }>;
+  initialLessonId?: string | null;
   onOpenCertificates: () => void;
   onNotice: (msg: string) => void;
   onSaveNote: (text: string) => Promise<void>;
 }) {
   const [view, setView] = useState<BbView>({ kind: "home" });
+  useEffect(() => {
+    const id = props.initialLessonId;
+    if (!id) return;
+    const core = BB_ALL_LESSONS.find((l) => l.id === id);
+    if (core) { setView({ kind: "lesson", lesson: core }); return; }
+    const advModule = BB_ADV_MODULES.find((m) => m.lesson.id === id
+      || (BB_ADV_EXTRA_LESSONS[m.num] ?? []).some((l) => l.id === id));
+    if (advModule) setView({ kind: "adv", module: advModule });
+  }, [props.initialLessonId]);
   const kcPassed = useMemo(
     () => new Set([...props.bossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w)),
     [props.bossByWeek],
@@ -164,7 +175,7 @@ export function BugBountyTab(props: {
     && bbWeekUnlockedClient(BB_WEEKS.find((w) => w.lessons.some((x) => x.id === l.id)) as BbWeek, props.doneSet, kcPassed));
 
   if (view.kind === "lesson") {
-    return <BbLessonView lesson={view.lesson} done={props.doneSet.has(view.lesson.id)} flagsDone={props.flagsDone ?? []}
+    return <BbLessonView lesson={view.lesson} done={props.doneSet.has(view.lesson.id)} doneSet={props.doneSet} flagsDone={props.flagsDone ?? []}
       onBack={() => setView({ kind: "home" })}
       onToggle={(done) => props.onToggleDone(view.lesson.id, done)} />;
   }
@@ -336,7 +347,7 @@ export function BugBountyTab(props: {
   );
 }
 
-function BbLessonView(props: { lesson: BbLesson; done: boolean; flagsDone: string[]; onBack: () => void; onToggle: (done: boolean) => void }) {
+function BbLessonView(props: { lesson: BbLesson; done: boolean; doneSet: Set<string>; flagsDone: string[]; onBack: () => void; onToggle: (done: boolean) => void }) {
   const l = props.lesson;
   const [picked, setPicked] = useState<number | null>(null);
   return (
@@ -373,6 +384,7 @@ function BbLessonView(props: { lesson: BbLesson; done: boolean; flagsDone: strin
         className="mt-5 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
         {props.done ? "✓ Lesson done — tap to undo" : "Mark lesson done (+50 XP)"}
       </button>
+      <RelatedLessons lessonId={l.id} doneSet={props.doneSet} />
     </section>
   );
 }
@@ -647,6 +659,7 @@ function BbAdvModuleView(props: {
         className="mt-2 min-h-11 w-full rounded-full py-2.5 font-semibold ring-1 ring-[var(--amber)]">
         Save report note
       </button>
+      <RelatedLessons lessonId={l.id} doneSet={props.extraDone} />
     </section>
   );
 }

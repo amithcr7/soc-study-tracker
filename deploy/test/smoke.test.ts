@@ -28,6 +28,8 @@ import { CS101_ADVANCED, CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../c
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
 import { JR_PENTESTER_BADGE, JR_PENTESTER_SECTIONS, JR_PENTESTER_TOTAL } from "../client/src/jr-pentester-data";
 import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
+import { BOUND_GROUPS, CATALOG_BY_ID, LESSON_CATALOG, boundEquivalents, relatedLessons, searchCatalog, topicIndex } from "../client/src/related-data";
+import { CAREER_LESSON_MAP } from "../client/src/career-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -1432,6 +1434,92 @@ check("advanced UI: tracks, unlock rule, all built, golden rule, no coming-soon"
   advUiSrc.includes("Advanced level") && advUiSrc.includes("all 12 modules fully built") && advUiSrc.includes("Threat Hunter")
   && advUiSrc.includes("permission to test") && advUiSrc.includes("Official references")
   && !/coming soon/i.test(advUiSrc));
+
+
+/* Similar-lesson binding: related links + equivalent shared completion */
+check("binding catalog: 660 lessons, unique ids, all courses",
+  LESSON_CATALOG.length === 660 && new Set(LESSON_CATALOG.map((l) => l.id)).size === 660
+  && ["soc", "bugbounty", "presecurity", "cs101", "advanced", "career:jr-pentester"]
+    .every((c) => LESSON_CATALOG.some((l) => l.course === c)));
+check("binding groups: 32 groups, 66 lessons, all real, no lesson in two groups",
+  BOUND_GROUPS.length === 32
+  && BOUND_GROUPS.reduce((n, g) => n + g.lessonIds.length, 0) === 66
+  && BOUND_GROUPS.every((g) => g.lessonIds.every((id) => CATALOG_BY_ID.has(id)))
+  && new Set(BOUND_GROUPS.flatMap((g) => g.lessonIds)).size === 66);
+check("binding routes: every catalog hash is a lesson deep link",
+  LESSON_CATALOG.every((l) => /^#\/(soc-analyst|bug-bounty|pre-security|cyber-security-101|advanced|careers)\//.test(l.hash)
+    && l.hash.includes(l.id)));
+check("related: Pre Security DNS binds to SOC DNS, IDOR equivalents bound",
+  relatedLessons("ps-m6t1").some((l) => l.id === "w1t5")
+  && boundEquivalents("bb-w2t4").some((l) => l.id === "career-jr-pentester-s7t5")
+  && relatedLessons("bb-w2t4").some((l) => l.course === "advanced"));
+check("related search: IDOR and DNS find bound lessons across courses",
+  searchCatalog("idor").some((l) => l.course === "advanced")
+  && searchCatalog("idor").some((l) => l.course === "career:jr-pentester")
+  && searchCatalog("dns").length >= 5
+  && topicIndex().some((t) => t.id === "dns" && t.courses >= 3));
+const relatedUiSrc = await Bun.file(join(import.meta.dir, "../client/src/related.tsx")).text();
+const bindAppSrc = await Bun.file(join(import.meta.dir, "../client/src/App.tsx")).text();
+check("binding UI: RelatedLessons, bound copy, deep-link routes, cross-course search",
+  relatedUiSrc.includes("Similar lessons — bound together")
+  && relatedUiSrc.includes("already completed this one")
+  && relatedUiSrc.includes("XP is paid once for the group")
+  && bindAppSrc.includes("Same topic in other courses")
+  && bindAppSrc.includes('"soc-analyst": "course"') && bindAppSrc.includes("lessonTabs"));
+
+const regBind = await call("register", { name: "Bind Tester", email: "bind@example.com", password: "password-bind1" });
+const bindPsFirst = PS_LESSONS.find((l) => l.id === "ps-m1t1")!;
+const bindComplete = await call("completePreSecurityLesson", {
+  token: regBind.body.token, lessonId: "ps-m1t1", answers: bindPsFirst.checks.map((c) => c.correct),
+});
+check("bound completion: Pre Security lesson pays XP once",
+  bindComplete.status === 200 && bindComplete.body.xpAwarded === 30, JSON.stringify(bindComplete.body));
+const bindState = await call("getState", { token: regBind.body.token });
+check("bound completion: CS101 + Jr Pentester equivalents complete, progress updates",
+  bindState.body.doneTopicIds?.includes("cs101-s1t1")
+  && bindState.body.doneTopicIds?.includes("career-jr-pentester-s1t2")
+  && bindState.body.branches?.cs101?.lessonsDone >= 1);
+const cs101Equiv = CS101_LESSONS.find((l) => l.id === "cs101-s1t1")!;
+const bindAgain = await call("completeCs101Lesson", {
+  token: regBind.body.token, lessonId: "cs101-s1t1", answer: cs101Equiv.check.correct,
+});
+check("bound completion: completing equivalent pays no second XP",
+  bindAgain.status === 200 && bindAgain.body.xpAwarded === 0, JSON.stringify(bindAgain.body));
+const bindBackfill = await call("awardXp", {
+  token: regBind.body.token,
+  events: [{ eventKey: "lesson:career-jr-pentester-s1t2", kind: "lesson" }],
+});
+check("bound completion: backfill claim for equivalent pays nothing",
+  bindBackfill.body.newlyAwarded?.length === 0);
+const cs101Next = CS101_LESSONS.find((l) => l.id === "cs101-s1t2")!;
+const bindUnlock = await call("completeCs101Lesson", {
+  token: regBind.body.token, lessonId: "cs101-s1t2", answer: cs101Next.check.correct,
+});
+check("bound completion: student unlocking respects bound progress (next lesson open, its group XP once)",
+  bindUnlock.status === 200 && bindUnlock.body.xpAwarded === 30, JSON.stringify(bindUnlock.body));
+
+const regRetro = await call("register", { name: "Retro Tester", email: "retro@example.com", password: "password-retro1" });
+const retroState0 = await call("getState", { token: regRetro.body.token });
+await db.insert(schema.topicProgress).values({
+  userId: retroState0.body.user.id, topicId: "cs101-s1t3", done: 1, updatedAt: new Date(),
+});
+const retroState = await call("getState", { token: regRetro.body.token });
+check("bound completion: retroactive — already-completed lesson binds equivalent on load",
+  retroState.body.doneTopicIds?.includes("career-jr-pentester-s1t3"));
+const jrSearch = CAREER_LESSON_MAP.get("career-jr-pentester-s1t3")!.lesson;
+const retroXp = await call("completeCareerLesson", {
+  token: regRetro.body.token, lessonId: "career-jr-pentester-s1t3", answer: jrSearch.check.correct,
+});
+const cs101Search = CS101_LESSONS.find((l) => l.id === "cs101-s1t3")!;
+const retroXp2 = await call("completeCs101Lesson", {
+  token: regRetro.body.token, lessonId: "cs101-s1t3", answer: cs101Search.check.correct,
+});
+check("bound completion: retroactive group XP paid once total",
+  retroXp.status === 200 && retroXp.body.xpAwarded === 20 && retroXp2.body.xpAwarded === 0,
+  `${JSON.stringify(retroXp.body)} ${JSON.stringify(retroXp2.body)}`);
+const masterBindState = await call("getState", { token: regMaster.body.token });
+check("bound completion: Master unaffected, still master with progress intact",
+  masterBindState.body.user?.isMaster === true && masterBindState.body.advanced?.lessonsDone === 72);
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
