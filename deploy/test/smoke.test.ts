@@ -1138,9 +1138,9 @@ check("path cards: equal height, CTA buttons pinned to bottom aligned",
   && bbSrc.includes("path-card-cta mt-auto min-h-11 w-full")
   && roadmapSrc.includes("path-card flex h-full flex-col")
   && roadmapSrc.includes("path-card-cta mt-auto min-h-11 w-full"));
-check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
+check("tidy dashboard: slim sidebar scrollbar, compact stats above tabs",
   themeSrc.includes(".sidebar-scroll") && themeSrc.includes("scrollbar-width: thin")
-  && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-3"'));
+  && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('className="mt-3 grid grid-cols-2 gap-2"'));
 check("layout: footer in main column, sidebar full height no clip",
   appSrc.includes("lg:grid-cols-[20rem_minmax(0,1fr)]")
   && appSrc.includes("h-[calc(100dvh-7.5rem)]")
@@ -1689,10 +1689,15 @@ check("bound completion: Master unaffected, still master with progress intact",
     && top5Src.includes("Choose path")
     && appSrc.includes("sidebar-stats rounded-2xl bg-[var(--surface)] p-3"));
   check("career page full width: no left sidebar on careers, sidebar kept elsewhere, 4 columns",
-    appSrc.includes("careers-fullwidth max-w-[92rem]")
-    && appSrc.includes('{tab !== "careers" && (')
-    && appSrc.includes('tab === "careers" ? "max-w-none"')
+    appSrc.includes("careers-fullwidth dashboard-fullwidth max-w-[92rem]")
+    && appSrc.includes('{tab !== "careers" && tab !== "branches" && (')
+    && appSrc.includes('tab === "careers" || tab === "branches" ? "max-w-none"')
     && top5Src.includes("sm:grid-cols-2 xl:grid-cols-4"));
+  check("dashboard full width: no left sidebar on dashboard, footer full width, modules via menu",
+    appSrc.includes('tab === "careers" || tab === "branches" ? "careers-fullwidth dashboard-fullwidth max-w-[92rem]"')
+    && appSrc.includes('{tab !== "careers" && tab !== "branches" && (')
+    && appSrc.includes('tab === "careers" || tab === "branches" ? "" : "lg:col-start-2"')
+    && appSrc.includes('label: "Dashboard"') && appSrc.includes('label: "Learn"'));
   check("career card buttons fit inside card: equal flex-1 min-w-0, full text, no overflow",
     top5Src.includes("career-card-actions mt-auto flex w-full min-w-0 gap-1.5")
     && (top5Src.match(/min-h-9 min-w-0 flex-1 rounded-full[^"]*px-1 py-1\.5 text-\[11px\]/g) ?? []).length === 2

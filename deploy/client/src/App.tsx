@@ -1293,11 +1293,10 @@ export function App() {
         </div>
       </header>
 
-      <div className={`mx-auto grid w-full px-4 lg:items-start ${tab === "careers" ? "careers-fullwidth max-w-[92rem]" : "max-w-7xl lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-8"}`}>
-        {/* Desktop sidebar — course modules, Udemy style (hidden on Career Skills: full-width columns) */}
-        {tab !== "careers" && (
+      <div className={`mx-auto grid w-full px-4 lg:items-start ${tab === "careers" || tab === "branches" ? "careers-fullwidth dashboard-fullwidth max-w-[92rem]" : "max-w-7xl lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-8"}`}>
+        {/* Desktop sidebar — course modules (hidden on Dashboard + Career Skills: full-width, Amith "left beda") */}
+        {tab !== "careers" && tab !== "branches" && (
         <aside className="sidebar-scroll sticky top-24 hidden h-[calc(100dvh-7.5rem)] w-80 shrink-0 overflow-y-auto overscroll-contain px-2 pt-2 pb-8 lg:block">
-          {tab !== "branches" && (
           <div className="sidebar-stats rounded-2xl bg-[var(--surface)] p-3">
             <p className="font-mono text-[11px] tracking-widest text-[var(--dim)] uppercase">
               {new Date().toLocaleDateString(undefined, {
@@ -1329,9 +1328,8 @@ export function App() {
               Today&apos;s plan
             </button>
           </div>
-          )}
 
-          <div className={`${tab !== "branches" ? "mt-3" : ""} grid grid-cols-2 gap-2`}>
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: SOC Analyst"
               className={`min-h-9 rounded-xl px-2 py-1.5 text-xs font-bold ring-1 ${tab === "course" || tab === "roadmap" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-[var(--accent)]" : "bg-[var(--surface)] ring-transparent"}`}>🛡️ SOC Analyst</button>
             <button type="button" onClick={() => goTab("bugbounty")} aria-label="Sidebar: Bug Bounty"
@@ -1436,7 +1434,7 @@ export function App() {
         )}
 
         <main
-          className={`mx-auto w-full min-w-0 flex-1 pb-14 ${tab === "careers" ? "max-w-none" : tab === "terminal" ? "max-w-4xl" : "max-w-3xl"}`}
+          className={`mx-auto w-full min-w-0 flex-1 pb-14 ${tab === "careers" || tab === "branches" ? "max-w-none" : tab === "terminal" ? "max-w-4xl" : "max-w-3xl"}`}
         >
           {notice && (
             <p
@@ -2018,7 +2016,7 @@ export function App() {
         )}
       </main>
 
-      <footer className={`mt-4 w-full min-w-0 rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] ${tab === "careers" ? "" : "lg:col-start-2"}`}>
+      <footer className={`mt-4 w-full min-w-0 rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] ${tab === "careers" || tab === "branches" ? "" : "lg:col-start-2"}`}>
         <div className="w-full px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div>
