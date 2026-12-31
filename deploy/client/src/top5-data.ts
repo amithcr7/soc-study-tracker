@@ -1,0 +1,345 @@
+/* Top-5 upgrade data (Amith, 2026-12-31): flag tasks, hint ladder,
+   SOC Simulator alerts, room headers. Original content only.
+   Flag ANSWERS are never in this file — the server stores only SHA-256
+   hashes (server/src/top5-secrets.ts) and checks submissions there.
+   Evidence below shows the pieces; the learner builds the flag. */
+
+export type FlagCourse = "soc" | "bugbounty" | "presecurity" | "cs101";
+
+export interface FlagTask {
+  id: string;
+  course: FlagCourse;
+  lessonId: string;
+  title: string;
+  glyph: string;
+  xp: number;
+  /** What to do, in simple English. */
+  task: string;
+  /** Fake evidence lines the learner reads to find the pieces. */
+  evidence: string[];
+  /** Flag shape with placeholders, never the answer. */
+  format: string;
+  hint1: string;
+}
+
+export const FLAG_TASKS: FlagTask[] = [
+  /* ---------------- SOC Analyst ---------------- */
+  {
+    id: "flag-soc-ports", course: "soc", lessonId: "w1t4", glyph: "🚪", xp: 25,
+    title: "Find the risky open door",
+    task: "Read the fake netstat output. One remote-desktop service is open to the internet. Build the flag from its port and service name.",
+    evidence: [
+      "TCP  0.0.0.0:22    LISTENING   (SSH, office network only)",
+      "TCP  0.0.0.0:443   LISTENING   (HTTPS website)",
+      "TCP  0.0.0.0:3389  LISTENING   (RDP remote desktop, internet-facing!)",
+      "TCP  127.0.0.1:5432 LISTENING  (database, local only)",
+    ],
+    format: "CSA{<port>_<service>_open}",
+    hint1: "Remote desktop on Windows uses one famous port. Look for the line marked internet-facing.",
+  },
+  {
+    id: "flag-soc-dns", course: "soc", lessonId: "w1t5", glyph: "🕳️", xp: 25,
+    title: "Name the DNS trick",
+    task: "A laptop sends hundreds of long, random-looking DNS questions with big text answers. Name the attack and the record type it abuses.",
+    evidence: [
+      "09:01  TXT  aGVsbG8td29ybGQtdGhpcw.evil-example.net",
+      "09:01  TXT  c2VjcmV0LWRhdGEtaGVyZQ.evil-example.net",
+      "09:02  TXT  bW9yZS1zdG9sZW4tZGF0YQ.evil-example.net",
+      "…412 more TXT queries in 10 minutes, all long random subdomains.",
+    ],
+    format: "CSA{<attack>_<record>}",
+    hint1: "Data is hiding inside DNS questions. The attack name has the word for a secret passage.",
+  },
+  {
+    id: "flag-soc-scan", course: "soc", lessonId: "w2t3", glyph: "📡", xp: 25,
+    title: "Count the scan",
+    task: "One outside IP touched many ports in one minute. Count how the alert describes it and build the flag.",
+    evidence: [
+      "Firewall alert: src 203.0.113.77 → server-01",
+      "Ports touched: 21,22,23,25,53,80,110,135,139,143,443,445,993,995,1723,3306,3389,5900,8080,8443 + 5 more",
+      "Time window: 60 seconds. Normal users touch 1–2 ports.",
+    ],
+    format: "CSA{port_scan_<count>_ports}",
+    hint1: "Count the listed ports, then add the '5 more'.",
+  },
+  {
+    id: "flag-soc-event", course: "soc", lessonId: "w4t2", glyph: "🪟", xp: 25,
+    title: "Failed logon event",
+    task: "Windows logged many failed logons for the admin account. Build the flag from the Event ID and what happened.",
+    evidence: [
+      "Event ID: 4625  Account: administrator  Logon type: 3 (network)",
+      "Event ID: 4625  Account: administrator  Source: 198.51.100.9",
+      "Event ID: 4624  Account: priya          Logon type: 2 (console) — normal",
+      "Total 4625 events in 5 minutes: 87",
+    ],
+    format: "CSA{event_<id>_<what>_logon}",
+    hint1: "4624 is success. The other ID is failure — one English word for 'did not work'.",
+  },
+  {
+    id: "flag-soc-phish", course: "soc", lessonId: "w5t4", glyph: "🎣", xp: 25,
+    title: "Spot the fake sender",
+    task: "An email says it is from the bank, but the real sending domain is different. Build the flag from the trick name.",
+    evidence: [
+      "From shown: \"HDFC Bank\" <alerts@hdfc-secure-login.example>",
+      "Reply-To: help@quick-mail.example",
+      "Link text: hdfcbank.com   Real link: hdfc-secure-login.example/verify",
+      "Subject: URGENT account blocked in 2 hours!!!",
+    ],
+    format: "CSA{<trick>_domain}",
+    hint1: "The sender name looks real but the domain is fake. The trick word starts with 'spoof'.",
+  },
+  {
+    id: "flag-soc-siem", course: "soc", lessonId: "w7t6", glyph: "🔎", xp: 30,
+    title: "Brute-force source",
+    task: "The SIEM table shows failed logons by source IP. Find the attacker IP and build the flag from its last part.",
+    evidence: [
+      "src_ip            failed_count",
+      "10.0.0.15         3",
+      "185.220.14.9      412",
+      "10.0.0.22         1",
+      "Success after failures from 185.220.14.9: YES, 09:14",
+    ],
+    format: "CSA{brute_force_<last-octet>}",
+    hint1: "One IP has hundreds of failures and then a success. Take only the last number of that IP.",
+  },
+  /* ---------------- Bug Bounty ---------------- */
+  {
+    id: "flag-bb-scope", course: "bugbounty", lessonId: "bb-w1t2", glyph: "🧭", xp: 25,
+    title: "Scope check flag",
+    task: "Program scope lists only app.example.com. A teammate wants to test admin.example.com. Build the flag from the correct decision.",
+    evidence: [
+      "In scope: app.example.com",
+      "Out of scope: everything else, including subdomains not listed",
+      "Teammate: \"admin looks juicy, same company, let us test it.\"",
+    ],
+    format: "CSA{<decision>_of_scope}",
+    hint1: "Not listed means not allowed. The flag starts with the word for 'outside'.",
+  },
+  {
+    id: "flag-bb-http", course: "bugbounty", lessonId: "bb-w1t3", glyph: "✉️", xp: 25,
+    title: "Status code flag",
+    task: "You open /admin on the practice app and the server refuses. Build the flag from the status code and its meaning.",
+    evidence: [
+      "GET /admin HTTP/1.1",
+      "Host: practice.example",
+      "HTTP/1.1 403 Forbidden",
+      "Body: You do not have permission to view this page.",
+    ],
+    format: "CSA{<code>_<meaning>}",
+    hint1: "403 has a one-word meaning in the response line itself.",
+  },
+  {
+    id: "flag-bb-idor", course: "bugbounty", lessonId: "bb-w2t3", glyph: "🔁", xp: 30,
+    title: "IDOR proof flag",
+    task: "With your own two test accounts, account A opens account B's invoice by changing the ID. Build the flag from the bug name and the two IDs.",
+    evidence: [
+      "Logged in as test A (userId 1001). GET /api/invoices/5001 → 200, owner 1001.",
+      "Same session: GET /api/invoices/5002 → 200, owner 1002 (your test B).",
+      "Server never checked the owner. Fake practice app only.",
+    ],
+    format: "CSA{<bug>_<first-id>_<second-id>}",
+    hint1: "Changing an ID to see another user's data has a 4-letter name from this course.",
+  },
+  {
+    id: "flag-bb-price", course: "bugbounty", lessonId: "bb-adv-m1", glyph: "🛒", xp: 30,
+    title: "Price tamper flag",
+    task: "In the fake shop lab, the checkout request carries the price from the browser. Build the flag from what the server must never do.",
+    evidence: [
+      "POST /api/checkout  {\"itemId\": 55, \"price\": 499, \"qty\": 1}",
+      "Changed in Burp (own account, fake lab): {\"itemId\": 55, \"price\": 1, \"qty\": 1}",
+      "Server reply: 200 OK, order total ₹1. The server trusted the browser price.",
+    ],
+    format: "CSA{never_trust_<who>}",
+    hint1: "The lesson name: trust boundary. Who sent the fake price?",
+  },
+  {
+    id: "flag-bb-jwt", course: "bugbounty", lessonId: "bb-adv-m3", glyph: "🎫", xp: 30,
+    title: "JWT flag",
+    task: "A practice token's header says the signature check is off. Build the flag from the dangerous alg value.",
+    evidence: [
+      "Header decoded: {\"alg\": \"none\", \"typ\": \"JWT\"}",
+      "Payload decoded: {\"user\": \"test1\", \"role\": \"admin\"}",
+      "Signature part: empty. The practice server accepted it.",
+    ],
+    format: "CSA{jwt_alg_<value>}",
+    hint1: "Read the alg value in the header. It is a short English word.",
+  },
+  {
+    id: "flag-bb-report", course: "bugbounty", lessonId: "bb-w8t1", glyph: "📝", xp: 25,
+    title: "Report flag",
+    task: "A good report has 4 parts. Build the flag from the part that explains why the bug matters.",
+    evidence: [
+      "Report parts: Title · Steps to reproduce · Impact · Fix suggestion",
+      "Title says what. Steps prove it. One part says who is hurt and how badly.",
+      "Fix suggestion helps the company repair it.",
+    ],
+    format: "CSA{report_<part>}",
+    hint1: "The part that answers 'so what?' — triage teams read it first.",
+  },
+  /* ---------------- Pre Security ---------------- */
+  {
+    id: "flag-ps-defense", course: "presecurity", lessonId: "ps-m1t1", glyph: "🛡️", xp: 20,
+    title: "Defender flag",
+    task: "The SOC watches logs all day and night. Build the flag from the three defender steps in order: detect, investigate, and one more.",
+    evidence: [
+      "Alert fires at 2 AM. Analyst checks logs: real attack.",
+      "Analyst isolates the laptop, blocks the bad IP, resets the password.",
+      "Steps used: detect → investigate → respond",
+    ],
+    format: "CSA{detect_investigate_<step3>}",
+    hint1: "After finding and checking, the team acts. That action word is in the evidence.",
+  },
+  {
+    id: "flag-ps-linux", course: "presecurity", lessonId: "ps-m3t3", glyph: "🐧", xp: 20,
+    title: "chmod flag",
+    task: "A script must be runnable by the owner only, nobody else. Build the flag from the chmod number.",
+    evidence: [
+      "Owner needs read + write + execute = 4 + 2 + 1",
+      "Group needs nothing = 0",
+      "Others need nothing = 0",
+      "Command shape: chmod <number> check_logs.sh",
+    ],
+    format: "CSA{chmod_<number>}",
+    hint1: "Add the owner numbers. Group and others are zero.",
+  },
+  {
+    id: "flag-ps-encoding", course: "presecurity", lessonId: "ps-m4t2", glyph: "🔤", xp: 20,
+    title: "Encoding flag",
+    task: "Text was changed to another form with no key, and anyone can change it back. Build the flag from the method name.",
+    evidence: [
+      "Original: hello",
+      "Changed: aGVsbG8=",
+      "No key was used. Decoding needs no password.",
+      "This is encoding, not encryption. The method name has letters + a number.",
+    ],
+    format: "CSA{<method>_is_not_encryption}",
+    hint1: "It ends with 64. The lesson interview question names it.",
+  },
+  {
+    id: "flag-ps-osi", course: "presecurity", lessonId: "ps-m5t3", glyph: "🧅", xp: 20,
+    title: "OSI flag",
+    task: "IP addresses live on one OSI layer. Build the flag from that layer number and name.",
+    evidence: [
+      "Layer 2 uses MAC addresses (local delivery).",
+      "Routers read IP addresses to forward packets between networks.",
+      "TCP/UDP ports live one layer above the IP layer.",
+    ],
+    format: "CSA{layer<no>_<name>}",
+    hint1: "IP is the Network layer. Count: Physical 1, Data Link 2, then…",
+  },
+  {
+    id: "flag-ps-dns", course: "presecurity", lessonId: "ps-m6t1", glyph: "📖", xp: 20,
+    title: "DNS record flag",
+    task: "A domain's mail servers are listed in one record type. Build the flag from that record type.",
+    evidence: [
+      "A record → IPv4 address of the website",
+      "CNAME → alias to another name",
+      "One record type lists mail servers with priority numbers.",
+      "TXT → text notes, used for SPF/DKIM checks",
+    ],
+    format: "CSA{dns_<record>_record}",
+    hint1: "Mail eXchange. Two letters.",
+  },
+  {
+    id: "flag-ps-cia", course: "presecurity", lessonId: "ps-m7t1", glyph: "🔺", xp: 20,
+    title: "CIA flag",
+    task: "A DDoS flood makes a website unreachable for real users. Build the flag from the CIA part that is hurt.",
+    evidence: [
+      "Confidentiality = secrets stay secret.",
+      "Integrity = data stays correct.",
+      "One part = the service stays up and usable.",
+      "DDoS does not steal or change data. Users just cannot reach the site.",
+    ],
+    format: "CSA{cia_<part>}",
+    hint1: "The A in CIA. The service must be available.",
+  },
+  /* ---------------- Cyber Security 101 ---------------- */
+  {
+    id: "flag-cs101-phish", course: "cs101", lessonId: "cs101-s8t1", glyph: "🎣", xp: 25,
+    title: "Phishing flag",
+    task: "An email pressures you to act in 10 minutes and the link domain is wrong. Build the flag from the two red flags.",
+    evidence: [
+      "Subject: Account closes in 10 minutes — verify NOW",
+      "Link: secure-verify.example (not the real bank domain)",
+      "Attachment: invoice.zip.exe",
+    ],
+    format: "CSA{<pressure>_<wrong-domain>}",
+    hint1: "First word: the feeling the email creates. Second: what is wrong with the link.",
+  },
+  {
+    id: "flag-cs101-capstone", course: "cs101", lessonId: "cs101-s14t3", glyph: "🏁", xp: 40,
+    title: "Capstone flag",
+    task: "Final case: failed logons, then a success, then a new admin user. Build the flag from the attack story in three words.",
+    evidence: [
+      "09:00–09:10  412 failed logons (4625) for admin from one outside IP",
+      "09:11  Success logon (4624) for admin from the same IP",
+      "09:13  New user 'support2' created (4720) and added to Administrators",
+    ],
+    format: "CSA{<attack>_<result>_<persistence>}",
+    hint1: "Guess many passwords → get in → make a new admin account to stay in.",
+  },
+];
+
+export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));
+export const FLAG_TASK_IDS = new Set(FLAG_TASKS.map((t) => t.id));
+
+/* ---------------- SOC Simulator alerts (fake data) ----------------
+   Correct answers live server-side only (top5-secrets.ts). */
+export interface SimAlert {
+  id: string;
+  time: string;
+  title: string;
+  source: string;
+  detail: string;
+}
+
+export const SIM_SECONDS = 600; // 10-minute shift
+export const SIM_ALERTS: SimAlert[] = [
+  { id: "sim-1", time: "09:02", title: "412 failed logons for admin, then success", source: "Windows Security log", detail: "Event 4625 x412 from 185.220.14.9 in 10 min, then Event 4624 success for administrator from the same IP. Admin never works from outside India." },
+  { id: "sim-2", time: "09:05", title: "Antivirus quarantined a test file", source: "EDR console", detail: "File eicar-test.txt on a training laptop was quarantined. The IT trainer confirms it is the standard antivirus test file used in class." },
+  { id: "sim-3", time: "09:09", title: "User clicked a password-reset link", source: "Email gateway", detail: "Mail from alerts@bank-secure-verify.example, link domain does not match the bank. User entered their office password on the fake page 4 minutes ago." },
+  { id: "sim-4", time: "09:14", title: "Backup job finished with warnings", source: "Backup server", detail: "Nightly backup completed 98%. Two temp files were skipped because they were open. Same warning every night for a month." },
+  { id: "sim-5", time: "09:18", title: "New admin user created at 2 AM", source: "Active Directory", detail: "Event 4720: user 'support2' created and added to Domain Admins at 02:13. No change ticket. Creator account was compromised in sim-1 style logons." },
+  { id: "sim-6", time: "09:22", title: "Port scan from the vulnerability scanner", source: "Firewall", detail: "Weekly scan from the approved scanner IP 10.0.0.50, scheduled window, ticket CHG-1042 approved by IT manager." },
+  { id: "sim-7", time: "09:27", title: "Laptop sending data to a rare country", source: "Proxy log", detail: "Finance laptop uploaded 800 MB to a file-share site in a country the company never uses, at 11 PM, user on leave." },
+  { id: "sim-8", time: "09:31", title: "Password expired reminders sent", source: "Identity system", detail: "System emailed 40 users that passwords expire in 7 days. Normal monthly job, links point to the real company portal." },
+  { id: "sim-9", time: "09:36", title: "Ransomware note on a file server", source: "EDR console", detail: "Files renamed with .locked extension on the shared drive, README_DECRYPT.txt in every folder, encryption still running." },
+  { id: "sim-10", time: "09:40", title: "CEO asks for gift cards by email", source: "User report", detail: "Email from ceo@company-mail.example (real domain is company.com) asking finance to buy gift cards urgently and keep it secret." },
+];
+
+export const SIM_VERDICTS = ["True positive — real attack", "False positive — safe / expected"] as const;
+export const SIM_SEVERITIES = ["Low", "Medium", "High", "Critical"] as const;
+export const SIM_NEXT_STEPS = [
+  "Close as safe, note why",
+  "Watch and gather more logs",
+  "Escalate to L2 / incident team now",
+  "Isolate the machine and reset passwords now",
+] as const;
+
+/* ---------------- Room-style lesson headers ---------------- */
+export interface RoomMeta {
+  difficulty: "Easy" | "Medium" | "Hard";
+  minutes: number;
+  type: "Guided" | "Challenge";
+  tasks: string[];
+}
+
+export function roomMeta(course: FlagCourse, lessonId: string, title: string, levelHint?: string): RoomMeta {
+  const num = Number(lessonId.match(/(\d+)(?:t\d+)?$/)?.[1] ?? 1);
+  const hard = /advanced|capstone|hunt|dfir|red team|expert/i.test(`${title} ${levelHint ?? ""}`);
+  const medium = /core|practitioner|intermediate|module [4-9]|week [6-9]|week 1[0-4]/i.test(`${title} ${levelHint ?? ""}`);
+  const difficulty = hard ? "Hard" : medium ? "Medium" : "Easy";
+  const minutes = course === "soc" ? 45 : course === "bugbounty" ? 30 : 25;
+  const type = /capstone|challenge|lab|simulator|hunt/i.test(title) ? "Challenge" : "Guided";
+  const tasks = [
+    "Read the simple summary",
+    "Learn the key concepts",
+    "Do the hands-on step",
+    FLAG_TASK_BY_LESSON.has(lessonId) ? "Find and submit the flag" : "Answer the quick check",
+    "Mark the lesson complete",
+  ];
+  void num;
+  return { difficulty, minutes, type, tasks };
+}
+
+export const HINT2_COST = 5;
