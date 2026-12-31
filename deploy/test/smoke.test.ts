@@ -22,6 +22,9 @@ import { BB_ADV_MODULES } from "../client/src/bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "../client/src/bugbounty-advanced-lessons";
 import { askGemini } from "../server/src/tutor";
 import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/presecurity-data";
+import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
+import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
+import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -971,7 +974,8 @@ check("pre security module and lesson are their own pages with breadcrumbs",
   && psUiSrc.includes("Back to Module") && psUiSrc.includes("Back to Pre Security")
   && !roadmapSrc.includes("PreSecurityCourse"));
 check("career skills is its own page, menu links all pages",
-  roadmapSrc.includes("CareerSkillsPage") && appSrc.includes("CareerSkillsPage")
+  appSrc.includes("CareersPage") && appSrc.includes("CareerPathPage")
+  && appSrc.includes('label: "Cyber Security 101"') && appSrc.includes('label: "SOC Simulator"')
   && appSrc.includes('label: "Pre Security"') && appSrc.includes('label: "Career Skills"')
   && appSrc.includes('label: "Roadmap"'));
 check("logged-out deep link to content page goes to login",
@@ -1060,6 +1064,97 @@ check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
 check("tidy dashboard: AI Tutor small round icon",
   tutorSrc.includes("ai-tutor-fab") && tutorSrc.includes("h-12 w-12")
   && tutorSrc.includes('title={open ? "Close AI Tutor" : "AI Tutor"}'));
+
+
+/* ---- Top 5 + Cyber Security 101 + Career Skills (2026-12-31) ---- */
+const regTop5 = await call("register", { name: "Top Five", email: "top5@example.com", password: "password-t5" });
+const tokenTop5: string = regTop5.body.token;
+check("top5: flag tasks cover SOC, Bug Bounty, Pre Security, CS101",
+  FLAG_TASKS.length >= 18
+  && ["soc", "bugbounty", "presecurity", "cs101"].every((c) => FLAG_TASKS.some((t) => t.course === c)));
+const wrongFlag = await call("submitFlag", { token: tokenTop5, taskId: "flag-soc-ports", flag: "CSA{wrong_flag}" });
+check("top5: wrong flag fails with hint option", wrongFlag.body.correct === false && /Hint 1/.test(wrongFlag.body.message ?? ""));
+const rightFlag = await call("submitFlag", { token: tokenTop5, taskId: "flag-soc-ports", flag: "CSA{3389_rdp_open}" });
+check("top5: correct flag pays XP", rightFlag.body.correct === true && rightFlag.body.xpAwarded === 25, JSON.stringify(rightFlag.body));
+const rightFlag2 = await call("submitFlag", { token: tokenTop5, taskId: "flag-soc-ports", flag: "csa{3389_rdp_open}" });
+check("top5: flag XP once only", rightFlag2.body.correct === true && rightFlag2.body.xpAwarded === 0 && rightFlag2.body.alreadyDone === true);
+const top5Src = await Bun.file(join(import.meta.dir, "../client/src/top5-data.ts")).text()
+  + await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
+check("top5: no plain flag answers in client source",
+  !top5Src.includes("CSA{3389_rdp_open}") && !top5Src.includes("CSA{idor_5001_5002}")
+  && !top5Src.includes("CSA{chmod_700}") && !top5Src.includes("CSA{jwt_alg_none}"));
+const hint1 = await call("useHint", { token: tokenTop5, questionKey: "flag-soc-dns", level: 1 });
+check("top5: Hint 1 free", hint1.body.xpCharged === 0 && typeof hint1.body.hint === "string" && hint1.body.hint.length > 5);
+const xpBeforeHint = (await call("getState", { token: tokenTop5 })).body.xpTotal;
+const hint2 = await call("useHint", { token: tokenTop5, questionKey: "flag-soc-dns", level: 2 });
+check("top5: Hint 2 costs 5 XP once", hint2.body.xpCharged === 5 && hint2.body.xpTotal === xpBeforeHint - 5, JSON.stringify(hint2.body));
+const hint2again = await call("useHint", { token: tokenTop5, questionKey: "flag-soc-dns", level: 2 });
+check("top5: Hint 2 repeat is free (already paid)", hint2again.body.xpCharged === 0 && hint2again.body.alreadyPaid === true);
+const regPoor = await call("register", { name: "No XP", email: "noxp@example.com", password: "password-nx" });
+const hintPoor = await call("useHint", { token: regPoor.body.token, questionKey: "flag-soc-dns", level: 2 });
+check("top5: Hint 2 cannot make XP negative", hintPoor.status === 400 && /costs 5 XP/.test(hintPoor.body.error ?? ""));
+const simBad = await call("submitSocShift", { token: tokenTop5, timeSeconds: 300,
+  answers: SIM_ALERTS.map((a) => ({ alertId: a.id, verdict: 1, severity: 0, nextStep: 0 })) });
+check("top5: simulator grades shift with report", simBad.body.maxScore === 100 && simBad.body.percent < 100
+  && typeof simBad.body.report === "string" && simBad.body.results.length === SIM_ALERTS.length, JSON.stringify(simBad.body).slice(0, 200));
+const simAgain = await call("submitSocShift", { token: tokenTop5, timeSeconds: 300,
+  answers: SIM_ALERTS.map((a) => ({ alertId: a.id, verdict: 1, severity: 0, nextStep: 0 })) });
+check("top5: simulator XP once per day, attempts counted", simAgain.body.xpAwarded === 0 && simAgain.body.attempts === 2);
+const stateTop5 = await call("getState", { token: tokenTop5 });
+check("top5: getState exposes flags/hints/simulator/share",
+  stateTop5.body.flagsDone.includes("flag-soc-ports")
+  && stateTop5.body.hint2Used.includes("flag-soc-dns")
+  && stateTop5.body.socSimulator.attempts === 2
+  && stateTop5.body.profileShare.enabled === false);
+const shareOn = await call("setProfileSharing", { token: tokenTop5, enabled: true });
+check("top5: profile share link opt-in on", shareOn.body.enabled === true && typeof shareOn.body.shareId === "string");
+const pubProfile = await call("getPublicProfile", { shareId: shareOn.body.shareId });
+check("top5: public profile has paths/badges/certs/streak, no email",
+  pubProfile.status === 200 && Array.isArray(pubProfile.body.paths) && pubProfile.body.paths.length >= 24
+  && !JSON.stringify(pubProfile.body).includes("top5@example.com")
+  && !("email" in pubProfile.body), JSON.stringify(pubProfile.body).slice(0, 200));
+await call("setProfileSharing", { token: tokenTop5, enabled: false });
+const pubOff = await call("getPublicProfile", { shareId: shareOn.body.shareId });
+check("top5: disabled share link hides profile", pubOff.status === 400);
+const room = roomMeta("soc", "w1t4", "Ports & protocols");
+check("top5: room header difficulty/minutes/type/checklist",
+  ["Easy", "Medium", "Hard"].includes(room.difficulty) && room.minutes > 0
+  && ["Guided", "Challenge"].includes(room.type) && room.tasks.length >= 4
+  && room.tasks.some((t) => t.includes("flag")));
+check("cs101: 14 sections, 42 lessons, 3 per section",
+  CS101_SECTIONS.length === 14 && CS101_TOTAL === 42
+  && CS101_SECTIONS.every((sec) => CS101_LESSONS.filter((l) => l.section === sec.num).length === 3));
+const csFirst = CS101_LESSONS[0]!;
+const csWrong = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: (csFirst.check.correct + 1) % csFirst.check.options.length });
+check("cs101: wrong check answer fails", csWrong.status === 400);
+const csLocked = await call("completeCs101Lesson", { token: tokenTop5, lessonId: CS101_LESSONS[5]!.id, answer: CS101_LESSONS[5]!.check.correct });
+check("cs101: sequential locking enforced", csLocked.status === 400 && /locked/.test(csLocked.body.error ?? ""));
+const csDone = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: csFirst.check.correct });
+check("cs101: correct answer completes +30 XP once", csDone.body.xpAwarded === 30 && csDone.body.lessonsTotal === 42);
+const csDone2 = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: csFirst.check.correct });
+check("cs101: XP once only", csDone2.body.xpAwarded === 0);
+check("careers: 20 paths in order, individual sections/lessons",
+  CAREER_PATHS.length === 20 && CAREER_TOTAL_LESSONS === 240
+  && CAREER_PATHS[0]?.title === "SOC Level 1"
+  && CAREER_PATHS[19]?.title === "Agentic AI Security"
+  && CAREER_PATHS.every((p) => p.sections.length === 4 && p.sections.every((sec) => sec.lessons.length === 3)));
+check("careers: certification prep is honest, not issuing certificates",
+  CAREER_PATHS.filter((p) => p.kind === "Certification prep").length === 6
+  && CAREER_PATHS.filter((p) => p.kind === "Certification prep").every((p) => p.blurb.includes("do not issue")));
+const careerFirst = CAREER_PATHS[0]!.sections[0]!.lessons[0]!;
+const careerWrong = await call("completeCareerLesson", { token: tokenTop5, lessonId: careerFirst.id, answer: (careerFirst.check.correct + 1) % careerFirst.check.options.length });
+check("careers: wrong check fails", careerWrong.status === 400);
+const careerDone = await call("completeCareerLesson", { token: tokenTop5, lessonId: careerFirst.id, answer: careerFirst.check.correct });
+check("careers: lesson completes +20 XP, path progress", careerDone.body.xpAwarded === 20 && careerDone.body.lessonsTotal === 12);
+const careerLockedLesson = CAREER_PATHS[0]!.sections[1]!.lessons[0]!;
+const careerLocked = await call("completeCareerLesson", { token: tokenTop5, lessonId: careerLockedLesson.id, answer: careerLockedLesson.check.correct });
+check("careers: sequential locking inside path", careerLocked.status === 400 && /locked/.test(careerLocked.body.error ?? ""));
+const top5UiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
+check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
+  top5UiSrc.includes("SOC Simulator") && top5UiSrc.includes("Task checklist")
+  && top5UiSrc.includes("Flag task") && top5UiSrc.includes("Public learner profile")
+  && top5UiSrc.includes("14 sections") && top5UiSrc.includes("every path free")
+  && top5UiSrc.includes("certification preparation"));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

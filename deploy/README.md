@@ -25,15 +25,36 @@ Practice, Compete. Every card opens its own content page.
 - **Cyber Security Learning Roadmap** — Computer Science Basics →
   Pre Security → Foundations → Cyber Security 101 → Career Skills →
   Advanced + Job Ready, with certificate progress and Resume learning.
-- **Career Skills** — Security Analyst, Penetration Tester, Security
-  Engineer, AI Security columns linking into the courses above.
+- **Cyber Security 101** — 14 sections / 42 lessons (foundations,
+  networking, web, Linux, Windows/AD, crypto, malware, phishing,
+  identity, cloud, SOC/SIEM, incident response, risk/careers, capstone),
+  sequential unlocking, server-graded checks, flag tasks.
+- **Career Skills** — 20 free career paths, each with its own
+  4 sections / 12 lessons (240 lessons): Security Analyst (SOC L1, SAL1
+  prep, SOC L2, SAL2 prep, Advanced Endpoint, Defending Azure, Windows
+  IR), Penetration Tester (Jr Pentester, PT1 prep, Web Pentesting, WEB1
+  prep, Web Red Teaming, PT2 prep, Red Teaming), Security Engineer
+  (Security Engineer, DevSecOps, Defending AWS), AI Security (AI
+  Security, AI1 prep, Agentic AI Security). Certification-prep paths
+  prepare for external exams; this site does not issue those certificates.
+- **Flag tasks + hints** — CSA{...} flag-answer tasks inside lessons
+  (server hash-checked, answers never in the client bundle, XP once),
+  Hint 1 free / Hint 2 costs 5 XP once per question, room-style lesson
+  headers (difficulty, minutes, Guided/Challenge, task checklist).
+- **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
+  next step), server-graded score/report, best score kept, XP once/day.
+- **Public learner profile** — opt-in share link (off by default) with
+  paths/%, badges, certificates, streak; email never shown; owner is
+  shown as Master ID.
 
 ### Page routes
 
 `#/roadmap`, `#/pre-security`, `#/pre-security/module/N`,
 `#/pre-security/lesson/ID`, `#/soc-analyst`, `#/bug-bounty`,
-`#/career-skills`, `#/stage/<id>` — each page has breadcrumbs/back;
-logged-out deep links go to login first.
+`#/career-skills`, `#/careers/<path-id>`, `#/cyber-security-101`,
+`#/soc-simulator`, `#/learner/<share-id>` (public profile, opt-in),
+`#/stage/<id>` — each page has breadcrumbs/back; logged-out deep links
+go to login first (except verify + enabled learner share links).
 
 ### Code layout
 
