@@ -620,19 +620,19 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
     "AI Security": { line: "rgba(167,139,250,0.65)", a: "#6d28d9", b: "#a78bfa", tagline: "Secure AI apps and agents." },
   };
   return (
-    <section className="careers-page mx-auto mt-6 max-w-6xl text-left">
+    <section className="careers-page mx-auto mt-6 w-full max-w-[110rem] text-left">
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">💼 Career Skills — every path free</h2>
         {!props.chosenPathId && (
           <p className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-bold">
-            👋 Welcome! Choose your career path first — tap “Choose this path” on one card.
+            👋 Welcome! Choose your career path first — tap “Choose path” on one card.
             You can change it later. After choosing, your dashboard opens.
           </p>
         )}
         {props.chosenPathId && (
           <p className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-bold">
             ✅ Your chosen path: {CAREER_PATHS.find((p) => p.id === props.chosenPathId)?.title ?? props.chosenPathId}.
-            Tap “Choose this path” on another card to change it.
+            Tap “Choose path” on another card to change it.
           </p>
         )}
         <p className="mt-1 text-sm leading-6">
@@ -642,7 +642,7 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
         </p>
       </div>
       <div className="career-grid-bg mt-4" aria-label="Career columns with connecting lines">
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-2 min-[1700px]:grid-cols-4">
         {CAREER_COLUMNS.map((col) => { const cs = colStyle[col]!; return (
           <div key={col} className={`career-column ${col === "AI Security" ? "career-ai-beam" : ""}`}
             style={{ ["--col-line" as string]: cs.line }}>
@@ -654,31 +654,36 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                 const done = lessons.filter((l) => props.done.has(l.id)).length;
                 return (
                   <div key={p.id}
-                    className={`career-card flex h-full min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ${props.chosenPathId === p.id ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}>
-                    <span className="career-thumb career-canva-icon" aria-hidden="true"
+                    className={`career-card flex h-full min-h-[8.75rem] items-stretch gap-3 overflow-hidden rounded-2xl bg-[var(--surface)]/95 p-2 text-left ring-1 ${props.chosenPathId === p.id ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}>
+                    <span className="career-thumb career-canva-icon aspect-square w-28 shrink-0 self-center sm:w-32" aria-hidden="true"
                       style={{ backgroundImage: `url(${careerIconsSheet})`,
                         backgroundPosition: `${(CAREER_PATHS.indexOf(p) % 4) * (100 / 3)}% ${Math.floor(CAREER_PATHS.indexOf(p) / 4) * 25}%` }} />
-                    <span className="min-w-0 flex-1 py-0.5">
-                      {CERT_BADGES[p.id] && <CertBadge pathId={p.id} size={34} />}
-                      <span className="block font-bold">{p.title}</span>
-                      <span className="block text-xs font-semibold text-[var(--dim)]">
-                        {p.kind} · <DifficultySignal label={p.difficulty} /> {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
+                    <span className="flex min-w-0 flex-1 flex-col py-1 pr-1">
+                      <span className="line-clamp-2 text-[15px] leading-snug font-bold">{p.title}</span>
+                      <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[var(--dim)]">
+                        <DifficultySignal label={p.difficulty} />
+                        <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 ring-1 ring-[var(--border)]">
+                          {CERT_BADGES[p.id] ? "Professional Certification" : "Path"}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-xs font-bold text-[var(--accent)]">
-                        {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course →"}
+                      <span className="mt-1 text-xs text-[var(--dim)]">
+                        {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
                       </span>
-                      <span className="mt-2 flex flex-wrap gap-2">
+                      <span className="mt-0.5 text-xs font-bold text-[var(--accent)]">
+                        {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course"}
+                      </span>
+                      <span className="mt-auto flex gap-2 pt-2">
                         <button type="button" onClick={() => props.onOpen(p.id)}
                           aria-label={`${p.title} — open career path`}
-                          className="min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-2 text-xs font-bold ring-1 ring-[var(--border)]">
+                          className="min-h-9 flex-1 rounded-full bg-[var(--surface-2)] px-2 py-1.5 text-xs font-bold whitespace-nowrap ring-1 ring-[var(--border)]">
                           Open path →
                         </button>
                         {props.onChoose && (
                           <button type="button" onClick={() => props.onChoose!(p.id)}
                             aria-label={`Choose ${p.title} as my career path`}
                             aria-pressed={props.chosenPathId === p.id}
-                            className={`min-h-11 rounded-full px-3 py-2 text-xs font-bold ${props.chosenPathId === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]"}`}>
-                            {props.chosenPathId === p.id ? "✅ Chosen path" : "Choose this path"}
+                            className={`min-h-9 flex-1 rounded-full px-2 py-1.5 text-xs font-bold whitespace-nowrap ${props.chosenPathId === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]"}`}>
+                            {props.chosenPathId === p.id ? "✅ Chosen" : "Choose path"}
                           </button>
                         )}
                       </span>

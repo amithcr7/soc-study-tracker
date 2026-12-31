@@ -426,7 +426,7 @@ main section { animation: page-in 280ms ease both; }
 }
 .career-thumb {
   display: flex; align-items: center; justify-content: center;
-  width: 3.4rem; min-height: 100%;
+  aspect-ratio: 1 / 1; height: auto;
   border-radius: 0.9rem;
   font-size: 1.55rem;
   background:
@@ -434,4 +434,4 @@ main section { animation: page-in 280ms ease both; }
     linear-gradient(150deg, var(--thumb-a, #1d4ed8), var(--thumb-b, #0ea5e9));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 14px rgba(0,0,0,0.35);
 }
-.career-canva-icon { background-size: 400% 500%; background-repeat: no-repeat; }
+.career-canva-icon { background-size: 400% 500%; background-repeat: no-repeat; background-position: center; }

@@ -94,7 +94,7 @@ export function XpBar(props: { xp: XpState; compact?: boolean }) {
       role="img"
       aria-label={`Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP${xp.next ? `, ${xp.toNext} XP to ${xp.next.title}` : ", highest level"}`}
     >
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className={`flex items-center justify-between gap-2 ${props.compact ? "text-xs" : "text-sm"}`}>
         <span className="font-bold">
           <span aria-hidden="true">{xp.current.glyph} </span>
           Lv {xp.current.level} · {xp.current.title}
@@ -104,7 +104,7 @@ export function XpBar(props: { xp: XpState; compact?: boolean }) {
           {xp.next ? ` · ${xp.toNext} to Lv ${xp.next.level}` : " · MAX"}
         </span>
       </div>
-      <div className={`mt-1.5 overflow-hidden rounded-full bg-[var(--surface-2)] ${props.compact ? "h-2" : "h-3"}`}>
+      <div className={`overflow-hidden rounded-full bg-[var(--surface-2)] ${props.compact ? "mt-1 h-1.5" : "mt-1.5 h-3"}`}>
         <div
           className="xp-bar-fill h-full rounded-full"
           style={{ width: `${xp.pct}%` }}

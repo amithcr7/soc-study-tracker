@@ -1140,7 +1140,7 @@ check("path cards: equal height, CTA buttons pinned to bottom aligned",
   && roadmapSrc.includes("path-card-cta mt-auto min-h-11 w-full"));
 check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
   themeSrc.includes(".sidebar-scroll") && themeSrc.includes("scrollbar-width: thin")
-  && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-4"'));
+  && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-3"'));
 check("layout: footer in main column, sidebar full height no clip",
   appSrc.includes("lg:grid-cols-[20rem_minmax(0,1fr)]")
   && appSrc.includes("h-[calc(100dvh-7.5rem)]")
@@ -1676,13 +1676,18 @@ check("bound completion: Master unaffected, still master with progress intact",
     && mapSrc.includes("mt-auto block h-1.5")
     && !roadmapSrc.includes("h-20 w-20")
     && top5Src.includes("auto-rows-fr")
-    && top5Src.includes("career-card flex h-full"));
+    && top5Src.includes("career-card flex h-full")
+    && top5Src.includes("career-thumb career-canva-icon aspect-square w-28")
+    && top5Src.includes("min-[1700px]:grid-cols-4")
+    && themeSrc.includes("aspect-ratio: 1 / 1")
+    && !themeSrc.includes("min-height: 100%"));
   check("career-first onboarding wired: gate, choose button, dashboard/profile chosen path",
     appSrc.includes("careerGateChecked")
     && appSrc.includes("data.chosenCareerPath")
     && appSrc.includes("Chosen career path")
     && top5Src.includes("Choose your career path first")
-    && top5Src.includes("Choose this path"));
+    && top5Src.includes("Choose path")
+    && appSrc.includes("sidebar-stats rounded-2xl bg-[var(--surface)] p-3"));
 }
 
 /* Burp + Wireshark simulators */
