@@ -531,7 +531,7 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[]; initi
           <div className="h-full bg-[var(--accent)]" style={{ width: `${percent}%` }} />
         </div>
       </div>
-      <div className="mt-4 grid gap-3">
+      <div className="mt-4 grid auto-rows-fr gap-3">
         {CS101_SECTIONS.map((sec) => {
           const lessons = CS101_LESSONS.filter((l) => l.section === sec.num);
           const secDone = lessons.filter((l) => props.done.has(l.id)).length;
@@ -636,14 +636,14 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
             style={{ ["--col-line" as string]: cs.line }}>
             <h3 className="text-center font-bold">{col}</h3>
             <p className="mt-0.5 text-center text-xs text-[var(--dim)]">{cs.tagline}</p>
-            <div className="mt-4 grid gap-3">
+            <div className="mt-4 grid auto-rows-fr gap-3">
               {CAREER_PATHS.filter((p) => p.column === col).map((p) => {
                 const lessons = p.sections.flatMap((s) => s.lessons);
                 const done = lessons.filter((l) => props.done.has(l.id)).length;
                 return (
                   <button key={p.id} type="button" onClick={() => props.onOpen(p.id)}
                     aria-label={`${p.title} — open career path`}
-                    className="flex min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ring-[var(--border)] hover:ring-[var(--accent)]">
+                    className="career-card flex h-full min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ring-[var(--border)]">
                     <span className="career-thumb career-canva-icon" aria-hidden="true"
                       style={{ backgroundImage: `url(${careerIconsSheet})`,
                         backgroundPosition: `${(CAREER_PATHS.indexOf(p) % 4) * (100 / 3)}% ${Math.floor(CAREER_PATHS.indexOf(p) / 4) * 25}%` }} />
@@ -788,7 +788,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
           ))}
         </div>
       </div>
-      <div className="mt-4 grid gap-3">
+      <div className="mt-4 grid auto-rows-fr gap-3">
         {path.sections.map((sec, si) => {
           const secDone = sec.lessons.filter((l) => props.done.has(l.id)).length;
           const open = openSection === si;

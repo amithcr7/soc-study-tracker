@@ -1643,8 +1643,30 @@ check("bound completion: Master unaffected, still master with progress intact",
     && appSrc.includes('map: "/map"')
     && appSrc.includes("LearningMapPage")
     && themeSrc.includes(".map-bubble:hover")
-    && themeSrc.includes("transform: scale(1.09)")
+    && themeSrc.includes("scale(1.03)")
     && roadmapSrc.includes("map-bubble"));
+  // Hover must never move other boxes: transform+shadow only, no
+  // layout properties in hover rules, contained tooltip, no native
+  // title tooltip spilling across neighbours.
+  const hoverBlocks = [...themeSrc.matchAll(/\.(?:map-bubble|career-card)[^{]*:hover[^{]*\{([^}]*)\}/g)].map((m) => m[1]).join(" ");
+  check("hover glow: transform-only, no layout shift, contained tooltip",
+    hoverBlocks.length > 0
+    && !/(^|[;\s])(width|height|margin|padding|border|top|left|right|bottom|font-size)\s*:/.test(hoverBlocks)
+    && themeSrc.includes(".bubble-tooltip")
+    && themeSrc.includes("pointer-events: none")
+    && themeSrc.includes("max-width: min(15rem, 80vw)")
+    && !mapSrc.includes("title={`")
+    && !roadmapSrc.includes("title={`")
+    && mapSrc.includes("bubble-tooltip")
+    && mapSrc.includes("map-grid"));
+  const top5Src = readFileSync(new URL("../client/src/top5.tsx", import.meta.url), "utf8");
+  check("equal boxes: map cards same height, titles clamp, progress pinned, career rows equal",
+    mapSrc.includes("flex h-44 w-full flex-col")
+    && mapSrc.includes("line-clamp-2")
+    && mapSrc.includes("mt-auto block h-1.5")
+    && !roadmapSrc.includes("h-20 w-20")
+    && top5Src.includes("auto-rows-fr")
+    && top5Src.includes("career-card flex h-full"));
 }
 
 /* Burp + Wireshark simulators */

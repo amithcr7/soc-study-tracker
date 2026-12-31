@@ -53,8 +53,7 @@ function NodeCard(props: {
         ["--bubble-glow" as string]: `${bubbleColor(node.course)}99`,
         ["--bubble-color" as string]: bubbleColor(node.course),
       }}
-      title={`${node.title} — ${meta.label}. Tap to see what it unlocks and binds to.`}
-      className={`map-bubble glass-bubble w-full rounded-[2rem] p-4 text-left ring-2 ${
+      className={`map-bubble glass-bubble flex h-44 w-full flex-col rounded-[2rem] p-4 text-left ring-2 ${
         props.selected
           ? "map-bubble-selected ring-[var(--accent)]"
           : props.highlighted
@@ -66,15 +65,16 @@ function NodeCard(props: {
                 : "ring-[var(--border)]"
       } ${status === "locked" ? "opacity-60" : ""}`}
     >
+      <span className="bubble-tooltip" aria-hidden="true">{meta.label} — tap to see what it unlocks and binds to.</span>
       <span className="flex items-start justify-between gap-2">
         <span className="text-lg leading-none" aria-hidden="true">{node.glyph}</span>
         <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ring-1 ${meta.cls}`}>
           {meta.icon} {status === "current" ? "Current" : meta.label}
         </span>
       </span>
-      <span className="mt-1.5 block text-sm leading-snug font-bold">{node.title}</span>
-      <span className="mt-0.5 block text-xs text-[var(--dim)]">{node.subtitle}</span>
-      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+      <span className="mt-1.5 line-clamp-2 block min-h-10 text-sm leading-snug font-bold">{node.title}</span>
+      <span className="mt-0.5 line-clamp-1 block min-h-4 text-xs text-[var(--dim)]">{node.subtitle}</span>
+      <span className="mt-auto block h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
         <span
           className={`block h-full rounded-full ${status === "complete" ? "bg-[var(--green)]" : "bg-[var(--accent)]"}`}
           style={{ width: `${progress.pct}%` }}
@@ -82,7 +82,7 @@ function NodeCard(props: {
       </span>
       <span className="mt-1 flex items-center justify-between font-mono text-[11px] text-[var(--dim)]">
         <span className="inline-flex items-center gap-1.5"><DifficultySignal label={node.stage === "foundation" ? "Beginner" : node.stage === "advanced" ? "Advanced" : "Intermediate"} />{progress.done}/{progress.total} lessons · {progress.pct}%</span>
-        {binds > 0 && <span title="Bound similar modules">🔗 {binds}</span>}
+        {binds > 0 && <span aria-label="Bound similar modules">🔗 {binds}</span>}
       </span>
     </button>
   );
@@ -330,10 +330,10 @@ export function LearningMapPage(props: {
       <div className="mt-4"><DifficultyLegend /></div>
       {/* The map: stage columns, chains connected top to bottom.
           Stacks into one column on mobile. */}
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-4">
+      <div className="map-grid mt-4 grid items-start gap-6 lg:grid-cols-4">
         {MAP_STAGES.map((stage, stageIdx) => (
           <div key={stage.id} className="min-w-0">
-            <div className="map-bubble map-bubble-big rounded-full bg-[var(--surface)] px-4 py-4 text-center ring-2 ring-[var(--accent)]">
+            <div className="map-bubble map-bubble-big flex min-h-28 flex-col items-center justify-center rounded-full bg-[var(--surface)] px-4 py-4 text-center ring-2 ring-[var(--accent)]">
               <p className="font-bold">{stage.label}</p>
               <p className="text-xs text-[var(--dim)]">{stage.hint}</p>
               {stageIdx < MAP_STAGES.length - 1 && (
@@ -348,7 +348,7 @@ export function LearningMapPage(props: {
               .map((chain) => (
                 <div key={chain.id} className="mt-4">
                   <p
-                    className="map-bubble map-bubble-big mb-2 rounded-full px-4 py-2.5 text-center text-sm font-extrabold text-[var(--text)] ring-2"
+                    className="map-bubble map-bubble-big mb-2 flex min-h-14 items-center justify-center rounded-full px-4 py-2.5 text-center text-sm font-extrabold text-[var(--text)] ring-2"
                     style={{
                       ["--bubble-glow" as string]: `${bubbleColor(MAP_NODE_BY_ID.get(chain.nodeIds[0]!)?.course ?? "")}66`,
                       background: `radial-gradient(circle at 25% 20%, ${bubbleColor(MAP_NODE_BY_ID.get(chain.nodeIds[0]!)?.course ?? "")}45, var(--surface-2) 70%)`,

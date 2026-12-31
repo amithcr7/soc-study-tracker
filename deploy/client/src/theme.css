@@ -289,32 +289,83 @@ main section { animation: page-in 280ms ease both; }
 .ai-tutor-fab { box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
 
 /* Learning Map bubbles (Amith, 2026-12-31: bubble map, "when cursor
-   moves the bubble should be big"). Original CSS bubbles: big course
-   bubbles connected to smaller module bubbles; hover / keyboard focus
-   / tap smoothly grows the bubble with a glow, layout does not move
-   (transform only). */
+   moves the bubble should be big"; then "when it glows it will move
+   other box"). Hover grow is transform + shadow ONLY: no width,
+   height, margin, padding or border change on hover, so grid rows
+   and neighbouring boxes never move. The grow is small (1.03) and
+   the grids reserve gap/padding space for it; the enlarged card
+   paints above neighbours via z-index instead of pushing them. */
 .map-bubble {
   position: relative;
+  isolation: isolate;
+  transform: translateZ(0);
+  transform-origin: center;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
   will-change: transform;
 }
 .map-bubble:hover,
 .map-bubble:focus-visible {
-  transform: scale(1.09);
+  transform: translateZ(0) scale(1.03);
   z-index: 20;
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 22px var(--bubble-glow, rgba(52, 211, 153, 0.45));
 }
-.map-bubble:active { transform: scale(1.05); }
+.map-bubble:active { transform: translateZ(0) scale(1.015); }
+/* Selected card glows but does NOT stay enlarged, so it never sits
+   over its neighbours. */
 .map-bubble-selected {
-  transform: scale(1.05);
   z-index: 10;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 18px var(--bubble-glow, rgba(52, 211, 153, 0.4));
 }
 .map-bubble-big:hover,
-.map-bubble-big:focus-visible { transform: scale(1.06); }
+.map-bubble-big:focus-visible { transform: translateZ(0) scale(1.02); }
+/* Reserved breathing room so the 1.03 grow stays inside its slot. */
+.map-grid { padding-inline: 0.375rem; }
+.map-grid > * { min-width: 0; }
+.roadmap-bubbles ol { padding: 0.75rem 0.5rem 0; }
+/* Contained tooltip: absolute overlay, never pushes layout, capped
+   to the viewport width, ignores the pointer. Replaces the native
+   title tooltip that spilled across neighbouring boxes. */
+.bubble-tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  z-index: 30;
+  width: max-content;
+  max-width: min(15rem, 80vw);
+  transform: translate(-50%, 0.25rem);
+  border-radius: 0.75rem;
+  background: #0b1220;
+  color: var(--text);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.map-bubble:hover > .bubble-tooltip,
+.map-bubble:focus-visible > .bubble-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* Career cards: same rule — transform + shadow only on hover. */
+.career-card {
+  position: relative;
+  transform: translateZ(0);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.career-card:hover, .career-card:focus-visible {
+  transform: translateZ(0) scale(1.015);
+  z-index: 5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--accent);
+}
 @media (prefers-reduced-motion: reduce) {
-  .map-bubble { transition: none; }
-  .map-bubble:hover, .map-bubble:focus-visible, .map-bubble-selected { transform: none; }
+  .map-bubble, .career-card, .bubble-tooltip { transition: none; }
+  .map-bubble:hover, .map-bubble:focus-visible, .map-bubble-selected,
+  .career-card:hover, .career-card:focus-visible { transform: none; }
 }
 
 /* Design B glass bubbles (Amith: "glow sign diffent for everything"):

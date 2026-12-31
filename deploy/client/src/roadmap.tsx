@@ -259,7 +259,7 @@ export function CyberRoadmap(props: {
           </article>
         </div>
 
-        <div className="roadmap-bubbles relative overflow-hidden rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)] md:col-span-2" aria-label="Roadmap map">
+        <div className="roadmap-bubbles relative rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)] md:col-span-2" aria-label="Roadmap map">
           <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">🫧 Your learning map</p>
           <div className="mt-2"><DifficultyLegend /></div>
           <ol className="relative mt-6 grid grid-cols-2 gap-x-2 gap-y-8 sm:grid-cols-3">
@@ -287,13 +287,13 @@ export function CyberRoadmap(props: {
                     : props.onOpenStage(node.target)}
                   className="map-bubble flex min-h-11 flex-col items-center rounded-full"
                   style={{ ["--bubble-glow" as string]: `${color}88` }}
-                  title={`${node.label} — tap to open`}
                 >
+                  <span className="bubble-tooltip" aria-hidden="true">{node.label} — tap to open</span>
                   <span
                     aria-hidden="true"
                     data-node-state={state}
                     style={{ ["--bubble-color" as string]: color, ["--bubble-glow" as string]: `${color}99` }}
-                    className={`glass-bubble relative grid place-items-center rounded-full ${i % 2 === 0 ? "h-24 w-24" : "h-20 w-20"} ${
+                    className={`glass-bubble relative grid place-items-center rounded-full h-24 w-24 shrink-0 ${
                       state === "locked" ? "opacity-60" : ""
                     } ${state === "current" ? "glow-current" : ""}`}
                   >
@@ -305,7 +305,7 @@ export function CyberRoadmap(props: {
                       <span className="absolute -bottom-2 rounded-full bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-bold ring-1 ring-[var(--border)]">{pct}%</span>
                     )}
                   </span>
-                  <span className="mt-3.5 inline-flex items-center gap-1.5 text-sm font-bold">
+                  <span className="mt-3.5 inline-flex min-h-10 items-start justify-center gap-1.5 text-center text-sm font-bold">
                     <DifficultySignal label={difficulty} />{node.label} →
                   </span>
                   <span className="text-[11px] font-semibold text-[var(--dim)]">{difficulty} · {state}</span>
