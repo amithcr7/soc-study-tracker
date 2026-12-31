@@ -1,5 +1,5 @@
 /* Advanced level page (Amith, 2026-12-31): SOC + Bug Bounty tracks,
-   6 modules each. SOC Module 1 fully built; other modules show their
+   6 modules each. SOC Modules 1-2 fully built; other modules show their
    syllabus outline as "Next after approval". Unlocks after foundation
    modules for students; Master ID open access. Current design kept. */
 import { useState } from "react";
@@ -9,8 +9,9 @@ import { loadToken } from "./auth";
 import { FlagForLesson, HintLadder } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import {
-  ADV_MODULES, ADV_SOC_M1_LESSONS, ADV_LESSON_XP, ADV_MODULE_XP,
-  advLessonUnlocked, type AdvCheck, type AdvLesson,
+  ADV_MODULES, ADV_ALL_LESSONS, ADV_MODULE_LESSONS, ADV_MODULE_BADGES,
+  ADV_LESSON_XP, ADV_MODULE_XP, advLessonUnlocked, advModuleOfLesson,
+  type AdvCheck, type AdvLesson,
 } from "./advanced-level-data";
 
 export interface AdvancedState {
@@ -53,7 +54,7 @@ function AdvLessonView(props: { lesson: AdvLesson; done: boolean; flagsDone: str
     try {
       const r = await api.completeAdvancedLesson({ token, lessonId: lesson.id, taskAnswer: taskPick, quizAnswer: quizPick });
       setMsg(r.moduleComplete
-        ? `🏅 Module complete! Badge earned: SIEM Log Analyst. +${r.xpAwarded} XP total for this submit.`
+        ? `🏅 Module complete! Badge earned: ${ADV_MODULE_BADGES[advModuleOfLesson(lesson.id) ?? ""]?.name ?? "Advanced"}. +${r.xpAwarded} XP total for this submit.`
         : `✅ Correct. +${r.xpAwarded} XP. ${lesson.task.why} ${lesson.quiz.why}`);
       void qc.invalidateQueries({ queryKey: ["state"] });
     } catch (e) {
@@ -143,11 +144,11 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
   const [openModule, setOpenModule] = useState<string | null>("adv-soc-m1");
   const master = isMasterOpen();
   const unlocked = master || props.advanced.unlocked;
-  const lesson = ADV_SOC_M1_LESSONS.find((l) => l.id === lessonId);
+  const lesson = ADV_ALL_LESSONS.find((l) => l.id === lessonId);
   if (lesson && unlocked) {
     return <AdvLessonView lesson={lesson} done={props.done.has(lesson.id)} flagsDone={props.flagsDone} onBack={() => setLessonId(null)} />;
   }
-  const doneCount = ADV_SOC_M1_LESSONS.filter((l) => props.done.has(l.id)).length;
+  const doneCount = ADV_ALL_LESSONS.filter((l) => props.done.has(l.id)).length;
   const fPct = props.advanced.foundationTotal
     ? Math.round((props.advanced.foundationDone / props.advanced.foundationTotal) * 100) : 0;
   const trackBlock = (track: "soc" | "bugbounty", title: string, glyph: string) => (
@@ -156,20 +157,22 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
       <div className="mt-3 grid gap-3">
         {ADV_MODULES.filter((m) => m.track === track).map((m) => {
           const open = openModule === m.id;
+          const moduleLessons = ADV_MODULE_LESSONS[m.id] ?? [];
+          const moduleDone = moduleLessons.filter((l) => props.done.has(l.id)).length;
           return (
             <article key={m.id} className="rounded-3xl bg-[var(--surface)] p-4">
               <button type="button" aria-expanded={open} onClick={() => setOpenModule(open ? null : m.id)}
                 className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
                 <span className="font-bold">{m.glyph} Module {m.num}: {m.title}</span>
                 <span className="text-xs font-bold whitespace-nowrap">
-                  {m.built ? (unlocked ? `${doneCount}/${ADV_SOC_M1_LESSONS.length} lessons` : "🔒 Locked") : "Next after approval"} {open ? "▾" : "▸"}
+                  {m.built ? (unlocked ? `${moduleDone}/${moduleLessons.length} lessons` : "🔒 Locked") : "Next after approval"} {open ? "▾" : "▸"}
                 </span>
               </button>
               <p className="mt-1 text-sm text-[var(--dim)]">{m.focus}</p>
               {open && m.built && (
                 unlocked ? (
                   <ol className="mt-3 grid gap-2">
-                    {ADV_SOC_M1_LESSONS.map((l, i) => {
+                    {moduleLessons.map((l, i) => {
                       const canOpen = master || advLessonUnlocked(l.id, props.done);
                       const done = props.done.has(l.id);
                       return (
@@ -208,7 +211,7 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">🚀 Advanced level</h2>
         <p className="mt-1 text-sm leading-6">
-          Two tracks, 6 modules each. SOC Module 1 is fully built now; the other modules
+          Two tracks, 6 modules each. SOC Modules 1-2 are fully built now; the other modules
           show their syllabus and build one by one after approval. Every lesson: simple
           explanation, realistic scenario, hands-on sample-log task, quiz, official references,
           detect + fix. Golden rule: test only systems you have permission to test.
@@ -228,9 +231,9 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
           </>
         )}
         <p className="mt-2 text-sm">
-          SOC Module 1 progress: {doneCount}/{ADV_SOC_M1_LESSONS.length} lessons · +{ADV_LESSON_XP} XP per lesson ·
-          module bonus +{ADV_MODULE_XP} XP and 🏅 SIEM Log Analyst badge
-          {doneCount === ADV_SOC_M1_LESSONS.length ? " — earned ✅" : ""}
+          Built lessons progress: {doneCount}/{ADV_ALL_LESSONS.length} lessons · +{ADV_LESSON_XP} XP per lesson ·
+          module bonus +{ADV_MODULE_XP} XP and 🏅 SIEM Log Analyst / Detection Rule Builder badges
+          {doneCount === ADV_ALL_LESSONS.length ? " — earned ✅" : ""}
         </p>
       </div>
       {trackBlock("soc", "SOC Analyst", "🛡️")}

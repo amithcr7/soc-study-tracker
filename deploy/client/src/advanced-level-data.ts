@@ -1,6 +1,7 @@
 /* Advanced level (Amith, 2026-12-31): two tracks, 6 modules each.
-   SOC Module 1 "SIEM and log analysis" is fully built first; the other
-   11 modules are syllabus outlines marked "Next after approval" until
+   SOC Module 1 "SIEM and log analysis" and Module 2 "Detection rules
+   (Sigma, KQL, Splunk SPL)" are fully built; the other 10 modules are
+   syllabus outlines marked "Next after approval" until
    Amith approves building them. Original simple-English advanced
    content. Shared by client (display) and server (grading + unlocks).
    Golden rule in every lesson: test only systems you have permission
@@ -30,9 +31,9 @@ export const ADV_MODULES: AdvModule[] = [
   { id: "adv-soc-m1", track: "soc", num: 1, glyph: "🖥️", title: "SIEM and log analysis", built: true,
     focus: "Collect logs, search them, correlate events and investigate like a SOC analyst.",
     outline: ["Log sources and fields", "Windows authentication logs", "KQL and SPL query basics", "Correlation, thresholds and tuning", "Timeline investigation and pivoting", "Capstone mini investigation"] },
-  { id: "adv-soc-m2", track: "soc", num: 2, glyph: "📏", title: "Detection rules (Sigma, KQL, Splunk SPL)", built: false,
+  { id: "adv-soc-m2", track: "soc", num: 2, glyph: "📏", title: "Detection rules (Sigma, KQL, Splunk SPL)", built: true,
     focus: "Write, test and tune detection rules in three languages.",
-    outline: ["Sigma rule structure", "KQL analytics rules", "SPL saved searches and alerts", "Testing rules with sample logs", "False-positive tuning", "Detection-as-code workflow"] },
+    outline: ["What makes a good detection rule", "Sigma rule anatomy and writing one", "KQL detection queries", "Splunk SPL detections", "Tuning false positives and testing safely", "Capstone: write and test a detection"] },
   { id: "adv-soc-m3", track: "soc", num: 3, glyph: "🎯", title: "Threat hunting with MITRE ATT&CK", built: false,
     focus: "Hunt for attacker techniques before alerts fire.",
     outline: ["ATT&CK tactics and techniques", "Building a hunt hypothesis", "Hunting persistence", "Hunting lateral movement", "Hunting data exfiltration", "Turning hunts into detections"] },
@@ -210,16 +211,179 @@ export const ADV_SOC_M1_LESSONS: AdvLesson[] = [
   },
 ];
 
-export const ADV_LESSON_IDS = new Set(ADV_SOC_M1_LESSONS.map((l) => l.id));
-export const ADV_TOTAL_BUILT = ADV_SOC_M1_LESSONS.length;
+
+export const ADV_SOC_M2_LESSONS: AdvLesson[] = [
+  {
+    id: "adv-soc-m2t1", glyph: "📏", title: "What makes a good detection rule",
+    difficulty: "Advanced", minutes: 25, type: "Guided",
+    summary: "A detection rule is a saved question your SIEM asks again and again: 'did this bad pattern happen?' A good rule is specific (matches attacker behaviour, not normal work), explainable (an analyst can say why it fired), and actionable (it tells you what to do next). A bad rule fires on everything, or on nothing, and teaches analysts to ignore alerts.",
+    scenario: "Your team inherits a rule: 'alert on any PowerShell'. It fires 900 times a day because IT scripts use PowerShell. Analysts mute it. Next month an attacker uses PowerShell to download malware — and nobody looks, because the rule cried wolf every day.",
+    concepts: ["Signal = the attacker behaviour you want to catch", "Noise = normal activity that also matches the rule", "Precision = of all alerts, how many were real", "Every rule needs: title, severity, evidence fields, and a response step"],
+    detect: ["Prefer behaviour over single tools: 'Office app spawns PowerShell with encoded command' beats 'PowerShell ran'", "Require context: rare parent process, external destination, unusual user or time"],
+    fix: ["Rewrite noisy rules with context instead of deleting them", "Track precision weekly; tune or retire rules nobody trusts"],
+    sampleLogs: [
+      "Rule A: process=powershell.exe -> 900 alerts/day, 0 real (IT automation)",
+      "Rule B: parent IN (winword.exe, excel.exe) AND process=powershell.exe AND command CONTAINS -enc -> 1 alert/month, real attack",
+      "Rule B evidence: user, host, parent, command line, destination IP",
+    ],
+    task: { q: "Hands-on: why is Rule B better than Rule A?",
+      options: ["It uses more words", "It matches the attack behaviour with context, so alerts are rare and trusted", "It fires more often, so analysts stay busy", "PowerShell is always malicious"],
+      correct: 1, hint: "Compare alert count and how many were real.",
+      why: "Rule B adds parent process and encoded-command context. Precision is high, so when it fires, analysts act." },
+    quiz: { q: "A rule fires 500 times a day and is never real. Best action?",
+      options: ["Delete detection forever", "Tune it with context and fix the benign cause; keep the behaviour covered", "Raise severity to Critical", "Tell analysts to close faster"],
+      correct: 1, hint: "Remove noise, keep coverage.",
+      why: "Noisy rules hide real attacks. Tuning keeps the detection and restores trust." },
+    refs: [ADV_REFS.sigma, ADV_REFS.elastic],
+  },
+  {
+    id: "adv-soc-m2t2", glyph: "🧾", title: "Sigma rule anatomy and writing one",
+    difficulty: "Advanced", minutes: 35, type: "Guided",
+    summary: "Sigma is a vendor-neutral format for detection rules: write the logic once in YAML, convert it to Splunk, Sentinel, Elastic and more. Every Sigma rule has a title, id, status, description, logsource (where to look), detection (what to match), falsepositives (known noise) and level (severity). The detection block names field matches and a condition that joins them.",
+    scenario: "You find a technique in a threat report: attackers create a new local admin user after logon. Instead of writing three vendor queries by hand, you write one Sigma rule for EventID 4720 plus 4732, share it with the team, and convert it for your SIEM.",
+    concepts: ["logsource: product/service, e.g. windows + security", "detection.selection: field matches, e.g. EventID: 4720", "condition: how selections combine, e.g. selection and not filter", "falsepositives + level: honest noise notes and severity"],
+    detect: ["Selection: EventID 4720 (user created) followed by 4732 (added to Administrators)", "Filter: known provisioning service account during change windows"],
+    fix: ["If the rule fires on real IT provisioning, add the approved account + ticket context as a filter", "Keep rules in version control; review changes like code"],
+    sampleLogs: [
+      "title: New Local User Added To Administrators",
+      "logsource: { product: windows, service: security }",
+      "detection: { selection: { EventID: [4720, 4732] }, filter: { SubjectUserName: svc_provisioning }, condition: selection and not filter }",
+      "level: high   falsepositives: [Approved IT provisioning with a change ticket]",
+    ],
+    task: { q: "Hands-on: in this Sigma rule, what does 'condition: selection and not filter' mean?",
+      options: ["Alert on every event", "Alert when EventID 4720/4732 happens, unless the approved provisioning account did it", "Never alert", "Alert only for svc_provisioning"],
+      correct: 1, hint: "Selection = match. Filter = known-good exception.",
+      why: "The condition joins the match and removes the one approved exception, keeping precision high." },
+    quiz: { q: "Why write detections in Sigma instead of only one vendor language?",
+      options: ["Sigma runs faster", "One rule converts to many SIEMs and is easy to share and review", "Sigma needs no logs", "Sigma replaces analysts"],
+      correct: 1, hint: "Vendor-neutral = portable.",
+      why: "Sigma logic is portable across SIEMs and reviewable as code, so teams share detections instead of rewriting them." },
+    refs: [ADV_REFS.sigma, ADV_REFS.elastic],
+  },
+  {
+    id: "adv-soc-m2t3", glyph: "🔷", title: "KQL detection queries (Microsoft Sentinel)",
+    difficulty: "Advanced", minutes: 35, type: "Guided",
+    summary: "In Microsoft Sentinel, an analytics rule is a KQL query that runs on a schedule. Good KQL detections filter early (time, table, EventID), aggregate with summarize when volume matters, and project the evidence fields an analyst needs: time, account, host, source IP. Threshold rules count; entity mapping tells Sentinel who and what the alert is about.",
+    scenario: "Password guessing is hitting your tenant. You write a KQL rule: failed logons (4625) grouped by account and IP in 10 minutes, alert at 20 or more, and map Account and IpAddress as entities so the incident graph connects automatically.",
+    concepts: ["where filters rows; summarize groups and counts", "bin(TimeGenerated, 10m) makes time buckets for thresholds", "project keeps evidence fields; entity mapping links the incident", "Schedule + lookback: run every 10 min over the last 10 min"],
+    detect: ["4625 burst: count >= 20 by Account + IpAddress in 10 minutes", "Then check for a following 4624 success from the same IP"],
+    fix: ["Allowlist only known scanners with an expiry date and owner", "Add MFA + lockout so the detected attack also fails"],
+    sampleLogs: [
+      "SecurityEvent | where TimeGenerated > ago(10m) | where EventID == 4625",
+      "| summarize Failures = count() by Account, IpAddress, bin(TimeGenerated, 10m)",
+      "| where Failures >= 20 | project TimeGenerated, Account, IpAddress, Failures",
+      "Sample result: Account=svc_backup IpAddress=198.51.100.44 Failures=214",
+    ],
+    task: { q: "Hands-on: which line turns raw failures into a threshold alert?",
+      options: ["where EventID == 4625", "summarize count() by Account, IpAddress + where Failures >= 20", "project TimeGenerated", "ago(10m)"],
+      correct: 1, hint: "Group, count, then compare with a number.",
+      why: "summarize builds the count per account/IP; the second where keeps only groups at or above the threshold." },
+    quiz: { q: "Why map Account and IpAddress as entities in Sentinel?",
+      options: ["It makes the query shorter", "The incident graph connects related alerts about the same account/IP automatically", "Entities delete noise", "KQL requires it to run"],
+      correct: 1, hint: "Entities = who/what the alert is about.",
+      why: "Entity mapping lets Sentinel group alerts into one incident story instead of isolated rows." },
+    refs: [ADV_REFS.kql, ADV_REFS.sigma],
+  },
+  {
+    id: "adv-soc-m2t4", glyph: "🟠", title: "Splunk SPL detections",
+    difficulty: "Advanced", minutes: 35, type: "Guided",
+    summary: "In Splunk, a detection is a saved search with a schedule and a trigger condition. SPL reads left to right: index and sourcetype first for speed, then field filters, then stats to count, then where for the threshold. Name fields clearly (count as Failures) so the alert message explains itself to the on-call analyst at 3 AM.",
+    scenario: "Same password-guessing attack, Splunk shop: your saved search runs every 10 minutes over index=windows, counts EventCode 4625 by user and src_ip, and triggers when Failures reaches 20 — with the top account and IP in the alert title.",
+    concepts: ["index= + sourcetype= first: search less data, answer faster", "stats count by user, src_ip: group and count", "where Failures>=20: the trigger threshold", "Saved search schedule + throttle: do not alert 50 times for one attack"],
+    detect: ["index=windows EventCode=4625 | stats count as Failures by user, src_ip | where Failures>=20", "Correlate a following EventCode=4624 success for the same user/src_ip"],
+    fix: ["Throttle repeat alerts per user/IP for 1 hour; one incident, one page", "Fix noisy service accounts at the source instead of permanent allowlists"],
+    sampleLogs: [
+      "index=windows sourcetype=WinEventLog:Security EventCode=4625 earliest=-10m",
+      "| stats count as Failures, earliest(_time) as FirstSeen by user, src_ip",
+      "| where Failures>=20 | sort -Failures",
+      "Sample result: user=svc_backup src_ip=198.51.100.44 Failures=214",
+    ],
+    task: { q: "Hands-on: why put index=windows and EventCode=4625 first in SPL?",
+      options: ["Style only", "Splunk searches less data, so the detection runs fast and on schedule", "stats needs it", "It hides results"],
+      correct: 1, hint: "Filter early = search less.",
+      why: "Early index/field filters cut the data Splunk must scan, keeping scheduled detections fast and reliable." },
+    quiz: { q: "Your SPL alert fires 50 times for one attack. What do you add?",
+      options: ["Higher severity", "Throttling per user/src_ip so one attack pages once", "More indexes", "A second identical rule"],
+      correct: 1, hint: "One incident, one page.",
+      why: "Throttling groups repeat triggers; analysts get one actionable alert with the full count." },
+    refs: [ADV_REFS.spl, ADV_REFS.sigma],
+  },
+  {
+    id: "adv-soc-m2t5", glyph: "🎚️", title: "Tuning false positives and testing rules safely",
+    difficulty: "Advanced", minutes: 30, type: "Challenge",
+    summary: "A rule is not done when it is written; it is done when it is tested. Test with sample logs: one attack sample that must fire, one benign sample that must not. Then watch precision for two weeks and tune with context. Never test detection ideas on real systems without permission — sample logs and built-in labs are the safe space.",
+    scenario: "Your new admin-creation rule fires on the IT provisioning tool every Monday. Deleting the rule loses coverage; ignoring it loses trust. You add a filter for the provisioning account plus change-ticket hours, re-test both samples, and precision goes to near 100%.",
+    concepts: ["True positive test: attack sample must alert", "True negative test: benign sample must stay silent", "Precision tracking: real alerts / total alerts, reviewed weekly", "Filters need owner + expiry; permanent silent allowlists are blind spots"],
+    detect: ["Keep a small test pack per rule: attack log lines + benign log lines", "Alert on the rule itself breaking: zero events from its log source"],
+    fix: ["Tune with context (account, host role, time, ticket), not by raising thresholds blindly", "Document every filter: why, who approved, when to review"],
+    sampleLogs: [
+      "Test 1 (must fire): 4720 user=helpdesk2 by svc_backup at 03:12, no ticket -> ALERT ✅",
+      "Test 2 (must not fire): 4720 user=newjoiner by svc_provisioning Mon 10:00, ticket CHG-441 -> silent ✅",
+      "Precision week 1: 3 alerts, 3 real = 100%. Before tuning: 41 alerts, 3 real = 7%",
+    ],
+    task: { q: "Hands-on: what proves this tuned rule is ready?",
+      options: ["It never fires", "Attack sample fires, benign sample stays silent, precision tracked", "It fires on everything", "The title sounds scary"],
+      correct: 1, hint: "Both test directions must pass.",
+      why: "A ready rule catches the attack sample, ignores the benign sample, and keeps proving precision in production." },
+    quiz: { q: "Where do you test a new detection idea?",
+      options: ["On a customer system without asking", "On sample logs / safe built-in lab, or systems you have permission to test", "On any public server", "Testing is not needed"],
+      correct: 1, hint: "The golden rule again.",
+      why: "Only test systems you have permission to test. Sample data proves the logic safely." },
+    refs: [ADV_REFS.elastic, ADV_REFS.sigma],
+  },
+  {
+    id: "adv-soc-m2t6", glyph: "🏁", title: "Capstone: write and test a detection",
+    difficulty: "Advanced", minutes: 40, type: "Challenge",
+    summary: "Capstone: one attack, three languages. The pattern is password guessing that succeeds: many 4625, then 4624, same account and source IP. You will recognise the Sigma selection, the KQL summarize threshold, and the SPL stats version — then capture the flag. In real work, deploy rules only in environments you are authorised for, and test on sample logs first.",
+    scenario: "Your lead asks: 'Prove we would catch last month's svc_backup attack, in whatever SIEM the customer runs.' You deliver the same detection three ways — Sigma for portability, KQL for Sentinel, SPL for Splunk — each tested on the sample logs below.",
+    concepts: ["Same logic, three syntaxes: match 4625, group by account+IP, threshold, check success", "Portability: Sigma is the shared source; KQL/SPL are conversions", "Evidence in the alert: account, IP, count, first/last time, success yes/no"],
+    detect: ["4625 count >= 20 in 10 min by account + src_ip, then 4624 from same pair", "Severity up when the account is privileged or a service account off-baseline"],
+    fix: ["MFA, account lockout, disable unused service accounts, block attacking IP", "Heartbeat alert if Windows Security logs stop arriving"],
+    sampleLogs: [
+      "Sigma: detection { selection: { EventID: 4625 }, condition: selection } + correlation count>=20 by TargetUserName, IpAddress",
+      "KQL: SecurityEvent | where EventID == 4625 | summarize Failures=count() by Account, IpAddress | where Failures >= 20",
+      "SPL: index=windows EventCode=4625 | stats count as Failures by user, src_ip | where Failures>=20",
+      "Test data: svc_backup from 198.51.100.44, 214 failures, then 4624 success -> all three rules fire ✅",
+    ],
+    task: { q: "Hands-on: what is the shared detection logic in all three versions?",
+      options: ["Alert on any single failed logon", "Many 4625 grouped by account + source IP over a short window, past a threshold", "Alert when PowerShell runs", "Block every external IP"],
+      correct: 1, hint: "Match, group, count, threshold — in every language.",
+      why: "Sigma, KQL and SPL express the same story: failure burst per account/IP. Syntax changes, logic does not." },
+    quiz: { q: "Before deploying this rule for a customer, what must be true?",
+      options: ["Nothing, deploy everywhere", "You are authorised for that environment and the rule passed sample-log tests", "The rule title is in capital letters", "It fired once in a demo"],
+      correct: 1, hint: "Permission + tested.",
+      why: "Authorised scope and sample-log testing first — that is how detections earn trust." },
+    refs: [ADV_REFS.sigma, ADV_REFS.kql, ADV_REFS.spl],
+  },
+];
+
+export const ADV_MODULE_LESSONS: Record<string, AdvLesson[]> = {
+  "adv-soc-m1": ADV_SOC_M1_LESSONS,
+  "adv-soc-m2": ADV_SOC_M2_LESSONS,
+};
+export const ADV_ALL_LESSONS: AdvLesson[] = [...ADV_SOC_M1_LESSONS, ...ADV_SOC_M2_LESSONS];
+export const ADV_LESSON_IDS = new Set(ADV_ALL_LESSONS.map((l) => l.id));
+export const ADV_TOTAL_BUILT = ADV_ALL_LESSONS.length;
 export const ADV_BADGE_ID = "adv-soc-siem";
+export const ADV_MODULE_BADGES: Record<string, { id: string; name: string }> = {
+  "adv-soc-m1": { id: "adv-soc-siem", name: "SIEM Log Analyst" },
+  "adv-soc-m2": { id: "adv-soc-detection", name: "Detection Rule Builder" },
+};
 export const ADV_MODULE_XP = 100;
 export const ADV_LESSON_XP = 40;
 
-/** Sequential unlock inside SOC Module 1 (Master ID bypasses server-side). */
+export function advModuleOfLesson(lessonId: string): string | null {
+  for (const [moduleId, lessons] of Object.entries(ADV_MODULE_LESSONS)) {
+    if (lessons.some((l) => l.id === lessonId)) return moduleId;
+  }
+  return null;
+}
+
+/** Sequential unlock across built SOC modules in order
+    (Module 2 after Module 1; Master ID bypasses server-side). */
 export function advLessonUnlocked(lessonId: string, done: Set<string>): boolean {
-  const idx = ADV_SOC_M1_LESSONS.findIndex((l) => l.id === lessonId);
+  const idx = ADV_ALL_LESSONS.findIndex((l) => l.id === lessonId);
   if (idx <= 0) return idx === 0;
-  const prev = ADV_SOC_M1_LESSONS[idx - 1];
+  const prev = ADV_ALL_LESSONS[idx - 1];
   return !!prev && (done.has(prev.id) || done.has(lessonId));
 }

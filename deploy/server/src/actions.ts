@@ -23,7 +23,7 @@ import { FLAG_TASKS, HINT2_COST, SIM_ALERTS } from "../../client/src/top5-data";
 import { CS101_LESSONS, CS101_LESSON_IDS, CS101_TOTAL, cs101Unlocked } from "../../client/src/cs101-data";
 import { CAREER_LESSON_MAP, CAREER_PATHS } from "../../client/src/career-data";
 import { FLAG_HASHES, FLAG_HINT2, SIM_ANSWERS } from "./top5-secrets";
-import { ADV_BADGE_ID, ADV_LESSON_XP, ADV_MODULE_XP, ADV_SOC_M1_LESSONS, ADV_TOTAL_BUILT, advLessonUnlocked } from "../../client/src/advanced-level-data";
+import { ADV_ALL_LESSONS, ADV_LESSON_XP, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_MODULE_XP, ADV_TOTAL_BUILT, advLessonUnlocked, advModuleOfLesson } from "../../client/src/advanced-level-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -399,7 +399,9 @@ async function derivedBadgeIds(db: Db, userId: number): Promise<Set<string>> {
   ]);
   for (const id of bbEarnedBadgeIds(bbDone, bbKc, bbLabs)) earned.add(id);
   const allDone = await allDoneIdsOf(db, userId);
-  if (ADV_SOC_M1_LESSONS.every((l) => allDone.has(l.id))) earned.add(ADV_BADGE_ID);
+  for (const [moduleId, badge] of Object.entries(ADV_MODULE_BADGES)) {
+    if ((ADV_MODULE_LESSONS[moduleId] ?? []).every((l) => allDone.has(l.id))) earned.add(badge.id);
+  }
   return earned;
 }
 /** Validate one client-claimed XP event against server progress.
@@ -1002,7 +1004,7 @@ export const Actions = {
         profileShare: { enabled: shareRows[0]?.enabled === 1, shareId: shareRows[0]?.shareId ?? null },
         advanced: (() => {
           const done = new Set(progress.filter((r) => r.done === 1).map((r) => r.topicId));
-          return { ...advancedFoundation(done), lessonsDone: ADV_SOC_M1_LESSONS.filter((l) => done.has(l.id)).length, lessonsTotal: ADV_TOTAL_BUILT };
+          return { ...advancedFoundation(done), lessonsDone: ADV_ALL_LESSONS.filter((l) => done.has(l.id)).length, lessonsTotal: ADV_TOTAL_BUILT };
         })(),
       };
     },
@@ -1862,7 +1864,7 @@ export const Actions = {
       if (args.level === 1) {
         const task = FLAG_TASKS.find((t) => t.id === args.questionKey);
         const lesson = [...PS_LESSONS, ...CS101_LESSONS].find((l) => l.id === args.questionKey);
-        const advLesson = ADV_SOC_M1_LESSONS.find((l) => args.questionKey.startsWith(l.id));
+        const advLesson = ADV_ALL_LESSONS.find((l) => args.questionKey.startsWith(l.id));
         const advHint = advLesson ? (args.questionKey.endsWith("-quiz") ? advLesson.quiz.hint : advLesson.task.hint) : undefined;
         const hint = task?.hint1 ?? advHint ?? (lesson && "checks" in lesson ? lesson.checks[0]?.hint : lesson?.check.hint) ?? "Read the lesson summary once more, then look at the evidence line by line.";
         return { hint, xpCharged: 0, xpTotal: await xpTotalOf(db, user.id), alreadyPaid: false };
@@ -1932,20 +1934,20 @@ export const Actions = {
   }),
 
   completeAdvancedLesson: defineAction({
-    description: "Advanced level SOC Module 1: server grades hands-on task + quiz, enforces foundation unlock (Master ID bypass) and sequential lessons, pays lesson XP once; finishing all 6 lessons pays module bonus XP once and earns the SIEM Log Analyst badge.",
+    description: "Advanced level SOC Modules 1-2: server grades hands-on task + quiz, enforces foundation unlock (Master ID bypass) and sequential lessons, pays lesson XP once; finishing a module pays bonus XP once and earns its badge (SIEM Log Analyst / Detection Rule Builder).",
     request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(40), taskAnswer: z.number().int().min(0).max(10), quizAnswer: z.number().int().min(0).max(10) }),
     response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number(), moduleComplete: z.boolean(), badgeId: z.string().nullable() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const lesson = ADV_SOC_M1_LESSONS.find((l) => l.id === args.lessonId);
-      if (!lesson) throw new Error("That Advanced lesson does not exist yet. SOC Module 1 is built first; other modules build after approval.");
+      const lesson = ADV_ALL_LESSONS.find((l) => l.id === args.lessonId);
+      if (!lesson) throw new Error("That Advanced lesson does not exist yet. SOC Modules 1-2 are built; other modules build after approval.");
       const done = await allDoneIdsOf(db, user.id);
       const master = isMasterEmail(user.email);
       if (!master && !advancedFoundation(done).unlocked) {
         throw new Error("Advanced level is locked. Finish a foundation path first: Pre Security, Cyber Security 101, or SOC Foundation Weeks 1-5.");
       }
       if (!master && !advLessonUnlocked(lesson.id, done)) {
-        throw new Error("This lesson is locked. Finish the previous Advanced SOC Module 1 lesson first.");
+        throw new Error("This lesson is locked. Finish the previous Advanced lesson first.");
       }
       if (args.taskAnswer !== lesson.task.correct) throw new Error("Hands-on task not correct yet. Read the sample logs again, use Hint 1 (free), and retry.");
       if (args.quizAnswer !== lesson.quiz.correct) throw new Error("Quiz not passed yet. Use a hint, fix the answer, try again.");
@@ -1953,17 +1955,22 @@ export const Actions = {
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
       let xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", ADV_LESSON_XP);
       const after = await allDoneIdsOf(db, user.id);
-      const moduleComplete = ADV_SOC_M1_LESSONS.every((l) => after.has(l.id));
+      const moduleId = advModuleOfLesson(lesson.id) ?? "adv-soc-m1";
+      const moduleLessons = ADV_MODULE_LESSONS[moduleId] ?? [];
+      const moduleComplete = moduleLessons.length > 0 && moduleLessons.every((l) => after.has(l.id));
       let badgeId: string | null = null;
       if (moduleComplete) {
-        xpAwarded += await awardXpOnce(db, user.id, "module:adv-soc-m1", "advanced-module", ADV_MODULE_XP);
-        const inserted = await db.insert(schema.earnedBadges)
-          .values({ userId: user.id, badgeId: ADV_BADGE_ID, earnedAt: new Date() })
-          .onConflictDoNothing().returning();
-        if (inserted[0]) xpAwarded += await awardXpOnce(db, user.id, `badge:${ADV_BADGE_ID}`, "badge", XP_BY_KIND.badge ?? 25);
-        badgeId = ADV_BADGE_ID;
+        const badge = ADV_MODULE_BADGES[moduleId];
+        xpAwarded += await awardXpOnce(db, user.id, `module:${moduleId}`, "advanced-module", ADV_MODULE_XP);
+        if (badge) {
+          const inserted = await db.insert(schema.earnedBadges)
+            .values({ userId: user.id, badgeId: badge.id, earnedAt: new Date() })
+            .onConflictDoNothing().returning();
+          if (inserted[0]) xpAwarded += await awardXpOnce(db, user.id, `badge:${badge.id}`, "badge", XP_BY_KIND.badge ?? 25);
+          badgeId = badge.id;
+        }
       }
-      return { ok: true as const, xpAwarded, lessonsDone: ADV_SOC_M1_LESSONS.filter((l) => after.has(l.id)).length, lessonsTotal: ADV_TOTAL_BUILT, moduleComplete, badgeId };
+      return { ok: true as const, xpAwarded, lessonsDone: ADV_ALL_LESSONS.filter((l) => after.has(l.id)).length, lessonsTotal: ADV_TOTAL_BUILT, moduleComplete, badgeId };
     },
   }),
 

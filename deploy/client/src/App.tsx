@@ -59,7 +59,7 @@ import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePag
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { AdvancedLevelPage } from "./advanced-level";
-import { ADV_BADGE_ID } from "./advanced-level-data";
+import { ADV_MODULE_BADGES } from "./advanced-level-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
@@ -95,7 +95,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
   { key: "cs101", label: "Cyber Security 101", desc: "14 sections, 42 lessons, advanced in simple English", glyph: "🧭" },
   { key: "simulator", label: "SOC Simulator", desc: "Timed alert triage shift with score report", glyph: "🛡️" },
-  { key: "advanced", label: "Advanced", desc: "Advanced SOC + Bug Bounty tracks — SOC Module 1: SIEM and log analysis", glyph: "🚀" },
+  { key: "advanced", label: "Advanced", desc: "Advanced SOC + Bug Bounty tracks — SOC Modules 1-2: SIEM + Detection rules", glyph: "🚀" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
@@ -737,8 +737,8 @@ export function App() {
   const bbEarnedBadges = bbEarnedBadgeIds(bbDoneSet, new Set([...bbBossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w)), bbLabDoneIds);
   const earnedBadgeCount = badges.filter((b) => b.earned).length
     + BB_BADGES.filter((b) => bbEarnedBadges.includes(b.id) || persistedBadges.has(b.id)).length
-    + (persistedBadges.has(ADV_BADGE_ID) ? 1 : 0);
-  const totalBadgeCount = badges.length + BB_BADGES.length + 1;
+    + Object.values(ADV_MODULE_BADGES).filter((b) => persistedBadges.has(b.id)).length;
+  const totalBadgeCount = badges.length + BB_BADGES.length + Object.keys(ADV_MODULE_BADGES).length;
 
   useEffect(() => {
     if (!data) return;

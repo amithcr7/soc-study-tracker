@@ -290,6 +290,18 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<compromised_account>_<first_host>}",
     hint1: "Account first, then host, joined by an underscore. Host keeps its hyphen, lower-case.",
   },
+  {
+    id: "flag-adv-detection-capstone", course: "soc", lessonId: "adv-soc-m2t6", glyph: "📏", xp: 40,
+    title: "Advanced detection capstone flag",
+    task: "One detection, three languages. Build the flag from the three rule languages in the capstone, in lesson order.",
+    evidence: [
+      "Portable YAML rule format converted for any SIEM",
+      "Microsoft Sentinel query language with summarize",
+      "Splunk search language with stats",
+    ],
+    format: "CSA{<portable>_<sentinel>_<splunk>}",
+    hint1: "Sigma first, then the Sentinel language, then the Splunk language — lower-case, joined by underscores.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));
