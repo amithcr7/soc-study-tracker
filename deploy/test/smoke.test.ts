@@ -81,6 +81,10 @@ const homeText = await home.text();
 check("GET / serves built client", home.status === 200 && homeText.includes("Cyber Sec Academy"));
 const spa = await app(new Request("http://test/some/deep/route"));
 check("SPA fallback serves index.html", spa.status === 200 && (await spa.text()).includes("Cyber Sec Academy"));
+for (const cleanPath of ["/map", "/advanced", "/soc-analyst", "/pre-security/lesson/ps-m1t1", "/verify?verify=CSA-TEST", "/learner/share-test"]) {
+  const cleanRes = await app(new Request(`http://test${cleanPath}`));
+  check(`clean URL ${cleanPath} serves app`, cleanRes.status === 200 && (await cleanRes.text()).includes("Cyber Sec Academy"));
+}
 const missingAsset = await app(new Request("http://test/assets/does-not-exist.js"));
 check("unknown asset returns 404, not index.html", missingAsset.status === 404);
 const missingPng = await app(new Request("http://test/nope.png"));
@@ -985,12 +989,31 @@ check("getState reports pre security progress",
 
 
 /* Separate pages for everything (Amith, 2026-12-31) */
-check("separate pages: roadmap, pre security, module, lesson, careers routes",
-  appSrc.includes('"#/roadmap"') && appSrc.includes('"#/pre-security"')
-  && appSrc.includes("#/pre-security/module/") && appSrc.includes("#/pre-security/lesson/")
-  && appSrc.includes('"#/career-skills"') && appSrc.includes('"#/soc-analyst"')
-  && appSrc.includes('"#/bug-bounty"') && appSrc.includes("parseRoute")
-  && appSrc.includes("hashchange"));
+check("separate pages: clean roadmap, pre security, module, lesson, careers routes",
+  appSrc.includes('"/roadmap"') && appSrc.includes('"/pre-security"')
+  && appSrc.includes("/pre-security/module/") && appSrc.includes("/pre-security/lesson/")
+  && appSrc.includes('"/career-skills"') && appSrc.includes('"/soc-analyst"')
+  && appSrc.includes('"/bug-bounty"') && appSrc.includes("parseRoute")
+  && appSrc.includes("pushState") && appSrc.includes("popstate"));
+check("old hash links convert to clean URLs, verify/share links clean",
+  appSrc.includes('window.location.hash.startsWith("#/")')
+  && appSrc.includes("replaceState")
+  && appSrc.includes('window.location.pathname === "/verify"'));
+{
+  const { readFileSync } = await import("node:fs");
+  const diffSrc = readFileSync(new URL("../client/src/difficulty.tsx", import.meta.url), "utf8");
+  const top5Src = readFileSync(new URL("../client/src/top5.tsx", import.meta.url), "utf8");
+  const mapSrc2 = readFileSync(new URL("../client/src/learning-map.tsx", import.meta.url), "utf8");
+  const advSrc = readFileSync(new URL("../client/src/advanced-level.tsx", import.meta.url), "utf8");
+  check("difficulty network signal bars: Beginner 1, Intermediate 2, Advanced 3",
+    diffSrc.includes("DifficultySignal") && diffSrc.includes("network signal")
+    && diffSrc.includes("Beginner = 1 bar") && diffSrc.includes("Advanced = 3 bars")
+    && diffSrc.includes('role="img"') && diffSrc.includes("aria-label"));
+  check("difficulty signal shown on path cards, room headers, career, advanced, map",
+    top5Src.includes("DifficultyBadge") && advSrc.includes("DifficultyBadge")
+    && mapSrc2.includes("DifficultyBadge") && mapSrc2.includes("DifficultyLegend")
+    && diffSrc.includes("DifficultyLegend"));
+}
 check("pre security module and lesson are their own pages with breadcrumbs",
   psUiSrc.includes("PreSecurityPage") && psUiSrc.includes("PreSecurityModulePage")
   && psUiSrc.includes("PreSecurityLessonPage") && psUiSrc.includes("PageBreadcrumb")
@@ -1029,7 +1052,7 @@ check("every stage card and map node opens a content page",
   && roadmapSrc.includes('onOpenStage("foundations")')
   && roadmapSrc.includes('onOpenStage("cyber-101")')
   && roadmapSrc.includes("Open ${node.label} page")
-  && appSrc.includes("#/stage/") && appSrc.includes("openStage"));
+  && appSrc.includes("/stage/") && appSrc.includes("openStage"));
 check("career info columns open content pages, no dead cards",
   roadmapSrc.includes('"security-engineer"') && roadmapSrc.includes('"ai-security"')
   && roadmapSrc.includes("props.onOpenStage(col.target)")
@@ -1447,9 +1470,9 @@ check("binding groups: 32 groups, 66 lessons, all real, no lesson in two groups"
   && BOUND_GROUPS.reduce((n, g) => n + g.lessonIds.length, 0) === 66
   && BOUND_GROUPS.every((g) => g.lessonIds.every((id) => CATALOG_BY_ID.has(id)))
   && new Set(BOUND_GROUPS.flatMap((g) => g.lessonIds)).size === 66);
-check("binding routes: every catalog hash is a lesson deep link",
-  LESSON_CATALOG.every((l) => /^#\/(soc-analyst|bug-bounty|pre-security|cyber-security-101|advanced|careers)\//.test(l.hash)
-    && l.hash.includes(l.id)));
+check("binding routes: every catalog path is a clean lesson deep link",
+  LESSON_CATALOG.every((l) => /^\/(soc-analyst|bug-bounty|pre-security|cyber-security-101|advanced|careers)\//.test(l.path)
+    && l.path.includes(l.id) && !l.path.includes("#")));
 check("related: Pre Security DNS binds to SOC DNS, IDOR equivalents bound",
   relatedLessons("ps-m6t1").some((l) => l.id === "w1t5")
   && boundEquivalents("bb-w2t4").some((l) => l.id === "career-jr-pentester-s7t5")
@@ -1530,7 +1553,7 @@ check("bound completion: Master unaffected, still master with progress intact",
   check("learning map: 81 module nodes cover all 660 lessons exactly once",
     MAP_NODES.length === 81 && MAP_TOTAL_LESSONS === 660
     && new Set(MAP_NODES.flatMap((n) => n.lessonIds)).size === 660
-    && MAP_NODES.every((n) => n.lessonIds.length > 0 && n.hash.startsWith("#/")));
+    && MAP_NODES.every((n) => n.lessonIds.length > 0 && n.path.startsWith("/") && !n.path.includes("#")));
   check("learning map: every edge resolves to a real node (no dead links)",
     MAP_EDGES.length === 114
     && MAP_EDGES.every((e) => nodeIds.has(e.from) && nodeIds.has(e.to) && e.from !== e.to)
@@ -1572,7 +1595,7 @@ check("bound completion: Master unaffected, still master with progress intact",
   const next = mapWhatNext(empty, ctx);
   check("learning map: what-next shows current module per chain with unlocks",
     next.length === 24
-    && next.find((x) => x.node.id === "map-ps-m1")?.unlocks.some((e) => e.to === "map-ps-m2")
+    && (next.find((x) => x.node.id === "map-ps-m1")?.unlocks.some((e) => e.to === "map-ps-m2") ?? false)
     && !next.some((x) => x.node.chain === "advanced"));
   const { readFileSync } = await import("node:fs");
   const mapSrc = readFileSync(new URL("../client/src/learning-map.tsx", import.meta.url), "utf8");
@@ -1584,7 +1607,7 @@ check("bound completion: Master unaffected, still master with progress intact",
     && mapSrc.includes("If I complete this, what next?")
     && mapSrc.includes("Bound similar modules")
     && mapSrc.includes("map-bubble")
-    && appSrc.includes('map: "#/map"')
+    && appSrc.includes('map: "/map"')
     && appSrc.includes("LearningMapPage")
     && themeSrc.includes(".map-bubble:hover")
     && themeSrc.includes("transform: scale(1.09)")

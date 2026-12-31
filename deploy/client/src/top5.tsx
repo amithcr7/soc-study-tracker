@@ -16,6 +16,7 @@ import { CAREER_COLUMNS, CAREER_PATHS, CAREER_PATH_MAP, type CareerLesson, type 
 import { JR_PENTESTER_BADGE, JR_PENTESTER_SAFETY_LINE } from "./jr-pentester-data";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import { RelatedLessons } from "./related";
+import { DifficultyBadge, DifficultySignal } from "./difficulty";
 
 function useInvalidate() {
   const qc = useQueryClient();
@@ -35,7 +36,7 @@ export function RoomHeader(props: {
   return (
     <section aria-label="Lesson room header" className="room-header mt-4 rounded-2xl bg-[var(--surface-2)] p-4">
       <div className="flex flex-wrap gap-2 text-xs font-bold">
-        <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-black">{meta.difficulty}</span>
+        <DifficultyBadge label={meta.difficulty} />
         <span className="rounded-full px-3 py-1 ring-1 ring-[var(--border)]">⏱ ~{meta.minutes} min</span>
         <span className="rounded-full px-3 py-1 ring-1 ring-[var(--border)]">{meta.type === "Guided" ? "🧭 Guided room" : "⚔️ Challenge room"}</span>
         {props.done && <span className="rounded-full px-3 py-1 text-[var(--green)] ring-1 ring-[var(--green)]">✅ Complete</span>}
@@ -328,7 +329,7 @@ export function ShareProfileCard(props: { enabled: boolean; shareId: string | nu
   const [state, setState] = useState({ enabled: props.enabled, shareId: props.shareId });
   const [msg, setMsg] = useState("");
   const invalidate = useInvalidate();
-  const link = state.shareId ? `${window.location.origin}${window.location.pathname}#/learner/${state.shareId}` : "";
+  const link = state.shareId ? `${window.location.origin}/learner/${state.shareId}` : "";
   const act = async (enabled: boolean, regenerate = false) => {
     const token = loadToken();
     if (!token) return;
@@ -554,7 +555,7 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[]; initi
                           <span className="text-sm"><strong>{done ? "✅" : unlocked ? "▶️" : "🔒"} {l.title}</strong>
                             <span className="block text-[var(--dim)]">{l.desc}</span></span>
                           <span className="text-xs font-bold whitespace-nowrap">
-                            {roomMeta("cs101", l.id, l.title).difficulty} · ~{roomMeta("cs101", l.id, l.title).minutes} min
+                            <span className="inline-flex items-center gap-1.5"><DifficultySignal label={roomMeta("cs101", l.id, l.title).difficulty} />{roomMeta("cs101", l.id, l.title).difficulty} · ~{roomMeta("cs101", l.id, l.title).minutes} min</span>
                           </span>
                         </button>
                       </li>
@@ -597,7 +598,7 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                     <span className="text-xl" aria-hidden="true">{p.glyph}</span>
                     <span className="block font-bold">{p.title}</span>
                     <span className="block text-xs font-semibold text-[var(--dim)]">
-                      {p.kind} · {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
+                      {p.kind} · <DifficultySignal label={p.difficulty} /> {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
                     </span>
                     <span className="mt-1 block text-xs font-bold text-[var(--accent)]">
                       {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course →"}
@@ -701,7 +702,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
       <div className="mt-3 rounded-3xl bg-[var(--surface)] p-5">
         <p className="text-4xl" aria-hidden="true">{path.glyph}</p>
         <h2 className="mt-2 text-2xl font-bold">{path.title}</h2>
-        <p className="mt-1 text-sm font-semibold">{path.column} · {path.kind} · {path.difficulty} · ~{path.hours} hours · {path.sections.length} sections · {lessons.length} lessons · Free</p>
+        <p className="mt-1 text-sm font-semibold">{path.column} · {path.kind} · <DifficultySignal label={path.difficulty} /> {path.difficulty} · ~{path.hours} hours · {path.sections.length} sections · {lessons.length} lessons · Free</p>
         <p className="mt-2 text-sm leading-6">{path.blurb}</p>
         {path.id === "jr-pentester" && (
           <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
@@ -721,7 +722,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {path.links.map((l) => (
-            <a key={l.hash + l.label} href={l.hash} className="inline-flex min-h-11 items-center rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+            <a key={l.path + l.label} href={l.path} className="inline-flex min-h-11 items-center rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
               {l.label} →
             </a>
           ))}
@@ -758,7 +759,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; flags
                           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-left disabled:opacity-50">
                           <span className="text-sm"><strong>{done ? "✅" : unlocked ? "▶️" : "🔒"} {l.title}</strong>
                             <span className="block text-[var(--dim)]">{l.task}</span></span>
-                          <span className="text-xs font-bold whitespace-nowrap">{path.difficulty} · ~{l.minutes} min</span>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"><DifficultySignal label={path.difficulty} />{path.difficulty} · ~{l.minutes} min</span>
                         </button>
                       </li>
                     );

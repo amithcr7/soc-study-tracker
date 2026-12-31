@@ -8,6 +8,7 @@ import { api } from "./api";
 import { loadToken } from "./auth";
 import { FlagForLesson, HintLadder } from "./top5";
 import { RelatedLessons } from "./related";
+import { DifficultyBadge, DifficultySignal } from "./difficulty";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import {
   ADV_MODULES, ADV_ALL_LESSONS, ADV_MODULE_LESSONS, ADV_MODULE_BADGES,
@@ -72,7 +73,7 @@ function AdvLessonView(props: { lesson: AdvLesson; done: boolean; doneSet: Set<s
         <h2 className="text-2xl font-bold">{lesson.glyph} {lesson.title}</h2>
         <section aria-label="Lesson room header" className="room-header mt-4 rounded-2xl bg-[var(--surface-2)] p-4">
           <div className="flex flex-wrap gap-2 text-xs font-bold">
-            <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-black">{lesson.difficulty}</span>
+            <DifficultyBadge label={lesson.difficulty} />
             <span className="rounded-full px-3 py-1 ring-1 ring-[var(--border)]">⏱ ~{lesson.minutes} min</span>
             <span className="rounded-full px-3 py-1 ring-1 ring-[var(--border)]">{lesson.type === "Guided" ? "🧭 Guided room" : "⚔️ Challenge room"}</span>
             {props.done && <span className="rounded-full px-3 py-1 text-[var(--green)] ring-1 ring-[var(--green)]">✅ Complete</span>}
@@ -183,7 +184,7 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
                           <button type="button" disabled={!canOpen} onClick={() => setLessonId(l.id)}
                             className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-left disabled:opacity-50">
                             <span className="text-sm"><strong>{done ? "✅" : canOpen ? "▶️" : "🔒"} {i + 1}. {l.title}</strong></span>
-                            <span className="text-xs font-bold whitespace-nowrap">{l.difficulty} · ~{l.minutes} min · {l.type}</span>
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"><DifficultySignal label={l.difficulty} />{l.difficulty} · ~{l.minutes} min · {l.type}</span>
                           </button>
                         </li>
                       );

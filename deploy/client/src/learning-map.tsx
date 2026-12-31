@@ -6,6 +6,7 @@ import {
   type MapContext, type MapNode, type MapNodeStatus,
 } from "./map-data";
 import { MASTER_OPEN_NOTE } from "./master-open";
+import { DifficultyBadge, DifficultyLegend, DifficultySignal } from "./difficulty";
 
 /* Learning Map (Amith, 2026-12-31: "bro i need map if i complete
    this module it will link to so and so").
@@ -80,7 +81,7 @@ function NodeCard(props: {
         />
       </span>
       <span className="mt-1 flex items-center justify-between font-mono text-[11px] text-[var(--dim)]">
-        <span>{progress.done}/{progress.total} lessons · {progress.pct}%</span>
+        <span className="inline-flex items-center gap-1.5"><DifficultySignal label={node.stage === "foundation" ? "Beginner" : node.stage === "advanced" ? "Advanced" : "Intermediate"} />{progress.done}/{progress.total} lessons · {progress.pct}%</span>
         {binds > 0 && <span title="Bound similar modules">🔗 {binds}</span>}
       </span>
     </button>
@@ -242,10 +243,11 @@ export function LearningMapPage(props: {
         <p className="mt-1 font-mono text-xs text-[var(--dim)]">
           {selectedProgress.done}/{selectedProgress.total} lessons done · {selectedProgress.pct}%
         </p>
+        <p className="mt-2"><DifficultyBadge label={selected.stage === "foundation" ? "Beginner" : selected.stage === "advanced" ? "Advanced" : "Intermediate"} /></p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
           <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${selectedProgress.pct}%` }} />
         </div>
-        <a href={selected.hash}
+        <a href={selected.path}
           className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]"
           aria-label={`Open module content: ${selected.title}`}>
           Open this module →
@@ -325,6 +327,7 @@ export function LearningMapPage(props: {
         </div>
       </div>
 
+      <div className="mt-4"><DifficultyLegend /></div>
       {/* The map: stage columns, chains connected top to bottom.
           Stacks into one column on mobile. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-4">

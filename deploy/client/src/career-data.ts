@@ -17,7 +17,7 @@ export interface CareerPath {
   id: string; column: string; title: string; glyph: string;
   difficulty: "Easy" | "Medium" | "Hard"; hours: number;
   kind: "Course" | "Certification prep"; blurb: string;
-  links: { label: string; hash: string }[];
+  links: { label: string; path: string }[];
   sections: CareerSection[];
 }
 
@@ -44,7 +44,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "soc-level-1", column: "Security Analyst", title: "SOC Level 1", glyph: "🛡️",
     difficulty: "Easy", hours: 18, kind: "Course",
     blurb: "Start as a SOC L1 analyst: read alerts, triage with context, escalate with clean notes. Free full course with tasks and checks.",
-    links: [{ label: "SOC Analyst course (99 lessons)", hash: "#/soc" }, { label: "SOC Simulator shift", hash: "#/soc-simulator" }, { label: "Pre Security", hash: "#/pre-security" }],
+    links: [{ label: "SOC Analyst course (99 lessons)", path: "/soc-analyst" }, { label: "SOC Simulator shift", path: "/soc-simulator" }, { label: "Pre Security", path: "/pre-security" }],
     sections: [
       sec("soc-level-1", 1, "SOC Foundations", "What a SOC does and where L1 fits.", [
         ["What a SOC Really Does", "A Security Operations Centre watches logs and alerts day and night. L1 analysts are the first eyes: they confirm if an alert is real, add context, and escalate fast when it is.", "Write the 4 L1 duties in your notebook: monitor, triage, document, escalate.", "What is the main L1 job?", ["Write exploits", "Triage alerts and escalate real incidents", "Buy firewalls", "Design networks"], 1, "L1 is first response, not attack or design."],
@@ -72,7 +72,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "sal1-prep", column: "Security Analyst", title: "Security Analyst Level 1 (SAL1) Prep", glyph: "🎓",
     difficulty: "Medium", hours: 14, kind: "Certification prep",
     blurb: "Preparation for an external SAL1-style analyst exam: triage speed, log reading, phishing and incident basics. We prepare you; we do not issue that certificate.",
-    links: [{ label: "SOC Level 1 path", hash: "#/careers/soc-level-1" }, { label: "SOC Simulator shift", hash: "#/soc-simulator" }],
+    links: [{ label: "SOC Level 1 path", path: "/careers/soc-level-1" }, { label: "SOC Simulator shift", path: "/soc-simulator" }],
     sections: [
       sec("sal1-prep", 1, "Exam Skills Map", "What L1 exams test and how to study.", [
         ["What SAL1-Style Exams Test", "Practical exams test doing, not memorising: triage alerts, read logs, judge phishing, write findings under time. Train with timed practice, not only reading.", "Do one timed simulator shift and note where time went.", "Best exam preparation is?", ["Only videos", "Timed hands-on triage practice", "Memorise definitions", "Skip logs"], 1, "Practical exam, practical training."],
@@ -101,7 +101,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "soc-level-2", column: "Security Analyst", title: "SOC Level 2", glyph: "🔭",
     difficulty: "Medium", hours: 24, kind: "Course",
     blurb: "Go deeper than L1: threat hunting, detection tuning, AD and cloud investigations, incident ownership.",
-    links: [{ label: "SOC Analyst course", hash: "#/soc" }, { label: "Cyber Security 101", hash: "#/cyber-security-101" }],
+    links: [{ label: "SOC Analyst course", path: "/soc-analyst" }, { label: "Cyber Security 101", path: "/cyber-security-101" }],
     sections: [
       sec("soc-level-2", 1, "From Triage to Investigation", "Owning cases end to end.", [
         ["Investigation Mindset", "L2 asks: how did they get in, what did they touch, are they still here, who else is affected. Hypotheses guide hunting; evidence kills wrong ones.", "Write 3 hypotheses for a new-admin-user alert.", "L2 investigation must answer?", ["Only verdict", "Entry, scope, persistence, impact", "Ticket colour", "Vendor price"], 1, "Scope the whole incident."],
@@ -129,7 +129,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "sal2-prep", column: "Security Analyst", title: "Security Analyst Level 2 (SAL2) Prep", glyph: "🏅",
     difficulty: "Hard", hours: 18, kind: "Certification prep",
     blurb: "Preparation for an external SAL2-style advanced analyst exam: hunting, AD/cloud cases, detection logic. We prepare you; we do not issue that certificate.",
-    links: [{ label: "SOC Level 2 path", hash: "#/careers/soc-level-2" }, { label: "Advanced Endpoint Investigations", hash: "#/careers/advanced-endpoint" }],
+    links: [{ label: "SOC Level 2 path", path: "/careers/soc-level-2" }, { label: "Advanced Endpoint Investigations", path: "/careers/advanced-endpoint" }],
     sections: [
       sec("sal2-prep", 1, "Advanced Case Method", "Multi-host, multi-source cases.", [
         ["Case Decomposition", "Split big cases into entry, execution, persistence, movement, impact. Solve each with its own evidence set.", "Decompose a ransomware case into 5 stages with evidence.", "First stage to prove is?", ["Impact only", "Initial access", "Report cover", "Budget"], 1, "Entry explains the rest."],
@@ -157,7 +157,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "advanced-endpoint", column: "Security Analyst", title: "Advanced Endpoint Investigations", glyph: "💻",
     difficulty: "Hard", hours: 20, kind: "Course",
     blurb: "Deep endpoint forensics: process trees, memory clues, persistence hunting, malware behaviour without running malware.",
-    links: [{ label: "Windows IR & Forensics", hash: "#/careers/windows-ir-forensics" }, { label: "SOC Analyst course", hash: "#/soc" }],
+    links: [{ label: "Windows IR & Forensics", path: "/careers/windows-ir-forensics" }, { label: "SOC Analyst course", path: "/soc-analyst" }],
     sections: [
       sec("advanced-endpoint", 1, "Process and Memory Clues", "What ran, from what, with what command.", [
         ["Command-Line Analysis", "Encoded PowerShell, rundll32 with odd DLLs, mshta remote URLs — command lines confess. Decode Base64 only in safe tools, never execute.", "Decode a sample encoded string in a safe decoder and explain it.", "Encoded command lines mainly help attackers?", ["Speed", "Hide intent from casual view", "Save disk", "Update Windows"], 1, "Obfuscation."],
@@ -186,7 +186,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "defending-azure", column: "Security Analyst", title: "Defending Azure", glyph: "☁️",
     difficulty: "Medium", hours: 20, kind: "Course",
     blurb: "Defend Microsoft Azure: Entra ID, Defender, Sentinel, storage and network controls, cloud investigations.",
-    links: [{ label: "Cyber Security 101 cloud section", hash: "#/cyber-security-101" }, { label: "SOC Level 2", hash: "#/careers/soc-level-2" }],
+    links: [{ label: "Cyber Security 101 cloud section", path: "/cyber-security-101" }, { label: "SOC Level 2", path: "/careers/soc-level-2" }],
     sections: [
       sec("defending-azure", 1, "Azure Identity Defence", "Entra ID is the control plane.", [
         ["Entra ID and Conditional Access", "Conditional Access policies enforce MFA, device compliance and location rules. Report-only mode tests policies before enforcing.", "Design a CA policy: MFA for admins, block legacy auth.", "Legacy auth protocols are risky because they?", ["Are slow", "Bypass MFA", "Use colour", "Need licences only"], 1, "No MFA support."],
@@ -214,7 +214,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "windows-ir-forensics", column: "Security Analyst", title: "Windows Incident Response & Forensics", glyph: "🪟",
     difficulty: "Hard", hours: 22, kind: "Course",
     blurb: "Windows IR: volatile evidence, artefacts, timeline forensics, malware persistence, reporting.",
-    links: [{ label: "Advanced Endpoint Investigations", hash: "#/careers/advanced-endpoint" }, { label: "SOC Analyst course", hash: "#/soc" }],
+    links: [{ label: "Advanced Endpoint Investigations", path: "/careers/advanced-endpoint" }, { label: "SOC Analyst course", path: "/soc-analyst" }],
     sections: [
       sec("windows-ir-forensics", 1, "IR Process on Windows", "Contain without destroying evidence.", [
         ["Order of Volatility", "Capture RAM and network connections before disk, disk before logs expire. Pulling power destroys memory evidence.", "Order evidence capture for a live compromised host.", "Pulling power first loses?", ["Disk files", "RAM evidence", "Backups", "Tickets"], 1, "Memory vanishes."],
@@ -243,14 +243,14 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "jr-pentester", column: "Penetration Tester", title: "Jr Penetration Tester", glyph: "🧪",
     difficulty: "Easy", hours: 33, kind: "Course",
     blurb: "18 sections, 98 starter lessons and 18 flag labs from Amith's file: recon, Nmap, web, Burp, vulnerabilities, Metasploit, privilege escalation, AD, Python, reporting and challenges. Simulated labs or written permission only.",
-    links: [{ label: "Bug Bounty course (70 lessons)", hash: "#/bug-bounty" }, { label: "Pre Security", hash: "#/pre-security" }, { label: "Cyber Security 101", hash: "#/cyber-security-101" }],
+    links: [{ label: "Bug Bounty course (70 lessons)", path: "/bug-bounty" }, { label: "Pre Security", path: "/pre-security" }, { label: "Cyber Security 101", path: "/cyber-security-101" }],
     sections: JR_PENTESTER_SECTIONS,
   },
   {
     id: "pt1-prep", column: "Penetration Tester", title: "Jr Penetration Tester (PT1) Prep", glyph: "🎯",
     difficulty: "Medium", hours: 16, kind: "Certification prep",
     blurb: "Preparation for an external PT1-style junior pentest exam: lab method, enumeration speed, reporting. We prepare you; we do not issue that certificate.",
-    links: [{ label: "Jr Penetration Tester path", hash: "#/careers/jr-pentester" }, { label: "Bug Bounty course", hash: "#/bug-bounty" }],
+    links: [{ label: "Jr Penetration Tester path", path: "/careers/jr-pentester" }, { label: "Bug Bounty course", path: "/bug-bounty" }],
     sections: [
       sec("pt1-prep", 1, "Exam Method", "How practical pentest exams work.", [
         ["Time-Boxed Enumeration", "Exams reward systematic enumeration over random exploits. Checklist per service, notes per host, flags as proof.", "Build your per-host enumeration checklist.", "Random exploit spraying mainly wastes?", ["Time and stability", "Nothing", "Marks only", "Disk"], 0, "Method beats luck."],
@@ -278,7 +278,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "web-app-pentesting", column: "Penetration Tester", title: "Web Application Pentesting", glyph: "🕸️",
     difficulty: "Medium", hours: 26, kind: "Course",
     blurb: "Deep web pentesting in legal labs: auth, access control, injection, XSS, SSRF, business logic, Burp workflow.",
-    links: [{ label: "Bug Bounty Advanced Track", hash: "#/bug-bounty" }, { label: "Cyber Security 101 web section", hash: "#/cyber-security-101" }],
+    links: [{ label: "Bug Bounty Advanced Track", path: "/bug-bounty" }, { label: "Cyber Security 101 web section", path: "/cyber-security-101" }],
     sections: [
       sec("web-app-pentesting", 1, "Burp Workflow Mastery", "Proxy, repeater, intruder discipline.", [
         ["Proxy and Scope Setup", "Route browser through Burp, set scope to lab target, filter noise. Clean history makes analysis possible.", "Set up Burp scope for a legal lab app.", "Scope in Burp mainly prevents?", ["Testing out-of-scope hosts", "Slow browser", "Cookies", "TLS"], 0, "Stay in bounds."],
@@ -307,7 +307,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "web1-prep", column: "Penetration Tester", title: "Web App Pentester Level 1 (WEB1) Prep", glyph: "🏆",
     difficulty: "Medium", hours: 18, kind: "Certification prep",
     blurb: "Preparation for an external WEB1-style web pentest exam: methodical web testing and reporting. We prepare you; we do not issue that certificate.",
-    links: [{ label: "Web Application Pentesting", hash: "#/careers/web-app-pentesting" }, { label: "Bug Bounty course", hash: "#/bug-bounty" }],
+    links: [{ label: "Web Application Pentesting", path: "/careers/web-app-pentesting" }, { label: "Bug Bounty course", path: "/bug-bounty" }],
     sections: [
       sec("web1-prep", 1, "Exam Web Method", "Coverage without chaos.", [
         ["Attack Surface Mapping", "Crawl, list routes, params, roles, file uploads, APIs. Coverage map prevents missing whole features in exams.", "Map a lab app surface in a table.", "Mapping first prevents?", ["Missing features", "Slow start only", "Cookies", "TLS errors"], 0, "Coverage discipline."],
@@ -335,7 +335,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "web-red-teaming", column: "Penetration Tester", title: "Web Application Red Teaming", glyph: "🔴",
     difficulty: "Hard", hours: 24, kind: "Course",
     blurb: "Adversary-style web operations in authorised labs: chaining bugs, evading detection, objective-based testing.",
-    links: [{ label: "Web Application Pentesting", hash: "#/careers/web-app-pentesting" }, { label: "Red Teaming", hash: "#/careers/red-teaming" }],
+    links: [{ label: "Web Application Pentesting", path: "/careers/web-app-pentesting" }, { label: "Red Teaming", path: "/careers/red-teaming" }],
     sections: [
       sec("web-red-teaming", 1, "Red Team Web Mindset", "Objectives, not bug counts.", [
         ["Objective-Based Testing", "Red teams chase objectives: data access, admin control, persistence — chaining small bugs into big impact within rules of engagement.", "Define objective and rules for a lab exercise.", "Rules of engagement define?", ["Allowed targets/actions", "Tool colours", "Report font", "Lunch"], 0, "Boundaries first."],
@@ -363,7 +363,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "pt2-prep", column: "Penetration Tester", title: "Penetration Tester Level 2 (PT2) Prep", glyph: "⚔️",
     difficulty: "Hard", hours: 22, kind: "Certification prep",
     blurb: "Preparation for an external PT2-style advanced pentest exam: AD, pivoting, privesc chains. We prepare you; we do not issue that certificate.",
-    links: [{ label: "Jr Penetration Tester", hash: "#/careers/jr-pentester" }, { label: "Red Teaming", hash: "#/careers/red-teaming" }],
+    links: [{ label: "Jr Penetration Tester", path: "/careers/jr-pentester" }, { label: "Red Teaming", path: "/careers/red-teaming" }],
     sections: [
       sec("pt2-prep", 1, "Advanced Enumeration", "Internal network mapping in labs.", [
         ["Internal Recon Method", "From foothold: users, shares, trusts, routes, services. Map before moving; noise attracts detection.", "Map lab internal network from foothold notes.", "Trust relationships matter because?", ["Access can cross domains", "Speed", "Printing", "Backup"], 0, "Trust = path."],
@@ -391,7 +391,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "red-teaming", column: "Penetration Tester", title: "Red Teaming", glyph: "🎭",
     difficulty: "Hard", hours: 30, kind: "Course",
     blurb: "Full red team operations in authorised exercises: planning, initial access, C2 concepts, evasion awareness, purple team value.",
-    links: [{ label: "PT2 Prep", hash: "#/careers/pt2-prep" }, { label: "Web Application Red Teaming", hash: "#/careers/web-red-teaming" }],
+    links: [{ label: "PT2 Prep", path: "/careers/pt2-prep" }, { label: "Web Application Red Teaming", path: "/careers/web-red-teaming" }],
     sections: [
       sec("red-teaming", 1, "Red Team Planning", "Threat-led, objective-driven.", [
         ["Threat Modelling the Exercise", "Pick realistic adversary TTPs from MITRE, define objectives, rules, deconfliction with blue leadership.", "Write exercise plan with TTP list.", "Deconfliction prevents?", ["Real incident confusion", "All detection", "Reporting", "Learning"], 0, "Safety coordination."],
@@ -420,7 +420,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "security-engineer", column: "Security Engineer", title: "Security Engineer", glyph: "🏗️",
     difficulty: "Medium", hours: 26, kind: "Course",
     blurb: "Build secure systems: architecture, identity, network segmentation, hardening, logging, automation.",
-    links: [{ label: "Cyber Security 101", hash: "#/cyber-security-101" }, { label: "DevSecOps", hash: "#/careers/devsecops" }],
+    links: [{ label: "Cyber Security 101", path: "/cyber-security-101" }, { label: "DevSecOps", path: "/careers/devsecops" }],
     sections: [
       sec("security-engineer", 1, "Secure Architecture", "Design defence in from day one.", [
         ["Threat Modelling (STRIDE)", "Spoofing, tampering, repudiation, disclosure, DoS, elevation — walk data flows and name threats per component.", "STRIDE one login flow.", "STRIDE helps find?", ["Threats per component", "Prices", "Users", "Cables"], 0, "Structured threats."],
@@ -448,7 +448,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "devsecops", column: "Security Engineer", title: "DevSecOps", glyph: "🔁",
     difficulty: "Medium", hours: 22, kind: "Course",
     blurb: "Security inside CI/CD: SAST, SCA, secrets scanning, container and IaC security, supply chain defence.",
-    links: [{ label: "Security Engineer", hash: "#/careers/security-engineer" }, { label: "Bug Bounty course", hash: "#/bug-bounty" }],
+    links: [{ label: "Security Engineer", path: "/careers/security-engineer" }, { label: "Bug Bounty course", path: "/bug-bounty" }],
     sections: [
       sec("devsecops", 1, "Shift Left Foundations", "Find bugs where they are born.", [
         ["Secure SDLC", "Threat model, secure coding, review, test, deploy, monitor. Security gates per phase, not one final audit.", "Map gates for one feature lifecycle.", "Shift left means?", ["Test earlier in development", "Move servers", "Hire later", "Skip testing"], 0, "Earlier = cheaper."],
@@ -476,7 +476,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "defending-aws", column: "Security Engineer", title: "Defending AWS", glyph: "🌩️",
     difficulty: "Medium", hours: 20, kind: "Course",
     blurb: "Defend AWS: IAM, GuardDuty, CloudTrail, S3, VPC, incident response in the cloud.",
-    links: [{ label: "Defending Azure", hash: "#/careers/defending-azure" }, { label: "Security Engineer", hash: "#/careers/security-engineer" }],
+    links: [{ label: "Defending Azure", path: "/careers/defending-azure" }, { label: "Security Engineer", path: "/careers/security-engineer" }],
     sections: [
       sec("defending-aws", 1, "AWS IAM Defence", "Identity is the perimeter.", [
         ["IAM Users, Roles, Policies", "Roles for workloads, MFA for humans, least-privilege policies, no root daily use. Policy simulator tests before deploy.", "Write least-privilege policy for S3 read one bucket.", "Root account should be?", ["Daily admin", "Locked with MFA, rarely used", "Shared", "No MFA"], 1, "Protect root."],
@@ -505,7 +505,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "ai-security", column: "AI Security", title: "AI Security", glyph: "🤖",
     difficulty: "Medium", hours: 20, kind: "Course",
     blurb: "Secure AI systems: prompt injection, data leakage, model risks, guardrails, AI governance basics.",
-    links: [{ label: "Cyber Security 101", hash: "#/cyber-security-101" }, { label: "Agentic AI Security", hash: "#/careers/agentic-ai-security" }],
+    links: [{ label: "Cyber Security 101", path: "/cyber-security-101" }, { label: "Agentic AI Security", path: "/careers/agentic-ai-security" }],
     sections: [
       sec("ai-security", 1, "AI Threat Landscape", "New surface, old principles.", [
         ["Prompt Injection", "Untrusted text instructs the model to ignore rules: direct in chat, indirect in webpages/docs. Treat model input as untrusted data.", "Write 3 injection examples and defences.", "Indirect prompt injection hides instructions in?", ["External content model reads", "User password", "BIOS", "Printer"], 0, "Poisoned content."],
@@ -533,7 +533,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "ai1-prep", column: "AI Security", title: "AI Security Level 1 (AI1) Prep", glyph: "🧠",
     difficulty: "Medium", hours: 14, kind: "Certification prep",
     blurb: "Preparation for an external AI1-style AI security exam: LLM risks, guardrails, testing. We prepare you; we do not issue that certificate.",
-    links: [{ label: "AI Security path", hash: "#/careers/ai-security" }, { label: "Agentic AI Security", hash: "#/careers/agentic-ai-security" }],
+    links: [{ label: "AI Security path", path: "/careers/ai-security" }, { label: "Agentic AI Security", path: "/careers/agentic-ai-security" }],
     sections: [
       sec("ai1-prep", 1, "Exam Knowledge Map", "OWASP LLM risks in simple words.", [
         ["OWASP LLM Top Risks", "Prompt injection, insecure output, training data poisoning, DoS, supply chain, sensitive disclosure, insecure plugins, excessive agency, overreliance, model theft.", "Memorise list with one example each.", "Excessive agency means AI has?", ["Too much permission/autonomy", "Too little data", "Slow model", "No users"], 0, "Over-powered agent."],
@@ -561,7 +561,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: "agentic-ai-security", column: "AI Security", title: "Agentic AI Security", glyph: "🦾",
     difficulty: "Hard", hours: 20, kind: "Course",
     blurb: "Secure AI agents that act: tool permissions, memory, multi-agent risks, sandboxing, audit and kill switches.",
-    links: [{ label: "AI Security", hash: "#/careers/ai-security" }, { label: "AI1 Prep", hash: "#/careers/ai1-prep" }],
+    links: [{ label: "AI Security", path: "/careers/ai-security" }, { label: "AI1 Prep", path: "/careers/ai1-prep" }],
     sections: [
       sec("agentic-ai-security", 1, "Agent Architecture Risks", "Autonomy multiplies impact.", [
         ["Agent Loop and Tools", "Plan-act-observe loops with tools turn text bugs into real actions. Every tool is an attack surface with permissions.", "Map agent loop for email assistant.", "Agent risk grows mainly with?", ["Tool permissions + autonomy", "Model size only", "Colour", "Prompt length"], 0, "Power to act."],

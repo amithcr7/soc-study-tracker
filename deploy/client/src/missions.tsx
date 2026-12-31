@@ -8,6 +8,7 @@ import { api } from "./api";
 
 import { MISSIONS, type Mission } from "./missions-data";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
+import { DifficultySignal } from "./difficulty";
 export { MISSIONS };
 export type { Mission };
 
@@ -146,7 +147,7 @@ export function MissionsTab(props: { token: string; onNotice: (m: string) => voi
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-2xl" aria-hidden="true">{open ? m.glyph : "🔒"}</span>
                   <span className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-xs font-bold">
-                    {r ? `Grade ${r.bestGrade} · ${r.bestScore}/100` : open ? m.difficulty : "Locked"}
+                    {r ? `Grade ${r.bestGrade} · ${r.bestScore}/100` : open ? <span className="inline-flex items-center gap-1.5"><DifficultySignal label={m.difficulty} />{m.difficulty}</span> : "Locked"}
                   </span>
                 </span>
                 <span className="mt-2 block font-bold">Mission {i + 1}: {m.title}</span>

@@ -27,7 +27,7 @@ export interface CatalogLesson {
   section: string;
   title: string;
   desc: string;
-  hash: string; // deep link that opens this lesson's content
+  path: string; // deep link that opens this lesson's content
   topics: string[];
 }
 
@@ -78,33 +78,33 @@ function topicsFor(text: string): string[] {
 /* ---------- catalog of every lesson in every course ---------- */
 function entry(
   id: string, course: string, courseLabel: string, section: string,
-  title: string, desc: string, hash: string,
+  title: string, desc: string, path: string,
 ): CatalogLesson {
   // Topics from section + title only: long summaries match everything.
-  return { id, course, courseLabel, section, title, desc, hash, topics: topicsFor(`${section} ${title}`) };
+  return { id, course, courseLabel, section, title, desc, path, topics: topicsFor(`${section} ${title}`) };
 }
 
 export const LESSON_CATALOG: CatalogLesson[] = [
   ...WEEKS.flatMap((w) => w.topics.map((t) =>
-    entry(t.id, "soc", "SOC Analyst", `Week ${w.week} · ${w.title}`, t.title, t.detail, `#/soc-analyst/lesson/${t.id}`))),
+    entry(t.id, "soc", "SOC Analyst", `Week ${w.week} · ${w.title}`, t.title, t.detail, `/soc-analyst/lesson/${t.id}`))),
   ...BB_WEEKS.flatMap((w) => w.lessons.map((l) =>
-    entry(l.id, "bugbounty", "Bug Bounty", `Week ${w.week} · ${w.title}`, l.title, l.simple, `#/bug-bounty/lesson/${l.id}`))),
+    entry(l.id, "bugbounty", "Bug Bounty", `Week ${w.week} · ${w.title}`, l.title, l.simple, `/bug-bounty/lesson/${l.id}`))),
   ...BB_ADV_MODULES.map((m) =>
-    entry(m.lesson.id, "bugbounty", "Bug Bounty · Advanced Real-Time", `Module ${m.num} · ${m.title}`, m.lesson.title, m.lesson.simple, `#/bug-bounty/lesson/${m.lesson.id}`)),
+    entry(m.lesson.id, "bugbounty", "Bug Bounty · Advanced Real-Time", `Module ${m.num} · ${m.title}`, m.lesson.title, m.lesson.simple, `/bug-bounty/lesson/${m.lesson.id}`)),
   ...Object.entries(BB_ADV_EXTRA_LESSONS).flatMap(([num, lessons]) => lessons.map((l) =>
-    entry(l.id, "bugbounty", "Bug Bounty · Advanced Real-Time", `Module ${num}`, l.title, l.simple, `#/bug-bounty/lesson/${l.id}`))),
+    entry(l.id, "bugbounty", "Bug Bounty · Advanced Real-Time", `Module ${num}`, l.title, l.simple, `/bug-bounty/lesson/${l.id}`))),
   ...PS_LESSONS.map((l) =>
     entry(l.id, "presecurity", "Pre Security",
       `Module ${l.module} · ${PS_MODULES.find((m) => m.num === l.module)?.title ?? ""}`,
-      l.title, l.summary, `#/pre-security/lesson/${l.id}`)),
+      l.title, l.summary, `/pre-security/lesson/${l.id}`)),
   ...CS101_LESSONS.map((l) =>
     entry(l.id, "cs101", "Cyber Security 101",
       `Module ${l.section} · ${CS101_SECTIONS.find((s) => s.num === l.section)?.title ?? ""}`,
-      l.title, l.desc, `#/cyber-security-101/lesson/${l.id}`)),
+      l.title, l.desc, `/cyber-security-101/lesson/${l.id}`)),
   ...ADV_MODULES.flatMap((m) => (ADV_MODULE_LESSONS[m.id] ?? []).map((l) =>
-    entry(l.id, "advanced", `Advanced · ${m.track === "soc" ? "SOC" : "Bug Bounty"}`, m.title, l.title, l.summary, `#/advanced/lesson/${l.id}`))),
+    entry(l.id, "advanced", `Advanced · ${m.track === "soc" ? "SOC" : "Bug Bounty"}`, m.title, l.title, l.summary, `/advanced/lesson/${l.id}`))),
   ...CAREER_PATHS.flatMap((p) => p.sections.flatMap((s) => s.lessons.map((l) =>
-    entry(l.id, `career:${p.id}`, p.title, s.title, l.title, l.summary, `#/careers/${p.id}/lesson/${l.id}`)))),
+    entry(l.id, `career:${p.id}`, p.title, s.title, l.title, l.summary, `/careers/${p.id}/lesson/${l.id}`)))),
 ];
 
 export const CATALOG_BY_ID = new Map(LESSON_CATALOG.map((l) => [l.id, l]));

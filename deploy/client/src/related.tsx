@@ -7,7 +7,7 @@ import { BOUND_GROUP_OF, boundEquivalents, relatedLessons, type CatalogLesson } 
 function LessonLink(props: { lesson: CatalogLesson; done?: boolean; badge?: string }) {
   const l = props.lesson;
   return (
-    <a href={l.hash}
+    <a href={l.path}
       aria-label={`Open related lesson: ${l.title} in ${l.courseLabel}`}
       className="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-left ring-1 ring-transparent hover:ring-[var(--accent)]">
       <span className="min-w-0 text-sm">

@@ -71,7 +71,7 @@ Practice, Compete. Every card opens its own content page.
   unlocking respects it, existing progress binds retroactively on
   load), with XP paid once total for the group. Deeper related
   lessons are links only and never share completion.
-- **Learning Map** (`#/map`, menu + dashboard + roadmap links) —
+- **Learning Map** (`/map`, menu + dashboard + roadmap links) —
   colorful connected bubbles for all 81 modules / 660 lessons in
   4 stages (Foundation → Core → Advanced → Career). Arrows show
   "complete this module → it unlocks so and so" (56 sequential unlock
@@ -86,7 +86,7 @@ Practice, Compete. Every card opens its own content page.
   Master ID sees everything open.
 - **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
   next step), server-graded score/report, best score kept, XP once/day.
-- **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,
+- **Advanced level** (`/advanced`) — SOC Analyst + Bug Bounty tracks,
   6 modules each, **all 12 modules fully built (72 lessons)**,
   unlocks after a foundation path (Pre Security, Cyber Security 101,
   or SOC Foundation Weeks 1-5; Master ID open access).
@@ -113,11 +113,11 @@ Practice, Compete. Every card opens its own content page.
 
 ### Page routes
 
-`#/roadmap`, `#/pre-security`, `#/pre-security/module/N`,
-`#/pre-security/lesson/ID`, `#/soc-analyst`, `#/bug-bounty`,
-`#/career-skills`, `#/careers/<path-id>`, `#/cyber-security-101`,
-`#/soc-simulator`, `#/advanced`, `#/learner/<share-id>` (public profile, opt-in),
-`#/stage/<id>` — each page has breadcrumbs/back; logged-out deep links
+`/roadmap`, `/pre-security`, `/pre-security/module/N`,
+`/pre-security/lesson/ID`, `/soc-analyst`, `/bug-bounty`,
+`/career-skills`, `/careers/<path-id>`, `/cyber-security-101`,
+`/soc-simulator`, `/advanced`, `/learner/<share-id>` (public profile, opt-in),
+`/stage/<id>` — each page has breadcrumbs/back; logged-out deep links
 go to login first (except verify + enabled learner share links).
 
 ### Code layout

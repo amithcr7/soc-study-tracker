@@ -319,7 +319,7 @@ function DropletLayer({ gold, pointerRef, ripplesRef }: {
 
 function CertificateCard(props: { cert: Cert; name: string; avatarId: string; avatarFrame: string; printing: boolean; onPrint: () => void; onNotice: (m: string) => void }) {
   const { cert } = props;
-  const verifyUrl = cert.certId ? `${window.location.origin}${window.location.pathname}?verify=${encodeURIComponent(cert.certId)}` : "";
+  const verifyUrl = cert.certId ? `${window.location.origin}/verify?verify=${encodeURIComponent(cert.certId)}` : "";
   const linkedIn = cert.certId
     ? `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(verifyUrl)}`
     : "";

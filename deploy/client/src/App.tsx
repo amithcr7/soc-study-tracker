@@ -61,6 +61,7 @@ import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecuri
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { AdvancedLevelPage } from "./advanced-level";
 import { RelatedLessons } from "./related";
+import { DifficultySignal } from "./difficulty";
 import { searchCatalog } from "./related-data";
 import { ADV_MODULE_BADGES } from "./advanced-level-data";
 import { JR_PENTESTER_BADGE } from "./jr-pentester-data";
@@ -116,21 +117,21 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
 ];
 
 
-/* Separate pages with deep-linkable hash routes (Amith, 2026-12-31:
-   "give seperate pages for everything"). */
-const TAB_HASH: Record<Tab, string> = {
-  branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
-  roadmap: "#/roadmap", map: "#/map", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", advanced: "#/advanced", learner: "#/learner", stage: "#/stage",
-  today: "#/today", practice: "#/practice", terminal: "#/terminal",
-  missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
-  badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
-  leaderboard: "#/leaderboard", challenge: "#/daily", core: "#/core",
-  history: "#/history", profile: "#/profile",
+/* Separate pages with clean URLs (Amith, 2026-12-31: "# remove maadi,
+   clean URL maadi"). Old hash links (#/map) are converted on load. */
+const TAB_PATH: Record<Tab, string> = {
+  branches: "/", course: "/soc-analyst", bugbounty: "/bug-bounty",
+  roadmap: "/roadmap", map: "/map", presecurity: "/pre-security", careers: "/career-skills", careerpath: "/careers", cs101: "/cyber-security-101", simulator: "/soc-simulator", advanced: "/advanced", learner: "/learner", stage: "/stage",
+  today: "/today", practice: "/practice", terminal: "/terminal",
+  missions: "/missions", hackathon: "/hackathon", videos: "/videos",
+  badges: "/badges", certificates: "/certificates", verify: "/verify",
+  leaderboard: "/leaderboard", challenge: "/daily", core: "/core",
+  history: "/history", profile: "/profile",
 };
 type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null; careerPathId?: string | null; shareId?: string | null; lessonId?: string | null };
-function parseRoute(hash: string): Route | null {
-  const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
-  if (!clean) return null;
+function parseRoute(path: string): Route | null {
+  const clean = path.replace(/^#/, "").replace(/^\/+/, "").replace(/\/$/, "").split("?")[0] ?? "";
+  if (!clean || clean === "branches") return { tab: "branches", psModule: null, psLessonId: null };
   const parts = clean.split("/");
   if (parts[0] === "pre-security") {
     if (parts[1] === "module" && parts[2]) {
@@ -163,23 +164,23 @@ function parseRoute(hash: string): Route | null {
     return ids.includes(parts[1])
       ? { tab: "stage", psModule: null, psLessonId: null, stageId: parts[1] as StageId } : null;
   }
-  const entry = (Object.entries(TAB_HASH) as [Tab, string][])
-    .find(([, h]) => h === `#/${clean}`);
+  const entry = (Object.entries(TAB_PATH) as [Tab, string][])
+    .find(([, h]) => h === `/${clean}`);
   return entry ? { tab: entry[0], psModule: null, psLessonId: null } : null;
 }
-function routeHash(route: Route): string {
-  if (route.tab === "presecurity" && route.psLessonId) return `#/pre-security/lesson/${route.psLessonId}`;
-  if (route.tab === "presecurity" && route.psModule) return `#/pre-security/module/${route.psModule}`;
-  if (route.tab === "stage" && route.stageId) return `#/stage/${route.stageId}`;
+function routePath(route: Route): string {
+  if (route.tab === "presecurity" && route.psLessonId) return `/pre-security/lesson/${route.psLessonId}`;
+  if (route.tab === "presecurity" && route.psModule) return `/pre-security/module/${route.psModule}`;
+  if (route.tab === "stage" && route.stageId) return `/stage/${route.stageId}`;
   if (route.tab === "careerpath" && route.careerPathId) {
-    return route.lessonId ? `#/careers/${route.careerPathId}/lesson/${route.lessonId}` : `#/careers/${route.careerPathId}`;
+    return route.lessonId ? `/careers/${route.careerPathId}/lesson/${route.lessonId}` : `/careers/${route.careerPathId}`;
   }
   if (route.lessonId) {
     const base: Partial<Record<Tab, string>> = { course: "soc-analyst", bugbounty: "bug-bounty", cs101: "cyber-security-101", advanced: "advanced" };
-    if (base[route.tab]) return `#/${base[route.tab]}/lesson/${route.lessonId}`;
+    if (base[route.tab]) return `/${base[route.tab]}/lesson/${route.lessonId}`;
   }
-  if (route.tab === "learner" && route.shareId) return `#/learner/${route.shareId}`;
-  return TAB_HASH[route.tab];
+  if (route.tab === "learner" && route.shareId) return `/learner/${route.shareId}`;
+  return TAB_PATH[route.tab];
 }
 
 const KINDS: Kind[] = ["learn", "lab", "revise"];
@@ -430,22 +431,44 @@ export function App() {
       setBossWeek(null);
     }
     setMenuOpen(false);
-    const hash = routeHash(route);
-    if (window.location.hash !== hash) window.location.hash = hash;
+    const path = routePath(route);
+    if (window.location.pathname !== path) window.history.pushState(null, "", path);
     window.scrollTo({ top: 0 });
   };
   const goTab = (key: Tab) => navigate({ tab: key, psModule: null, psLessonId: null });
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement).closest?.("a");
+      const href = a?.getAttribute("href");
+      if (!a || !href || !href.startsWith("/") || href.startsWith("//") || a.target === "_blank" || a.hasAttribute("download")) return;
+      const route = parseRoute(href);
+      if (!route) return;
+      e.preventDefault();
+      navigate(route);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const openPsModule = (moduleNum: number) =>
     navigate({ tab: "presecurity", psModule: moduleNum, psLessonId: null });
   const openPsLesson = (lessonId: string) =>
     navigate({ tab: "presecurity", psModule: null, psLessonId: lessonId });
   const openStage = (id: StageId) =>
     navigate({ tab: "stage", psModule: null, psLessonId: null, stageId: id });
-  /* Deep links: open the page named in the hash; logged-out content
-     deep links go to login first (content opens after login). */
+  /* Deep links: open the page named in the clean URL; old hash links
+     (#/map) convert to clean URLs. Logged-out content deep links go
+     to login first (content opens after login). */
   useEffect(() => {
     const apply = () => {
-      const route = parseRoute(window.location.hash);
+      if (window.location.hash.startsWith("#/")) {
+        const legacy = window.location.hash.slice(1);
+        const [legacyPath, legacyQuery] = legacy.split("?");
+        const query = legacyQuery ? `?${legacyQuery}` : window.location.search;
+        window.history.replaceState(null, "", `${legacyPath}${query}`);
+      }
+      const route = parseRoute(window.location.pathname);
       if (!route) return;
       if (!authToken) {
         if (route.tab === "learner") {
@@ -471,8 +494,12 @@ export function App() {
       window.scrollTo({ top: 0 });
     };
     apply();
+    window.addEventListener("popstate", apply);
     window.addEventListener("hashchange", apply);
-    return () => window.removeEventListener("hashchange", apply);
+    return () => {
+      window.removeEventListener("popstate", apply);
+      window.removeEventListener("hashchange", apply);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authToken]);
   const goWeek = (weekNum: number) => {
@@ -958,6 +985,7 @@ export function App() {
     setAuthToken(null);
     setAuthView(null);
     setAuthMessage("You are logged out. Your progress is saved — login anytime to continue.");
+    window.history.pushState(null, "", "/");
     queryClient.removeQueries({ queryKey: ["state"] });
     if (old) api.logout({ token: old }).catch(() => undefined);
     window.scrollTo({ top: 0 });
@@ -989,6 +1017,15 @@ export function App() {
     ? badges.find((b) => b.id === badgeQueue[0])
     : undefined;
 
+  if (!authToken && tab === "learner" && shareId) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <main className="mx-auto w-full max-w-5xl px-4 pb-14">
+          <PublicProfilePage shareId={shareId} />
+        </main>
+      </div>
+    );
+  }
   if (!authToken) {
     return (
       <LoggedOutShell
@@ -2643,7 +2680,7 @@ function LevelPill({ level }: { level: Level }) {
       className="inline-block shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ring-1 ring-[var(--border)]"
       style={{ color: LEVEL_COLOR[level] }}
     >
-      {level}
+      <span className="inline-flex items-center gap-1"><DifficultySignal label={level} />{level}</span>
     </span>
   );
 }
@@ -3403,7 +3440,7 @@ function SearchResults(props: {
         <ul className="mt-2 space-y-1" aria-label="Matching lessons in other courses">
           {crossCourse.slice(0, 12).map((l) => (
             <li key={l.id}>
-              <a href={l.hash} aria-label={`Open lesson: ${l.title} in ${l.courseLabel}`}
+              <a href={l.path} aria-label={`Open lesson: ${l.title} in ${l.courseLabel}`}
                 className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-[var(--surface-2)]">
                 <span className="min-w-0">
                   <span className="font-medium">{l.title}</span>
@@ -3901,7 +3938,7 @@ function LoggedOutShell(props: {
 }) {
   const verifyId = new URLSearchParams(window.location.search).get("verify") ?? undefined;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showVerify, setShowVerify] = useState(Boolean(verifyId));
+  const [showVerify, setShowVerify] = useState(Boolean(verifyId) || window.location.pathname === "/verify");
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };

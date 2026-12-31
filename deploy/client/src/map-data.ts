@@ -37,7 +37,7 @@ export interface MapNode {
   title: string;
   subtitle: string;
   lessonIds: string[];
-  hash: string; // opens this module's content
+  path: string; // opens this module's content
 }
 
 export type MapEdgeKind = "unlock" | "foundation" | "recommended" | "bind";
@@ -50,9 +50,9 @@ export interface MapEdge {
 
 function node(
   id: string, course: string, courseLabel: string, stage: MapStage, chain: string,
-  glyph: string, title: string, subtitle: string, lessonIds: string[], hash: string,
+  glyph: string, title: string, subtitle: string, lessonIds: string[], path: string,
 ): MapNode {
-  return { id, course, courseLabel, stage, chain, glyph, title, subtitle, lessonIds, hash };
+  return { id, course, courseLabel, stage, chain, glyph, title, subtitle, lessonIds, path };
 }
 
 export const MAP_NODES: MapNode[] = [
@@ -60,31 +60,31 @@ export const MAP_NODES: MapNode[] = [
     `map-ps-m${m.num}`, "presecurity", "Pre Security", "foundation", "presecurity",
     "🌐", `Module ${m.num} · ${m.title}`, "Pre Security",
     PS_LESSONS.filter((l) => l.module === m.num).map((l) => l.id),
-    `#/pre-security/module/${m.num}`,
+    `/pre-security/module/${m.num}`,
   )),
   ...CS101_SECTIONS.map((s) => node(
     `map-cs101-m${s.num}`, "cs101", "Cyber Security 101", "foundation", "cs101",
     s.glyph, `Module ${s.num} · ${s.title}`, "Cyber Security 101",
     CS101_LESSONS.filter((l) => l.section === s.num).map((l) => l.id),
-    `#/cyber-security-101/lesson/${CS101_LESSONS.find((l) => l.section === s.num)?.id ?? ""}`,
+    `/cyber-security-101/lesson/${CS101_LESSONS.find((l) => l.section === s.num)?.id ?? ""}`,
   )),
   ...WEEKS.map((w) => node(
     `map-soc-w${w.week}`, "soc", "SOC Analyst", "core", "soc",
     "🛡️", `Week ${w.week} · ${w.title}`, `SOC Analyst · ${w.phase}`,
     w.topics.map((t) => t.id),
-    `#/soc-analyst/lesson/${w.topics[0]?.id ?? ""}`,
+    `/soc-analyst/lesson/${w.topics[0]?.id ?? ""}`,
   )),
   ...BB_WEEKS.map((w) => node(
     `map-bb-w${w.week}`, "bugbounty", "Bug Bounty", "core", "bugbounty",
     "🐞", `Week ${w.week} · ${w.title}`, "Bug Bounty",
     w.lessons.map((l) => l.id),
-    `#/bug-bounty/lesson/${w.lessons[0]?.id ?? ""}`,
+    `/bug-bounty/lesson/${w.lessons[0]?.id ?? ""}`,
   )),
   ...BB_ADV_MODULES.map((m) => node(
     `map-bb-adv-m${m.num}`, "bugbounty", "Bug Bounty · Advanced Real-Time", "core", "bugbounty",
     m.glyph, `Advanced Module ${m.num} · ${m.title}`, "Bug Bounty · Advanced Real-Time",
     [m.lesson.id, ...(BB_ADV_EXTRA_LESSONS[m.num] ?? []).map((l) => l.id)],
-    `#/bug-bounty/lesson/${m.lesson.id}`,
+    `/bug-bounty/lesson/${m.lesson.id}`,
   )),
   ...ADV_MODULES.map((m) => node(
     `map-${m.id}`, "advanced", `Advanced · ${m.track === "soc" ? "SOC" : "Bug Bounty"}`,
@@ -92,13 +92,13 @@ export const MAP_NODES: MapNode[] = [
     m.glyph, `${m.track === "soc" ? "SOC" : "Bug Bounty"} Module ${m.num} · ${m.title}`,
     `Advanced · ${m.track === "soc" ? "SOC" : "Bug Bounty"} track`,
     (ADV_MODULE_LESSONS[m.id] ?? []).map((l) => l.id),
-    `#/advanced/lesson/${(ADV_MODULE_LESSONS[m.id] ?? [])[0]?.id ?? ""}`,
+    `/advanced/lesson/${(ADV_MODULE_LESSONS[m.id] ?? [])[0]?.id ?? ""}`,
   )),
   ...CAREER_PATHS.map((p) => node(
     `map-career-${p.id}`, `career:${p.id}`, p.title, "career", `career:${p.id}`,
     p.glyph, p.title, `${p.column} · ${p.sections.length} sections`,
     p.sections.flatMap((s) => s.lessons.map((l) => l.id)),
-    `#/careers/${p.id}`,
+    `/careers/${p.id}`,
   )),
 ];
 

@@ -9,6 +9,7 @@ import { BB_ADV_EXTRA_LESSONS } from "./bugbounty-advanced-lessons";
 import { FlagForLesson, HintLadder, RoomHeader } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import { RelatedLessons } from "./related";
+import { DifficultyBadge, DifficultyLegend } from "./difficulty";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -79,12 +80,13 @@ export function BranchesHome(props: {
           </article>
 
           <h3 className="text-lg font-bold">Learning paths</h3>
+          <DifficultyLegend />
           <div className="grid gap-4 sm:grid-cols-2">
             {paths.map((path) => (
               <article key={path.name} className="dashboard-card rounded-3xl bg-[var(--surface)] p-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-4xl" aria-hidden="true">{path.icon}</p>
-                  <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs font-semibold text-[var(--dim)]">{path.difficulty}</span>
+                  <DifficultyBadge label={path.difficulty} />
                 </div>
                 <h4 className="mt-2 text-xl font-bold">{path.name}</h4>
                 <p className="mt-1 text-sm text-[var(--dim)]">{path.desc}</p>
