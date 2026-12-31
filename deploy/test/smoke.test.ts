@@ -1133,8 +1133,8 @@ check("tidy dashboard: roadmap under Your progress in right column",
   bbSrc.indexOf("Your progress") < bbSrc.indexOf("Cyber Security Learning Roadmap")
   && bbSrc.includes("dashboard-grid") && bbSrc.includes("dashboard-card glow-current"));
 check("path cards: equal height, CTA buttons pinned to bottom aligned",
-  bbSrc.includes("grid items-stretch gap-4 sm:grid-cols-2")
-  && bbSrc.includes("path-card dashboard-card flex h-full flex-col")
+  bbSrc.includes("grid min-w-0 items-stretch gap-4 sm:grid-cols-2")
+  && bbSrc.includes("path-card dashboard-card flex h-full min-w-0 flex-col overflow-hidden")
   && bbSrc.includes("path-card-cta mt-auto min-h-11 w-full")
   && roadmapSrc.includes("path-card flex h-full flex-col")
   && roadmapSrc.includes("path-card-cta mt-auto min-h-11 w-full"));
@@ -1693,6 +1693,15 @@ check("bound completion: Master unaffected, still master with progress intact",
     && appSrc.includes('{tab !== "careers" && (')
     && appSrc.includes('tab === "careers" ? "max-w-none"')
     && top5Src.includes("sm:grid-cols-2 xl:grid-cols-4"));
+  check("career card buttons fit inside card: equal flex-1 min-w-0, full text, no overflow",
+    top5Src.includes("career-card-actions mt-auto flex w-full min-w-0 gap-1.5")
+    && (top5Src.match(/min-h-9 min-w-0 flex-1 rounded-full[^"]*px-1 py-1\.5 text-\[11px\]/g) ?? []).length === 2
+    && top5Src.includes("overflow-hidden rounded-2xl"));
+  check("overflow guard: no horizontal scroll, pills wrap inside, cards clip",
+    themeSrc.includes("overflow-x: clip")
+    && themeSrc.includes(".difficulty-badge")
+    && themeSrc.includes("flex-wrap: wrap")
+    && themeSrc.includes(".path-card, .dashboard-card, .career-card")); 
 }
 
 /* Burp + Wireshark simulators */

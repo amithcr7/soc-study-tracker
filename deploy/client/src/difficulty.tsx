@@ -53,7 +53,7 @@ export function DifficultySignal(props: { label: string; className?: string }) {
 /** Pill with network signal symbol + text label, wherever difficulty shows. */
 export function DifficultyBadge(props: { label: string; className?: string }) {
   return (
-    <span className={`difficulty-badge inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1 font-mono text-xs font-semibold ring-1 ring-[var(--border)] ${props.className ?? ""}`}>
+    <span className={`difficulty-badge inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl text-center bg-[var(--surface-2)] px-2.5 py-1 font-mono text-xs font-semibold ring-1 ring-[var(--border)] ${props.className ?? ""}`}>
       <DifficultySignal label={props.label} />
       {props.label}
     </span>

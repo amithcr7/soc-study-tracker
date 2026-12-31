@@ -93,10 +93,10 @@ export function BranchesHome(props: {
 
           <h3 className="text-lg font-bold">Learning paths</h3>
           <DifficultyLegend />
-          <div className="grid items-stretch gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 items-stretch gap-4 sm:grid-cols-2">
             {paths.map((path) => (
-              <article key={path.name} className="path-card dashboard-card flex h-full flex-col rounded-3xl bg-[var(--surface)] p-5">
-                <div className="flex min-h-14 items-start justify-between gap-3">
+              <article key={path.name} className="path-card dashboard-card flex h-full min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--surface)] p-5">
+                <div className="flex min-h-14 min-w-0 flex-wrap items-start justify-between gap-2">
                   <p className="text-4xl" aria-hidden="true">{path.icon}</p>
                   <DifficultyBadge label={path.difficulty} />
                 </div>

@@ -434,3 +434,20 @@ main section { animation: page-in 280ms ease both; }
   box-shadow: none;
 }
 .career-canva-icon { background-size: 400% 500%; background-repeat: no-repeat; background-position: center; }
+
+/* Overflow guard (Amith: "everything goes outside the box"): nothing
+   sticks out of its card — pills wrap inside, grids shrink, no
+   horizontal scroll on dashboard / career / map. */
+html, body { overflow-x: clip; max-width: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+img, svg, video, canvas { max-width: 100%; }
+.path-card, .dashboard-card, .career-card {
+  min-width: 0; max-width: 100%; overflow: hidden; overflow-wrap: break-word;
+}
+.map-bubble { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+.difficulty-badge {
+  max-width: 100%; flex-wrap: wrap; white-space: normal;
+  text-align: center; overflow-wrap: break-word;
+}
+.difficulty-legend { max-width: 100%; }
+.career-card-actions > button { min-width: 0; }

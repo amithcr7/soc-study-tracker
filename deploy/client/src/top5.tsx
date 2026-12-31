@@ -672,17 +672,17 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                       <span className="mt-0.5 text-xs font-bold text-[var(--accent)]">
                         {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course"}
                       </span>
-                      <span className="mt-auto flex gap-2 pt-2">
+                      <span className="career-card-actions mt-auto flex w-full min-w-0 gap-1.5 pt-2">
                         <button type="button" onClick={() => props.onOpen(p.id)}
                           aria-label={`${p.title} — open career path`}
-                          className="min-h-9 flex-1 rounded-full bg-[var(--surface-2)] px-2 py-1.5 text-xs font-bold whitespace-nowrap ring-1 ring-[var(--border)]">
+                          className="min-h-9 min-w-0 flex-1 rounded-full bg-[var(--surface-2)] px-1 py-1.5 text-[11px] font-bold whitespace-nowrap ring-1 ring-[var(--border)]">
                           Open path →
                         </button>
                         {props.onChoose && (
                           <button type="button" onClick={() => props.onChoose!(p.id)}
                             aria-label={`Choose ${p.title} as my career path`}
                             aria-pressed={props.chosenPathId === p.id}
-                            className={`min-h-9 flex-1 rounded-full px-2 py-1.5 text-xs font-bold whitespace-nowrap ${props.chosenPathId === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]"}`}>
+                            className={`min-h-9 min-w-0 flex-1 rounded-full px-1 py-1.5 text-[11px] font-bold whitespace-nowrap ${props.chosenPathId === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]"}`}>
                             {props.chosenPathId === p.id ? "✅ Chosen" : "Choose path"}
                           </button>
                         )}
