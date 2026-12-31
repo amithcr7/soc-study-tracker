@@ -57,12 +57,12 @@ export function BranchesHome(props: {
     },
   ];
   return (
-    <section className="mt-6">
+    <section className="dashboard-grid mt-2">
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Dashboard</p>
       <h2 className="mt-1 text-2xl font-bold">Welcome back{props.userName ? `, ${props.userName.split(" ")[0]}` : ""} 👋</h2>
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0">
-          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)] sm:p-6">
+        <div className="grid min-w-0 gap-4">
+          <article className="dashboard-card glow-current rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)] sm:p-6">
             <p className="font-mono text-xs tracking-widest text-[var(--accent)] uppercase">Continue learning</p>
             <h3 className="mt-2 text-xl font-bold sm:text-2xl">{props.continueTitle}</h3>
             <p className="mt-1 text-sm text-[var(--dim)]">Pick up right where you left off — simple English, hands-on steps, quick check.</p>
@@ -72,16 +72,10 @@ export function BranchesHome(props: {
             </button>
           </article>
 
-          <button type="button" onClick={props.onOpenRoadmap} aria-label="Open the Cyber Security Learning Roadmap"
-            className="mt-4 min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left ring-1 ring-[var(--border)]">
-            <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
-            <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
-          </button>
-
-          <h3 className="mt-6 text-lg font-bold">Learning paths</h3>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <h3 className="text-lg font-bold">Learning paths</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
             {paths.map((path) => (
-              <article key={path.name} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+              <article key={path.name} className="dashboard-card rounded-3xl bg-[var(--surface)] p-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-4xl" aria-hidden="true">{path.icon}</p>
                   <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs font-semibold text-[var(--dim)]">{path.difficulty}</span>
@@ -101,7 +95,8 @@ export function BranchesHome(props: {
 
         </div>
 
-        <aside aria-label="Your progress" className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+        <div className="grid gap-4">
+        <aside aria-label="Your progress" className="dashboard-card rounded-3xl bg-[var(--surface)] p-5">
           <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Your progress</p>
           <dl className="mt-3 space-y-3 text-sm">
             <div className="flex items-center justify-between gap-3">
@@ -122,10 +117,17 @@ export function BranchesHome(props: {
             </div>
           </dl>
           <button type="button" onClick={props.onOpenBadges} aria-label="Open badges and XP page"
-            className="mt-4 min-h-11 w-full rounded-full py-2.5 font-semibold ring-1 ring-[var(--border)]">
+            className="mt-4 min-h-11 w-full rounded-full bg-[var(--surface-2)] py-2.5 font-semibold">
             View badges →
           </button>
         </aside>
+
+        <button type="button" onClick={props.onOpenRoadmap} aria-label="Open the Cyber Security Learning Roadmap"
+          className="dashboard-card min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left">
+          <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
+          <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
+        </button>
+        </div>
       </div>
     </section>
   );

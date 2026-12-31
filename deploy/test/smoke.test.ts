@@ -1051,6 +1051,16 @@ check("redesign: dashboard continue card, path cards, stats panel once",
 check("redesign: green main accent",
   themeSrc.includes("--accent: #34D399"));
 
+check("tidy dashboard: roadmap under Your progress in right column",
+  bbSrc.indexOf("Your progress") < bbSrc.indexOf("Cyber Security Learning Roadmap")
+  && bbSrc.includes("dashboard-grid") && bbSrc.includes("dashboard-card glow-current"));
+check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
+  themeSrc.includes(".sidebar-scroll") && themeSrc.includes("scrollbar-width: thin")
+  && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-4"'));
+check("tidy dashboard: AI Tutor small round icon",
+  tutorSrc.includes("ai-tutor-fab") && tutorSrc.includes("h-12 w-12")
+  && tutorSrc.includes('title={open ? "Close AI Tutor" : "AI Tutor"}'));
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

@@ -275,3 +275,15 @@ main section { animation: page-in 280ms ease both; }
   .cert-tilt { transform: none !important; transition: none !important; }
   .cert-shield-pulse { animation: none !important; filter: none !important; }
 }
+
+/* Dashboard tidy-up (2026-12-31): one grid, equal gaps, plain cards,
+   border+glow only on Continue learning and the current week. */
+.dashboard-grid .dashboard-card { border: 0; box-shadow: none; }
+.dashboard-grid .glow-current { box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(52, 211, 153, 0.35); }
+/* Slim sidebar scrollbar */
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.sidebar-scroll::-webkit-scrollbar { width: 5px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+/* AI Tutor: small round icon, never covers content */
+.ai-tutor-fab { box-shadow: 0 4px 14px rgba(0,0,0,0.35); }

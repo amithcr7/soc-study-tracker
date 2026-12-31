@@ -1146,9 +1146,9 @@ export function App() {
 
       <div className="mx-auto w-full max-w-7xl px-4 lg:flex lg:items-start lg:gap-8">
         {/* Desktop sidebar — course modules, Udemy style */}
-        <aside className="sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-80 shrink-0 overflow-y-auto px-2 pt-8 pb-10 lg:block">
+        <aside className="sidebar-scroll sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-80 shrink-0 overflow-y-auto px-2 pt-2 pb-10 lg:block">
           {tab !== "branches" && (
-          <div className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+          <div className="rounded-2xl bg-[var(--surface)] p-4">
             <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
               {new Date().toLocaleDateString(undefined, {
                 weekday: "long",
@@ -1181,11 +1181,11 @@ export function App() {
           </div>
           )}
 
-          <div className="mt-6 grid grid-cols-2 gap-2">
+          <div className={`${tab !== "branches" ? "mt-4" : ""} grid grid-cols-2 gap-2`}>
             <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: SOC Analyst"
-              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "course" || tab === "roadmap" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-[var(--accent)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🛡️ SOC Analyst</button>
+              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "course" || tab === "roadmap" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-[var(--accent)]" : "bg-[var(--surface)] ring-transparent"}`}>🛡️ SOC Analyst</button>
             <button type="button" onClick={() => goTab("bugbounty")} aria-label="Sidebar: Bug Bounty"
-              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "bugbounty" ? "bg-[var(--green)] text-black ring-[var(--green)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🐞 Bug Bounty</button>
+              className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "bugbounty" ? "bg-[var(--green)] text-black ring-[var(--green)]" : "bg-[var(--surface)] ring-transparent"}`}>🐞 Bug Bounty</button>
           </div>
           <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">SOC modules</h2>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -1219,10 +1219,10 @@ export function App() {
                     onClick={() => goWeek(w.week)}
                     className={`w-full rounded-xl px-3 py-2.5 text-left ring-1 ${
                       locked
-                        ? "opacity-60 ring-transparent hover:bg-[var(--surface)] hover:ring-[var(--border)]"
+                        ? "opacity-60 ring-transparent hover:bg-[var(--surface)]"
                         : isCurrent
-                          ? "bg-[var(--surface)] ring-[var(--accent)]"
-                          : "ring-transparent hover:bg-[var(--surface)] hover:ring-[var(--border)]"
+                          ? "glow-current bg-[var(--surface)] ring-[var(--accent)]"
+                          : "ring-transparent hover:bg-[var(--surface)]"
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">

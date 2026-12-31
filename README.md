@@ -1,39 +1,53 @@
 # Cyber Sec Academy
 
-Formerly SOCShield Academy, briefly CyberShield Academy (renamed 2026-12-28). Live URL is https://cyber-sec-academy.onrender.com (new Render service `cyber-sec-academy`, same Neon database, so accounts/progress/certificates carry over; cybersec-academy.onrender.com was already taken by another app). The GitHub repo name is unchanged for now. The former socshield-academy.onrender.com service is kept only until the new URL is fully checked.
+Live: https://cyber-sec-academy.onrender.com (Render + Neon Postgres; free tier sleeps after idle, first load can take about a minute).
+Source: GitHub repo `amithcr7/soc-study-tracker` (deployable app under `deploy/`).
 
-A personal, gamified SOC Analyst learning platform built for **Amith H A** and his
-3+ hours/day study plan to become a SOC (Security Operations Center) Analyst.
-It works like a course website (Udemy/Coursera style): lessons, labs, quizzes,
-badges, XP levels, daily quests, practice games, and built-in terminals —
-all in **simple English**, with advanced content.
+A gamified cyber security study platform in simple English with advanced
+content: lessons, labs, quizzes, badges, XP, daily quests, practice games,
+built-in terminals, and an AI Tutor.
 
-- **Live app:** Muse Space `soc-study-tracker`
-- **Source code:** private GitHub repo `amithcr7/soc-study-tracker`
-- **Created:** 23 December 2026, improved step by step from Amith's feedback
+## Courses and pages
 
-## Cyber Security branches (2026-12-28)
+Logged-out visitors see only SOC Analyst + Bug Bounty + Login/Register;
+all course content opens after login. Top menu: Dashboard, Learn,
+Practice, Compete. Every card opens its own content page.
 
-Home screen is branches first. Each branch has its own lessons, locking,
-Knowledge Checks (20 questions, 80% pass, fresh retry, server-graded),
-badges and weekly + final certificates; XP is shared.
+- **SOC Analyst** — 99 lessons / 14 weeks (Foundation, Core, Advanced),
+  terminals, missions, hackathons, Knowledge Checks (80% pass, fresh
+  retry, server-graded), certificates.
+- **Bug Bounty** — 70 lessons (40 core + 30 Advanced Real-Time) / 14
+  simulator labs, daily 45 minutes, legal scope-only practice with fake
+  targets and legal labs only.
+- **Pre Security** — 37 advanced lessons / 7 modules (Introduction,
+  Computer Fundamentals, Operating Systems, Data & Software, Network
+  Fundamentals, How The Web Works, Attacks and Defenses).
+- **Cyber Security Learning Roadmap** — Computer Science Basics →
+  Pre Security → Foundations → Cyber Security 101 → Career Skills →
+  Advanced + Job Ready, with certificate progress and Resume learning.
+- **Career Skills** — Security Analyst, Penetration Tester, Security
+  Engineer, AI Security columns linking into the courses above.
 
-- **Branch 1 · SOC Analyst** — all existing content in one branch:
-  99 lessons / 14 weeks, terminals, missions, hackathons, certificates.
-  Existing progress, Master ID and old certificate IDs are unchanged.
-- **Branch 2 · Bug Bounty** — same structure, real course: 40 lessons /
-  8 weeks (Apprentice → Practitioner → Expert), 8 safe simulator labs
-  (scope, HTTP/IDOR, XSS/SQLi concepts, auth, logic, recon, Burp, reports),
-  daily 45 minutes (15 learn + 25 lab + 5 notes), legal scope-only golden
-  rules, PortSwigger/Burp Community references. Fake accounts/sites only.
-- **Branches 3-4 · Coming soon** — slots ready; branch data is namespaced
-  (`bb-*` keys, boss week offset +100) so future branches slot in cleanly.
+### Page routes
+
+`#/roadmap`, `#/pre-security`, `#/pre-security/module/N`,
+`#/pre-security/lesson/ID`, `#/soc-analyst`, `#/bug-bounty`,
+`#/career-skills`, `#/stage/<id>` — each page has breadcrumbs/back;
+logged-out deep links go to login first.
+
+### Code layout
+
+- `deploy/client/src/` — page/component files (`App.tsx` shell +
+  dashboard, `roadmap.tsx`, `presecurity.tsx`, `bugbounty.tsx`,
+  `hackathon.tsx`, `missions.tsx`, `tutor.tsx`, `theme.css`, data files)
+- `deploy/server/src/` — Bun server, actions, server-side grading
+- `deploy/test/smoke.test.ts` — test suite (`bun run test` in `deploy/`)
 
 ---
 
 ## What is inside (content)
 
-### Branch 1 · SOC Analyst — 99 lessons, 14 weeks, 3 levels
+### SOC Analyst — 99 lessons, 14 weeks, 3 levels
 
 | Level | Weeks | Topics |
 |---|---|---|
@@ -113,7 +127,7 @@ Golden Ticket, EDR investigation, and cloud incident response.
    tappable diagrams, Practice page with games, completion celebrations.
 6. **"Can you add built-in terminals"** — Linux, PowerShell, and SIEM
    practice terminals with 24 missions.
-7. **"I need to push this GitHub"** — source pushed to the private repo
+7. **"I need to push this GitHub"** — source pushed to the repo
    `amithcr7/soc-study-tracker` (initial commit `b52b7d1`).
 8. **"Access from any network"** — Amith chose a public link (anyone with the
    link can open it; its progress data is a separate copy). Publishing is

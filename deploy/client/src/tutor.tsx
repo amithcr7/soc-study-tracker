@@ -71,16 +71,16 @@ export function AiTutor(props: {
         aria-label={open ? "Close AI Tutor chat" : "Open AI Tutor chat — ask SOC doubts in simple English"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-[60] flex min-h-14 items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)] shadow-[0_0_18px_rgba(34,211,238,0.35)] ring-1 ring-black/10 transition-transform hover:scale-105"
+        title={open ? "Close AI Tutor" : "AI Tutor"}
+        className="ai-tutor-fab fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[60] flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-[var(--on-accent)] transition-transform hover:scale-105"
       >
-        <span aria-hidden="true" className="text-2xl leading-none">{open ? "✕" : "🤖"}</span>
-        <span className="hidden min-[430px]:inline">{open ? "Close" : "AI Tutor"}</span>
+        <span aria-hidden="true" className="text-xl leading-none">{open ? "✕" : "🤖"}</span>
       </button>
 
       {open && (
         <section
           aria-label="AI Tutor chat"
-          className="fixed right-4 bottom-24 z-[60] flex h-[min(34rem,calc(100dvh-8.5rem))] w-[min(24.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl bg-[var(--surface)] text-[var(--text)] shadow-2xl ring-1 ring-[var(--border)]"
+          className="fixed right-4 bottom-20 z-[60] flex h-[min(34rem,calc(100dvh-8.5rem))] w-[min(24.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl bg-[var(--surface)] text-[var(--text)] shadow-2xl ring-1 ring-[var(--border)]"
         >
           <header className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-3">
             <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] text-xl">🤖</span>
