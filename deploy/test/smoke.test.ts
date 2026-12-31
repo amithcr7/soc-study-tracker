@@ -1120,6 +1120,10 @@ check("layout: footer in main column, sidebar full height no clip",
   && appSrc.includes("h-[calc(100dvh-7.5rem)]")
   && appSrc.includes("lg:col-start-2")
   && appSrc.indexOf("</main>") < appSrc.indexOf("lg:col-start-2"));
+check("menu: simple grouped hamburger, no long flat list",
+  appSrc.includes("Simple grouped menu") && appSrc.includes('label: "Learn"')
+  && appSrc.includes('label: "Practice"') && appSrc.includes('label: "Compete"')
+  && appSrc.includes("menuGroup"));
 check("tidy dashboard: AI Tutor small round icon",
   tutorSrc.includes("ai-tutor-fab") && tutorSrc.includes("h-12 w-12")
   && tutorSrc.includes('title={open ? "Close AI Tutor" : "AI Tutor"}'));

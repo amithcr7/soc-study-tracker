@@ -352,6 +352,7 @@ export function App() {
   const [shareId, setShareId] = useState<string | null>(null);
   const [deepLessonId, setDeepLessonId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuGroup, setMenuGroup] = useState<string | null>(null);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
@@ -1170,51 +1171,53 @@ export function App() {
                     🎯 Daily quest: {quest.title} — {questCompleted ? "✅ complete (+75 XP)" : `${questProg}/${quest.target} ${quest.unit}`}
                   </p>
                 </div>
-                <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
-                  <p className="font-bold">🛡️ Cyber Security courses</p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => goTab("course")} aria-label="Open SOC Analyst"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
-                    <button type="button" onClick={() => goTab("bugbounty")} aria-label="Open Bug Bounty"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Bug Bounty</button>
-                  </div>
-                </div>
-                <ul className="mt-2 divide-y divide-[var(--border)]">
-                  {NAV.map((item) => (
-                    <li key={item.key}>
-                      <button
-                        type="button"
-                        aria-label={`Go to ${item.label}: ${item.desc}`}
-                        aria-current={tab === item.key ? "page" : undefined}
-                        onClick={() => goTab(item.key)}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left ${
-                          tab === item.key ? "bg-[var(--surface-2)]" : ""
-                        }`}
-                      >
-                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-lg">{item.glyph}</span>
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={`block text-base font-bold ${
-                              tab === item.key ? "text-[var(--accent)]" : ""
-                            }`}
-                          >
-                            {item.label}
-                          </span>
-                          <span className="block text-sm text-[var(--dim)]">{item.desc}</span>
-                        </span>
-                        {tab === item.key ? (
-                          <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)]">
-                            You are here
-                          </span>
-                        ) : (
-                          <span aria-hidden="true" className="shrink-0 text-lg text-[var(--dim)]">
-                            ›
-                          </span>
-                        )}
-                      </button>
-                    </li>
+                {/* Simple grouped menu (Amith: hamburger options too many) */}
+                <nav aria-label="Simple menu" className="mt-3 space-y-2">
+                  {([
+                    { label: "Dashboard", glyph: "🏠", tab: "branches" as Tab },
+                    { label: "Today", glyph: "🗓️", tab: "today" as Tab },
+                  ]).map((item) => (
+                    <button key={item.label} type="button" aria-label={`Go to ${item.label}`} aria-current={tab === item.tab ? "page" : undefined}
+                      onClick={() => goTab(item.tab)}
+                      className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left font-bold ring-1 ring-[var(--border)] ${tab === item.tab ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)]"}`}>
+                      <span aria-hidden="true" className="text-xl">{item.glyph}</span>{item.label}
+                    </button>
                   ))}
-                </ul>
+                  {([
+                    { label: "Learn", glyph: "📚", keys: ["roadmap", "map", "presecurity", "cs101", "course", "bugbounty", "advanced", "careers"] as Tab[] },
+                    { label: "Practice", glyph: "🧪", keys: ["practice", "simulator", "terminal", "missions", "videos", "core"] as Tab[] },
+                    { label: "Compete", glyph: "🏁", keys: ["hackathon", "leaderboard", "challenge"] as Tab[] },
+                    { label: "Progress", glyph: "🏅", keys: ["badges", "certificates", "verify", "history"] as Tab[] },
+                  ]).map((group) => {
+                    const open = menuGroup === group.label || group.keys.includes(tab);
+                    return (
+                      <div key={group.label} className="overflow-hidden rounded-2xl bg-[var(--surface-2)] ring-1 ring-[var(--border)]">
+                        <button type="button" aria-label={`${group.label} menu`} aria-expanded={open}
+                          onClick={() => setMenuGroup(open && menuGroup === group.label ? null : group.label)}
+                          className="flex w-full items-center gap-3 px-4 py-3.5 text-left font-bold">
+                          <span aria-hidden="true" className="text-xl">{group.glyph}</span>
+                          <span className="flex-1">{group.label}</span>
+                          <span aria-hidden="true">{open ? "▾" : "›"}</span>
+                        </button>
+                        {open && (
+                          <ul className="space-y-1 px-2 pb-2">
+                            {NAV.filter((item) => group.keys.includes(item.key)).map((item) => (
+                              <li key={item.key}>
+                                <button type="button" aria-label={`Go to ${item.label}: ${item.desc}`} aria-current={tab === item.key ? "page" : undefined}
+                                  onClick={() => goTab(item.key)}
+                                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${tab === item.key ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : ""}`}>
+                                  <span aria-hidden="true">{item.glyph}</span>
+                                  <span className="flex-1">{item.label}</span>
+                                  {tab === item.key && <span className="text-xs font-bold">You are here</span>}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </nav>
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
                   <AvatarBadge avatarId={data?.user.avatarId} avatarFrame={data?.user.avatarFrame} size={40} name={data?.user.name} />
                   <span className="min-w-0 flex-1">
