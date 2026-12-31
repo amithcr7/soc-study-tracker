@@ -4,6 +4,7 @@
    Original design/text. Flag answers and simulator answers are checked
    on the server only — they are not in this bundle. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import careerIconsSheet from "./assets/career-icons.webp";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { loadToken } from "./auth";
@@ -612,6 +613,12 @@ export function CertBadge(props: { pathId: string; size?: number }) {
 
 /* ---------------- Career Skills ---------------- */
 export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string) => void }) {
+  const colStyle: Record<string, { line: string; a: string; b: string; tagline: string }> = {
+    "Security Analyst": { line: "rgba(56,189,248,0.5)", a: "#1d4ed8", b: "#38bdf8", tagline: "Blue team defence, step by step." },
+    "Penetration Tester": { line: "rgba(248,113,113,0.5)", a: "#991b1b", b: "#f87171", tagline: "Test with permission, prove the flaw." },
+    "Security Engineer": { line: "rgba(251,191,36,0.5)", a: "#92400e", b: "#fbbf24", tagline: "Build defences that hold." },
+    "AI Security": { line: "rgba(167,139,250,0.65)", a: "#6d28d9", b: "#a78bfa", tagline: "Secure AI apps and agents." },
+  };
   return (
     <section className="careers-page mx-auto mt-6 max-w-6xl text-left">
       <div className="rounded-3xl bg-[var(--surface)] p-5">
@@ -622,31 +629,41 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
           paths prepare you for external exams — Cyber Sec Academy does not issue those external certificates.
         </p>
       </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {CAREER_COLUMNS.map((col) => (
-          <div key={col} className="rounded-3xl bg-[var(--surface)] p-4">
-            <h3 className="font-bold">{col}</h3>
-            <div className="mt-3 grid gap-2">
+      <div className="career-grid-bg mt-4" aria-label="Career columns with connecting lines">
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        {CAREER_COLUMNS.map((col) => { const cs = colStyle[col]!; return (
+          <div key={col} className={`career-column ${col === "AI Security" ? "career-ai-beam" : ""}`}
+            style={{ ["--col-line" as string]: cs.line }}>
+            <h3 className="text-center font-bold">{col}</h3>
+            <p className="mt-0.5 text-center text-xs text-[var(--dim)]">{cs.tagline}</p>
+            <div className="mt-4 grid gap-3">
               {CAREER_PATHS.filter((p) => p.column === col).map((p) => {
                 const lessons = p.sections.flatMap((s) => s.lessons);
                 const done = lessons.filter((l) => props.done.has(l.id)).length;
                 return (
                   <button key={p.id} type="button" onClick={() => props.onOpen(p.id)}
-                    className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-transparent hover:ring-[var(--accent)]">
-                    {CERT_BADGES[p.id] ? <CertBadge pathId={p.id} /> : <span className="text-xl" aria-hidden="true">{p.glyph}</span>}
-                    <span className="block font-bold">{p.title}</span>
-                    <span className="block text-xs font-semibold text-[var(--dim)]">
-                      {p.kind} · <DifficultySignal label={p.difficulty} /> {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
-                    </span>
-                    <span className="mt-1 block text-xs font-bold text-[var(--accent)]">
-                      {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course →"}
+                    aria-label={`${p.title} — open career path`}
+                    className="flex min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ring-[var(--border)] hover:ring-[var(--accent)]">
+                    <span className="career-thumb career-canva-icon" aria-hidden="true"
+                      style={{ backgroundImage: `url(${careerIconsSheet})`,
+                        backgroundPosition: `${(CAREER_PATHS.indexOf(p) % 4) * (100 / 3)}% ${Math.floor(CAREER_PATHS.indexOf(p) / 4) * 25}%` }} />
+                    <span className="min-w-0 flex-1 py-0.5">
+                      {CERT_BADGES[p.id] && <CertBadge pathId={p.id} size={34} />}
+                      <span className="block font-bold">{p.title}</span>
+                      <span className="block text-xs font-semibold text-[var(--dim)]">
+                        {p.kind} · <DifficultySignal label={p.difficulty} /> {p.difficulty} · ~{p.hours}h · {p.sections.length} sections · {lessons.length} lessons
+                      </span>
+                      <span className="mt-1 block text-xs font-bold text-[var(--accent)]">
+                        {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course →"}
+                      </span>
                     </span>
                   </button>
                 );
               })}
             </div>
           </div>
-        ))}
+        ); })}
+        </div>
       </div>
     </section>
   );

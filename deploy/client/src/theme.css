@@ -335,3 +335,52 @@ main section { animation: page-in 280ms ease both; }
     0 0 0 2px var(--bubble-color, var(--accent)), 0 12px 38px var(--bubble-glow, rgba(52,211,153,0.65)),
     0 0 30px var(--bubble-glow, rgba(52,211,153,0.65));
 }
+
+/* Career Skills columns (Amith screenshot: "add background and similar
+   image just like above and lines"): dark navy grid background, vertical
+   connecting line down each column, subtle violet glow beam on the AI
+   column, original CSS thumbnail tile per path card. No copied images. */
+.career-grid-bg {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 1rem;
+  background:
+    linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    radial-gradient(60rem 30rem at 85% -10%, rgba(167, 139, 250, 0.16), transparent 60%),
+    linear-gradient(180deg, #0A0F1C, #0d1526);
+  background-size: 34px 34px, 34px 34px, auto, auto;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.career-column { position: relative; }
+.career-column::before {
+  content: "";
+  position: absolute;
+  top: 3.2rem; bottom: 0.6rem; left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, var(--col-line, rgba(56,189,248,0.45)) 8%, var(--col-line, rgba(56,189,248,0.45)) 92%, transparent);
+  pointer-events: none;
+}
+.career-column > * { position: relative; z-index: 1; }
+.career-ai-beam::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 50%;
+  width: 3.2rem;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(167,139,250,0.30), rgba(167,139,250,0.10) 55%, rgba(167,139,250,0.22));
+  filter: blur(14px);
+  pointer-events: none;
+}
+.career-thumb {
+  display: flex; align-items: center; justify-content: center;
+  width: 3.4rem; min-height: 100%;
+  border-radius: 0.9rem;
+  font-size: 1.55rem;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255,255,255,0.35), transparent 55%),
+    linear-gradient(150deg, var(--thumb-a, #1d4ed8), var(--thumb-b, #0ea5e9));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 14px rgba(0,0,0,0.35);
+}
+.career-canva-icon { background-size: 400% 500%; background-repeat: no-repeat; }
