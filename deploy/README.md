@@ -43,6 +43,17 @@ Practice, Compete. Every card opens its own content page.
   headers (difficulty, minutes, Guided/Challenge, task checklist).
 - **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
   next step), server-graded score/report, best score kept, XP once/day.
+- **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,
+  6 modules each, unlocks after a foundation path (Pre Security,
+  Cyber Security 101, or SOC Foundation Weeks 1-5; Master ID open
+  access). SOC Module 1 "SIEM and log analysis" is fully built
+  (6 lessons: log sources, Windows auth logs, KQL/SPL, correlation and
+  tuning, timeline pivoting, capstone with flag task; simple
+  explanation, scenario, sample-log task, quiz, official references,
+  detect + fix, +40 XP/lesson, +100 XP module bonus, SIEM Log Analyst
+  badge). The other 11 modules show syllabus outlines and build one
+  by one after approval. Golden rule: test only systems you have
+  permission to test.
 - **Public learner profile** — opt-in share link (off by default) with
   paths/%, badges, certificates, streak; email never shown; owner is
   shown as Master ID.
@@ -52,7 +63,7 @@ Practice, Compete. Every card opens its own content page.
 `#/roadmap`, `#/pre-security`, `#/pre-security/module/N`,
 `#/pre-security/lesson/ID`, `#/soc-analyst`, `#/bug-bounty`,
 `#/career-skills`, `#/careers/<path-id>`, `#/cyber-security-101`,
-`#/soc-simulator`, `#/learner/<share-id>` (public profile, opt-in),
+`#/soc-simulator`, `#/advanced`, `#/learner/<share-id>` (public profile, opt-in),
 `#/stage/<id>` — each page has breadcrumbs/back; logged-out deep links
 go to login first (except verify + enabled learner share links).
 

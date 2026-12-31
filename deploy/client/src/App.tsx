@@ -58,6 +58,8 @@ import { CyberRoadmap, StagePage, type StageId } from "./roadmap";
 import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePage, RoomHeader, ShareProfileCard, SocSimulatorPage } from "./top5";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
+import { AdvancedLevelPage } from "./advanced-level";
+import { ADV_BADGE_ID } from "./advanced-level-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
@@ -81,7 +83,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "advanced" | "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Home", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🏠" },
@@ -93,6 +95,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
   { key: "cs101", label: "Cyber Security 101", desc: "14 sections, 42 lessons, advanced in simple English", glyph: "🧭" },
   { key: "simulator", label: "SOC Simulator", desc: "Timed alert triage shift with score report", glyph: "🛡️" },
+  { key: "advanced", label: "Advanced", desc: "Advanced SOC + Bug Bounty tracks — SOC Module 1: SIEM and log analysis", glyph: "🚀" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
@@ -112,7 +115,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
    "give seperate pages for everything"). */
 const TAB_HASH: Record<Tab, string> = {
   branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
-  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", learner: "#/learner", stage: "#/stage",
+  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", advanced: "#/advanced", learner: "#/learner", stage: "#/stage",
   today: "#/today", practice: "#/practice", terminal: "#/terminal",
   missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
   badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
@@ -733,8 +736,9 @@ export function App() {
   );
   const bbEarnedBadges = bbEarnedBadgeIds(bbDoneSet, new Set([...bbBossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w)), bbLabDoneIds);
   const earnedBadgeCount = badges.filter((b) => b.earned).length
-    + BB_BADGES.filter((b) => bbEarnedBadges.includes(b.id) || persistedBadges.has(b.id)).length;
-  const totalBadgeCount = badges.length + BB_BADGES.length;
+    + BB_BADGES.filter((b) => bbEarnedBadges.includes(b.id) || persistedBadges.has(b.id)).length
+    + (persistedBadges.has(ADV_BADGE_ID) ? 1 : 0);
+  const totalBadgeCount = badges.length + BB_BADGES.length + 1;
 
   useEffect(() => {
     if (!data) return;
@@ -1489,6 +1493,9 @@ export function App() {
           <CareerPathPage pathId={careerPathId} done={doneSet} onBack={() => goTab("careers")} />
         )}
         {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} />}
+        {data && tab === "advanced" && (
+          <AdvancedLevelPage done={doneSet} flagsDone={data.flagsDone} advanced={data.advanced} />
+        )}
         {data && tab === "simulator" && (
           <SocSimulatorPage bestScore={data.socSimulator.bestScore} attempts={data.socSimulator.attempts} />
         )}
@@ -1905,7 +1912,7 @@ export function App() {
               )}
             </div>
             {[
-              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "cs101", "careers", "simulator"] as Tab[] },
+              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "cs101", "careers", "simulator", "advanced"] as Tab[] },
               { title: "Study", keys: ["today", "practice", "terminal", "missions", "hackathon", "videos", "challenge", "core"] as Tab[] },
               { title: "Progress", keys: ["badges", "certificates", "verify", "leaderboard", "history"] as Tab[] },
             ].map((group) => (

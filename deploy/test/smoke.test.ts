@@ -25,6 +25,7 @@ import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/pr
 import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
 import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
+import { ADV_MODULES, ADV_SOC_M1_LESSONS } from "../client/src/advanced-level-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -1176,6 +1177,51 @@ check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
   && top5UiSrc.includes("Flag task") && top5UiSrc.includes("Public learner profile")
   && top5UiSrc.includes("14 sections") && top5UiSrc.includes("every path free")
   && top5UiSrc.includes("certification preparation"));
+
+/* Advanced level: SOC Module 1 built, 11 outlines next after approval */
+check("advanced: 12 modules, only SOC module 1 built, outlines for rest",
+  ADV_MODULES.length === 12
+  && ADV_MODULES.filter((m) => m.track === "soc").length === 6
+  && ADV_MODULES.filter((m) => m.track === "bugbounty").length === 6
+  && ADV_MODULES.filter((m) => m.built).length === 1
+  && ADV_MODULES[0]?.title === "SIEM and log analysis"
+  && ADV_MODULES.every((m) => m.outline.length === 6));
+check("advanced: SOC module 1 has 6 full lessons with scenario/logs/task/quiz/refs/detect/fix",
+  ADV_SOC_M1_LESSONS.length === 6
+  && ADV_SOC_M1_LESSONS.every((l) => l.summary.length > 80 && l.scenario.length > 40
+    && l.sampleLogs.length >= 3 && l.task.options.length === 4 && l.quiz.options.length === 4
+    && l.detect.length >= 2 && l.fix.length >= 2 && l.refs.length >= 2
+    && l.refs.every((r) => /learn\.microsoft\.com|help\.splunk\.com|github\.com\/(elastic|SigmaHQ)/.test(r.url))));
+const advFirst = ADV_SOC_M1_LESSONS[0]!;
+const advStudentLocked = await call("completeAdvancedLesson", { token: tokenTop5, lessonId: advFirst.id, taskAnswer: advFirst.task.correct, quizAnswer: advFirst.quiz.correct });
+check("advanced: student without foundation is locked", advStudentLocked.status === 400 && /foundation/.test(advStudentLocked.body.error ?? ""));
+const advStateStudent = await call("getState", { token: tokenTop5 });
+check("advanced: getState shows foundation progress + locked",
+  advStateStudent.body.advanced?.unlocked === false
+  && typeof advStateStudent.body.advanced?.foundationDone === "number"
+  && advStateStudent.body.advanced?.lessonsTotal === 6);
+const advWrongTask = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advFirst.id, taskAnswer: (advFirst.task.correct + 1) % 4, quizAnswer: advFirst.quiz.correct });
+check("advanced: wrong hands-on task fails (Master too)", advWrongTask.status === 400 && /task/.test(advWrongTask.body.error ?? ""));
+const advWrongQuiz = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advFirst.id, taskAnswer: advFirst.task.correct, quizAnswer: (advFirst.quiz.correct + 1) % 4 });
+check("advanced: wrong quiz fails", advWrongQuiz.status === 400 && /Quiz/.test(advWrongQuiz.body.error ?? ""));
+let advLast: any = null;
+for (const l of ADV_SOC_M1_LESSONS) {
+  advLast = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: l.id, taskAnswer: l.task.correct, quizAnswer: l.quiz.correct });
+}
+check("advanced: Master open access completes all 6, module bonus + badge",
+  advLast.status === 200 && advLast.body.moduleComplete === true
+  && advLast.body.badgeId === "adv-soc-siem" && advLast.body.xpAwarded === 40 + 100 + 25);
+const advRepeat = await call("completeAdvancedLesson", { token: regMaster.body.token, lessonId: advFirst.id, taskAnswer: advFirst.task.correct, quizAnswer: advFirst.quiz.correct });
+check("advanced: XP once only on repeat", advRepeat.body.xpAwarded === 0);
+const advFlagWrong = await call("submitFlag", { token: regMaster.body.token, taskId: "flag-adv-siem-capstone", flag: "CSA{wrong_flag}" });
+check("advanced: capstone flag wrong fails", advFlagWrong.body.correct === false);
+const advFlag = await call("submitFlag", { token: regMaster.body.token, taskId: "flag-adv-siem-capstone", flag: "CSA{svc_backup_ws-214}" });
+check("advanced: capstone flag correct pays XP", advFlag.body.correct === true && advFlag.body.xpAwarded === 40);
+const advUiSrc = await Bun.file(join(import.meta.dir, "../client/src/advanced-level.tsx")).text();
+check("advanced UI: tracks, unlock rule, next-after-approval, golden rule, no coming-soon",
+  advUiSrc.includes("Advanced level") && advUiSrc.includes("Next after approval")
+  && advUiSrc.includes("permission to test") && advUiSrc.includes("Official references")
+  && !/coming soon/i.test(advUiSrc));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

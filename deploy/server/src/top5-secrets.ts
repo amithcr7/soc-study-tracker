@@ -24,6 +24,7 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-ps-cia": "f5bbdc9ee79f343eec933c5adfb4dbebbba85ef36a3f76040541695e9b80f930",
   "flag-cs101-phish": "8c3e308a1c84d1b7e3a47bba07c2518c297ed9914bc7b902e898078464a4ac84",
   "flag-cs101-capstone": "b03356ac0d4e2cb3f7ad3ef4023c17841f3bb7e34fc1c22965f62d5e7e8daf9b",
+  "flag-adv-siem-capstone": "94e265888a555beac8124f1ef635f7e1710535877485bc14667dfa3ce07ce6e3",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -48,6 +49,7 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-ps-cia": "cia plus availability.",
   "flag-cs101-phish": "Pressure word urgency, wrong domain. urgency_wrong_domain shape.",
   "flag-cs101-capstone": "brute_force, then access, then persistence — three parts joined by underscores.",
+  "flag-adv-siem-capstone": "The backup service account, underscore, then ws-214 in lower-case.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.

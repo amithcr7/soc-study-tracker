@@ -278,6 +278,18 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<attack>_<result>_<persistence>}",
     hint1: "Guess many passwords → get in → make a new admin account to stay in.",
   },
+  {
+    id: "flag-adv-siem-capstone", course: "soc", lessonId: "adv-soc-m1t6", glyph: "🖥️", xp: 40,
+    title: "Advanced SIEM capstone flag",
+    task: "From the capstone sample logs, build the flag from the compromised account and the first host it logged in to.",
+    evidence: [
+      "03:10 EventID=4624 user=svc_backup src_ip=198.51.100.44 host=WS-214",
+      "03:10 EventID=4672 user=svc_backup host=WS-214",
+      "03:12 EventID=4720 new user helpdesk2 host=WS-214",
+    ],
+    format: "CSA{<compromised_account>_<first_host>}",
+    hint1: "Account first, then host, joined by an underscore. Host keeps its hyphen, lower-case.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));
