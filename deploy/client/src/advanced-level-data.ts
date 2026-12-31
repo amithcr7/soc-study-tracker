@@ -1,6 +1,5 @@
 /* Advanced level (Amith, 2026-12-31): two tracks, 6 modules each.
-   SOC Module 1 "SIEM and log analysis" and Module 2 "Detection rules
-   (Sigma, KQL, Splunk SPL)" are fully built; the other 10 modules are
+   SOC Modules 1-3 are fully built; the other 9 modules are
    syllabus outlines marked "Next after approval" until
    Amith approves building them. Original simple-English advanced
    content. Shared by client (display) and server (grading + unlocks).
@@ -20,7 +19,9 @@ export interface AdvModule {
   focus: string; outline: string[]; built: boolean;
 }
 
-export const ADV_REFS: Record<"kql" | "spl" | "elastic" | "sigma", AdvRef> = {
+export const ADV_REFS: Record<"kql" | "spl" | "elastic" | "sigma" | "mitre" | "mitreTactics", AdvRef> = {
+  mitre: { label: "MITRE ATT&CK — official matrix", url: "https://attack.mitre.org/" },
+  mitreTactics: { label: "MITRE ATT&CK — Enterprise tactics", url: "https://attack.mitre.org/tactics/enterprise/" },
   kql: { label: "Microsoft Learn — Kusto Query Language (KQL) overview", url: "https://learn.microsoft.com/bs-latn-ba/kusto/query/?view=microsoft-fabric" },
   spl: { label: "Splunk — About the search language (SPL)", url: "https://help.splunk.com/en/splunk-enterprise/search/search-manual/10.6/search-overview/about-the-search-language" },
   elastic: { label: "Elastic — detection-rules repository (official rules)", url: "https://github.com/elastic/detection-rules" },
@@ -34,9 +35,9 @@ export const ADV_MODULES: AdvModule[] = [
   { id: "adv-soc-m2", track: "soc", num: 2, glyph: "📏", title: "Detection rules (Sigma, KQL, Splunk SPL)", built: true,
     focus: "Write, test and tune detection rules in three languages.",
     outline: ["What makes a good detection rule", "Sigma rule anatomy and writing one", "KQL detection queries", "Splunk SPL detections", "Tuning false positives and testing safely", "Capstone: write and test a detection"] },
-  { id: "adv-soc-m3", track: "soc", num: 3, glyph: "🎯", title: "Threat hunting with MITRE ATT&CK", built: false,
+  { id: "adv-soc-m3", track: "soc", num: 3, glyph: "🎯", title: "Threat hunting with MITRE ATT&CK", built: true,
     focus: "Hunt for attacker techniques before alerts fire.",
-    outline: ["ATT&CK tactics and techniques", "Building a hunt hypothesis", "Hunting persistence", "Hunting lateral movement", "Hunting data exfiltration", "Turning hunts into detections"] },
+    outline: ["MITRE ATT&CK tactics and techniques map", "Hypothesis-driven hunting", "Hunting persistence and privilege escalation", "Hunting lateral movement and C2", "Hunt in logs with KQL/SPL pivots", "Capstone hunt report"] },
   { id: "adv-soc-m4", track: "soc", num: 4, glyph: "🪟", title: "Windows incident response and digital forensics", built: false,
     focus: "Contain a Windows incident and collect evidence safely.",
     outline: ["IR phases and triage", "Volatile evidence order", "Registry and persistence artefacts", "Event log forensics", "Timeline building", "IR report writing"] },
@@ -357,17 +358,161 @@ export const ADV_SOC_M2_LESSONS: AdvLesson[] = [
   },
 ];
 
+
+export const ADV_SOC_M3_LESSONS: AdvLesson[] = [
+  {
+    id: "adv-soc-m3t1", glyph: "🗺️", title: "MITRE ATT&CK tactics and techniques map",
+    difficulty: "Advanced", minutes: 25, type: "Guided",
+    summary: "MITRE ATT&CK is a free map of how real attackers work. A tactic is the attacker's goal, like Persistence (stay in the system) or Lateral Movement (move to another machine). A technique is the method used for that goal, like T1547.001 Registry Run Keys. SOC analysts use ATT&CK to name what they see, check which techniques they can detect, and find blind spots before attackers use them.",
+    scenario: "Your manager asks: 'If an attacker gets into one laptop, how would they stay after reboot, and can we see it?' With ATT&CK you answer precisely: Persistence tactic, technique T1547.001, log source Sysmon registry events — and you check whether that detection exists today.",
+    concepts: ["Tactic = attacker goal (Initial Access, Persistence, Lateral Movement, Command and Control)", "Technique = method, with an ID like T1059.001 PowerShell", "Sub-technique = a specific flavour, e.g. T1547.001 Registry Run Keys", "Coverage map = which techniques your logs and rules can actually see"],
+    detect: ["Map every alert and rule to a technique ID so gaps are visible", "Check log coverage per tactic: no process logs means Execution is invisible"],
+    fix: ["Add the missing log source first, then write the detection", "Review the coverage map quarterly as new techniques appear"],
+    sampleLogs: [
+      "Alert: parent=winword.exe process=powershell.exe -enc ... -> T1059.001 PowerShell (Execution)",
+      "Sysmon EventID=13 registry value set HKCU\\...\\Run\\Updater = C:\\Users\\Public\\u.exe -> T1547.001 (Persistence)",
+      "4624 logon_type=3 user=helpdesk2 src=WS-214 dst=FIN-SRV01 -> T1021 Remote Services (Lateral Movement)",
+    ],
+    task: { q: "Hands-on: the Sysmon registry Run key event maps to which tactic and technique?",
+      options: ["Initial Access, T1566 Phishing", "Persistence, T1547.001 Registry Run Keys", "Exfiltration, T1048", "Discovery, T1087"],
+      correct: 1, hint: "Run keys make a program start again after reboot — staying in the system.",
+      why: "A Run key value that launches a program at logon is classic Persistence, T1547.001." },
+    quiz: { q: "Why do SOC teams map detections to ATT&CK?",
+      options: ["To make reports longer", "To see coverage and blind spots by attacker technique", "To replace logs", "ATT&CK blocks attacks by itself"],
+      correct: 1, hint: "A map shows what you can see and what you cannot.",
+      why: "ATT&CK mapping turns a pile of rules into a coverage picture with visible gaps." },
+    refs: [ADV_REFS.mitre, ADV_REFS.mitreTactics],
+  },
+  {
+    id: "adv-soc-m3t2", glyph: "💡", title: "Hypothesis-driven hunting",
+    difficulty: "Advanced", minutes: 30, type: "Guided",
+    summary: "Threat hunting is searching for attackers who triggered no alert. A good hunt starts with a hypothesis: one clear, testable sentence like 'Attackers are using scheduled tasks to stay on finance laptops.' Then you choose data, write queries, and prove or disprove it. No hypothesis means random searching, and random searching finds mostly noise.",
+    scenario: "No alerts fired this week, but a threat report says a ransomware group hides with scheduled tasks in your industry. You do not search everything. You hunt one hypothesis on finance laptops, in the last 14 days, with task-creation logs.",
+    concepts: ["Hypothesis = one testable sentence: who, what technique, where, when", "Data first: confirm the logs for that technique actually exist", "Baseline: what normal looks like, so abnormal stands out", "A hunt ends with a finding, a cleared hypothesis, or a new detection"],
+    detect: ["Write the hypothesis before querying; note what evidence would prove it", "Compare results with baseline: rare task names, odd hours, unusual authors"],
+    fix: ["Turn a proven hunt into a detection rule so next time it alerts", "If data is missing, fix logging — a hunt you cannot see is a blind spot"],
+    sampleLogs: [
+      "Hypothesis: scheduled-task persistence (T1053) on finance laptops, last 14 days",
+      "EventID=4698 scheduled task created name=UpdateCheck author=WS-214\\helpdesk2 time=03:18",
+      "Baseline: IT tasks author=SYSTEM, created 09:00-17:00, names match software vendors",
+    ],
+    task: { q: "Hands-on: which is a usable hunt hypothesis?",
+      options: ["Search for bad things everywhere", "Attackers use scheduled tasks (T1053) to persist on finance laptops in the last 14 days", "Check if the SIEM is on", "Read all logs from last year"],
+      correct: 1, hint: "It names technique, place and time — you can prove or disprove it.",
+      why: "A specific hypothesis gives you data, queries and a clear end point." },
+    quiz: { q: "Your hunt finds nothing. What is the correct result?",
+      options: ["Wasted time, delete notes", "Hypothesis cleared for that data/time, and any logging gaps recorded", "Proof no attacker exists anywhere", "Escalate to Critical"],
+      correct: 1, hint: "A cleared hypothesis is still a result — with limits.",
+      why: "You proved that technique was not seen in that scope; you did not prove the whole network clean." },
+    refs: [ADV_REFS.mitre, ADV_REFS.sigma],
+  },
+  {
+    id: "adv-soc-m3t3", glyph: "📌", title: "Hunting persistence and privilege escalation",
+    difficulty: "Advanced", minutes: 35, type: "Guided",
+    summary: "Persistence is how attackers survive reboot and password resets: Run keys, scheduled tasks, new services, new admin users. Privilege escalation is how a normal user becomes admin: weak service permissions, unquoted paths, token abuse. Hunt both by looking for rare, new, oddly-named autostart entries and sudden admin membership changes.",
+    scenario: "A user reports their laptop is slow after a phishing mail last week. No alert fired. You hunt autostarts: a new Run key points to C:\\Users\\Public\\u.exe, created at 03:18 by a user who never installs software. That is persistence until proven otherwise.",
+    concepts: ["Persistence: T1547.001 Run Keys, T1053 Scheduled Task, T1543 Windows Service, T1136 Create Account", "Privilege escalation: T1548 Abuse Elevation Control, weak service permissions, T1134 Access Token Manipulation", "Rare + new + odd path + odd hour = hunt priority", "Compare with software inventory: approved updaters explain most autostarts"],
+    detect: ["List new Run keys, tasks, services and admin-group members daily; alert on Public/Temp paths", "4732 added to Administrators by a non-IT account is a high-priority hunt lead"],
+    fix: ["Remove the persistence entry, isolate the host, hunt the account that created it", "Fix weak service permissions; restrict who can create services/tasks and add admins"],
+    sampleLogs: [
+      "Sysmon 13: HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater = C:\\Users\\Public\\u.exe user=arun 03:18",
+      "4698 task created name=UpdateCheck author=WS-214\\helpdesk2 action=C:\\Users\\Public\\u.exe",
+      "4732 user=helpdesk2 added to Administrators by svc_backup at 03:12 host=WS-214",
+    ],
+    task: { q: "Hands-on: which entry is the strongest persistence lead?",
+      options: ["OneDrive Run key from Microsoft path, daytime", "Run key to C:\\Users\\Public\\u.exe created 03:18 by a normal user", "Printer service running as SYSTEM for years", "Browser update task by the vendor"],
+      correct: 1, hint: "Odd path + odd hour + normal user.",
+      why: "Approved updaters live in Program Files and run in work hours; Public path at 03:18 does not." },
+    quiz: { q: "An attacker adds a user to Administrators (4732). Which tactic is that?",
+      options: ["Collection", "Persistence (and privilege escalation)", "Reconnaissance", "Impact only"],
+      correct: 1, hint: "A new admin account survives password resets of the first account.",
+      why: "Creating/keeping an admin account is persistence; gaining admin rights is privilege escalation." },
+    refs: [ADV_REFS.mitre, ADV_REFS.elastic],
+  },
+  {
+    id: "adv-soc-m3t4", glyph: "↔️", title: "Hunting lateral movement and C2",
+    difficulty: "Advanced", minutes: 35, type: "Challenge",
+    summary: "Lateral movement is the attacker moving from the first machine to valuable machines, often with stolen credentials over SMB, RDP or WinRM (T1021 Remote Services). Command and control (C2) is the infected machine talking to the attacker's server, often HTTPS on a schedule (T1071.001 Web Protocols). Hunt for one account touching many hosts, admin shares, and regular small beacons to rare destinations.",
+    scenario: "WS-214 is infected. Logs show helpdesk2 logging in to FIN-SRV01 and DB-SRV02 within 20 minutes, then FIN-SRV01 sending small HTTPS requests every 60 seconds to a domain registered yesterday. That is lateral movement plus C2 — scope is now three hosts.",
+    concepts: ["T1021.002 SMB/Windows Admin Shares: C$ and ADMIN$ access", "T1071.001 C2 over HTTPS; beaconing = regular interval, small size", "One account, many hosts, short time = credential abuse pattern", "Rare destination + new domain + regular timing beats volume alone"],
+    detect: ["Alert: one account authenticates to 3+ hosts in 1 hour, especially servers", "Hunt beaconing: same host, same rare domain, near-fixed interval, small bytes"],
+    fix: ["Disable the abused account everywhere, isolate all touched hosts, block the C2 domain/IP", "Segment servers, remove standing admin rights, require MFA for remote services"],
+    sampleLogs: [
+      "03:15 4624 logon_type=3 user=helpdesk2 src=WS-214 dst=FIN-SRV01 share=ADMIN$",
+      "03:28 4624 logon_type=3 user=helpdesk2 src=WS-214 dst=DB-SRV02",
+      "03:20-04:20 firewall FIN-SRV01 -> cdn-update.example (registered 1 day ago) every ~60s, 380 bytes",
+    ],
+    task: { q: "Hands-on: what makes the HTTPS traffic C2-like?",
+      options: ["HTTPS is always safe", "Regular ~60s small requests to a rare, newly registered domain", "Large file download at noon", "One DNS lookup"],
+      correct: 1, hint: "Machines beacon on a schedule; humans browse irregularly.",
+      why: "Fixed-interval small requests to a rare new domain is classic beaconing, T1071.001." },
+    quiz: { q: "helpdesk2 logs in to two servers in 20 minutes. First action?",
+      options: ["Ignore, admins do that", "Treat as lateral movement: disable account, isolate touched hosts, expand scope", "Reset only the laptop password", "Close the alert as false positive"],
+      correct: 1, hint: "One account spreading fast is the pattern from Module 1.",
+      why: "Credential reuse across servers means containment must cover every touched host." },
+    refs: [ADV_REFS.mitre, ADV_REFS.kql],
+  },
+  {
+    id: "adv-soc-m3t5", glyph: "🔎", title: "Hunt in logs with KQL and SPL pivots",
+    difficulty: "Advanced", minutes: 35, type: "Guided",
+    summary: "A hunt becomes real in queries. In KQL you filter a table, group by account/host, and pivot one indicator across sources. In SPL you start with index and EventCode, stats by user and host, then follow the same account to the next machine. Pivoting is the skill: user to hosts, host to processes, process to network, domain to every host that contacted it.",
+    scenario: "Hypothesis: helpdesk2 moved laterally last night. KQL counts its logons by destination host; SPL lists admin-share access by src/dest. One query finds the account, the next pivot finds every host it touched, the next finds the C2 domain in firewall logs.",
+    concepts: ["KQL: SecurityEvent | where Account == 'helpdesk2' | summarize count() by Computer, IpAddress", "SPL: index=windows user=helpdesk2 (EventCode=4624 OR EventCode=5145) | stats count by src, dest", "Pivot chain: account -> hosts -> processes -> destinations", "Always bound time; compare with the account's baseline hosts"],
+    detect: ["Rare destination host for an account is a stronger signal than raw count", "Admin-share access (5145) from a workstation to a server deserves a look"],
+    fix: ["Save proven hunt queries as scheduled detections with thresholds", "Document pivots in the hunt report so the next analyst can repeat them"],
+    sampleLogs: [
+      "KQL result: helpdesk2 -> FIN-SRV01 (4), DB-SRV02 (2), WS-214 (1) in 24h; baseline: only WS-214",
+      "SPL result: src=WS-214 dest=FIN-SRV01 share=ADMIN$ count=6 earliest=03:15",
+      "Pivot: domain cdn-update.example contacted by FIN-SRV01 only, every ~60s",
+    ],
+    task: { q: "Hands-on: in the KQL result, what is the lateral-movement signal?",
+      options: ["helpdesk2 logged in to its own laptop once", "helpdesk2 reached FIN-SRV01 and DB-SRV02, hosts outside its baseline", "The count is a number", "KQL sorted the rows"],
+      correct: 1, hint: "Baseline was one host; now there are servers.",
+      why: "New destination servers for one account is the movement pattern you hunt." },
+    quiz: { q: "What is a pivot in a hunt?",
+      options: ["Deleting logs", "Taking one indicator and searching it across all sources", "Restarting the SIEM", "Closing the hunt fast"],
+      correct: 1, hint: "One clue, search everywhere.",
+      why: "Pivoting connects account, host, process and network into one story." },
+    refs: [ADV_REFS.kql, ADV_REFS.spl, ADV_REFS.mitre],
+  },
+  {
+    id: "adv-soc-m3t6", glyph: "🏁", title: "Capstone: hunt report and flag",
+    difficulty: "Advanced", minutes: 40, type: "Challenge",
+    summary: "Capstone: run a full hunt on sample logs and write the report. State the hypothesis, evidence with technique IDs, scope, containment and the detection you will add. A hunt report that names techniques (T1547 persistence, T1021 lateral movement, T1071 C2) lets the next analyst repeat your work. Practice only on sample logs; in real work hunt only systems you have permission to access.",
+    scenario: "Night shift: 'No alerts, probably fine.' The logs tell another story: Run key persistence on WS-214, helpdesk2 moving to FIN-SRV01 over SMB, then beaconing HTTPS to a new domain. Your job: prove it, scope it, contain it, and capture the flag from the three technique IDs.",
+    concepts: ["Hunt report: hypothesis, evidence, technique IDs, scope, containment, new detection", "Severity from privilege + servers touched + C2, not alert count", "Permission rule: hunt only authorised systems; sample logs here"],
+    detect: ["Persistence + lateral movement + beaconing in one timeline is a confirmed hunt finding", "Service/normal accounts outside baseline time, source and destination"],
+    fix: ["Disable abused accounts, isolate touched hosts, block C2, remove persistence", "Add detections for each technique and fix logging gaps found during the hunt"],
+    sampleLogs: [
+      "03:18 Sysmon Run key Updater=C:\\Users\\Public\\u.exe host=WS-214 user=arun (T1547.001)",
+      "03:15 4624 user=helpdesk2 WS-214 -> FIN-SRV01 ADMIN$ (T1021.002)",
+      "03:20-04:20 FIN-SRV01 -> cdn-update.example every ~60s 380 bytes (T1071.001)",
+    ],
+    task: { q: "Hands-on: which hunt report conclusion matches the evidence?",
+      options: ["No alerts, so no attacker; close quietly", "Confirmed hunt finding: persistence, lateral movement and C2 — contain all touched hosts and add detections", "SIEM bug; delete logs", "Unknown; no notes needed"],
+      correct: 1, hint: "Three techniques, one timeline.",
+      why: "Persistence, movement and C2 together prove an active compromise, not noise." },
+    quiz: { q: "Before hunting a real network, what must you have?",
+      options: ["A fast laptop", "Written permission / authorised scope", "Admin rights everywhere", "A public IP"],
+      correct: 1, hint: "The golden rule.",
+      why: "Only hunt systems you have permission to access. Sample logs are the safe practice space." },
+    refs: [ADV_REFS.mitre, ADV_REFS.sigma, ADV_REFS.kql],
+  },
+];
+
 export const ADV_MODULE_LESSONS: Record<string, AdvLesson[]> = {
   "adv-soc-m1": ADV_SOC_M1_LESSONS,
   "adv-soc-m2": ADV_SOC_M2_LESSONS,
+  "adv-soc-m3": ADV_SOC_M3_LESSONS,
 };
-export const ADV_ALL_LESSONS: AdvLesson[] = [...ADV_SOC_M1_LESSONS, ...ADV_SOC_M2_LESSONS];
+export const ADV_ALL_LESSONS: AdvLesson[] = [...ADV_SOC_M1_LESSONS, ...ADV_SOC_M2_LESSONS, ...ADV_SOC_M3_LESSONS];
 export const ADV_LESSON_IDS = new Set(ADV_ALL_LESSONS.map((l) => l.id));
 export const ADV_TOTAL_BUILT = ADV_ALL_LESSONS.length;
 export const ADV_BADGE_ID = "adv-soc-siem";
 export const ADV_MODULE_BADGES: Record<string, { id: string; name: string }> = {
   "adv-soc-m1": { id: "adv-soc-siem", name: "SIEM Log Analyst" },
   "adv-soc-m2": { id: "adv-soc-detection", name: "Detection Rule Builder" },
+  "adv-soc-m3": { id: "adv-soc-threat-hunter", name: "Threat Hunter" },
 };
 export const ADV_MODULE_XP = 100;
 export const ADV_LESSON_XP = 40;
@@ -380,7 +525,7 @@ export function advModuleOfLesson(lessonId: string): string | null {
 }
 
 /** Sequential unlock across built SOC modules in order
-    (Module 2 after Module 1; Master ID bypasses server-side). */
+    (Module 3 after Module 2; Master ID bypasses server-side). */
 export function advLessonUnlocked(lessonId: string, done: Set<string>): boolean {
   const idx = ADV_ALL_LESSONS.findIndex((l) => l.id === lessonId);
   if (idx <= 0) return idx === 0;

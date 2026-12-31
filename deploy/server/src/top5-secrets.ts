@@ -26,6 +26,7 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-cs101-capstone": "b03356ac0d4e2cb3f7ad3ef4023c17841f3bb7e34fc1c22965f62d5e7e8daf9b",
   "flag-adv-siem-capstone": "94e265888a555beac8124f1ef635f7e1710535877485bc14667dfa3ce07ce6e3",
   "flag-adv-detection-capstone": "26650a1ec441b19473cd04d0c525c6f3d8fc6605a42e3f1904f22d8f6430c665",
+  "flag-adv-hunting-capstone": "bd95c061117929aab6d3c67e4be932a7a1cf0115e7488d4b335b27cc9d4657fa",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -52,6 +53,7 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-cs101-capstone": "brute_force, then access, then persistence — three parts joined by underscores.",
   "flag-adv-siem-capstone": "The backup service account, underscore, then ws-214 in lower-case.",
   "flag-adv-detection-capstone": "sigma, then kql, then spl — three parts joined by underscores.",
+  "flag-adv-hunting-capstone": "t1547, then t1021, then t1071 — main technique IDs joined by underscores.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.

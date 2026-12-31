@@ -46,15 +46,19 @@ Practice, Compete. Every card opens its own content page.
 - **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,
   6 modules each, unlocks after a foundation path (Pre Security,
   Cyber Security 101, or SOC Foundation Weeks 1-5; Master ID open
-  access). SOC Module 1 "SIEM and log analysis" and Module 2
-  "Detection rules (Sigma, KQL, Splunk SPL)" are fully built
+  access). SOC Module 1 "SIEM and log analysis", Module 2
+  "Detection rules (Sigma, KQL, Splunk SPL)" and Module 3 "Threat
+  hunting with MITRE ATT&CK" are fully built
   (6 lessons each: log sources, Windows auth logs, KQL/SPL, correlation
   and tuning, timeline pivoting, capstone with flag task; good-rule
   design, Sigma anatomy, KQL detections, SPL detections, false-positive
-  tuning/testing, capstone with flag task; simple explanation,
-  scenario, sample-log task, quiz, official references, detect + fix,
-  +40 XP/lesson, +100 XP module bonus, SIEM Log Analyst and Detection
-  Rule Builder badges). The other 10 modules show syllabus outlines
+  tuning/testing, capstone with flag task; ATT&CK map, hypothesis
+  hunting, persistence/privilege escalation, lateral movement/C2,
+  KQL/SPL hunt pivots, capstone hunt report with flag task; simple
+  explanation, scenario, sample-log task, quiz, official references,
+  detect + fix, +40 XP/lesson, +100 XP module bonus, SIEM Log Analyst,
+  Detection Rule Builder and Threat Hunter badges). The other 9 modules
+  show syllabus outlines
   and build one
   by one after approval. Golden rule: test only systems you have
   permission to test.

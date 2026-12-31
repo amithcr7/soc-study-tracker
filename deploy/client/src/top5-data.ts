@@ -302,6 +302,18 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<portable>_<sentinel>_<splunk>}",
     hint1: "Sigma first, then the Sentinel language, then the Splunk language — lower-case, joined by underscores.",
   },
+  {
+    id: "flag-adv-hunting-capstone", course: "soc", lessonId: "adv-soc-m3t6", glyph: "🎯", xp: 40,
+    title: "Advanced threat hunting capstone flag",
+    task: "From the capstone hunt logs, build the flag from the three MITRE technique IDs in timeline order: persistence, lateral movement, command and control. Use the main technique ID only, lower-case.",
+    evidence: [
+      "Run key persistence on WS-214 (T1547.001)",
+      "SMB admin-share movement to FIN-SRV01 (T1021.002)",
+      "HTTPS beaconing to a new domain (T1071.001)",
+    ],
+    format: "CSA{<persistence>_<lateral>_<c2>}",
+    hint1: "Three technique IDs, lower-case t plus numbers, joined by underscores. Drop the sub-technique part after the dot.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));

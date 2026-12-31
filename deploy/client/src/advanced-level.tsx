@@ -232,7 +232,7 @@ export function AdvancedLevelPage(props: { done: Set<string>; flagsDone: string[
         )}
         <p className="mt-2 text-sm">
           Built lessons progress: {doneCount}/{ADV_ALL_LESSONS.length} lessons · +{ADV_LESSON_XP} XP per lesson ·
-          module bonus +{ADV_MODULE_XP} XP and 🏅 SIEM Log Analyst / Detection Rule Builder badges
+          module bonus +{ADV_MODULE_XP} XP and 🏅 SIEM Log Analyst / Detection Rule Builder / Threat Hunter badges
           {doneCount === ADV_ALL_LESSONS.length ? " — earned ✅" : ""}
         </p>
       </div>
