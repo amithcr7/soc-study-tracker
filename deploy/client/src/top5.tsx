@@ -13,6 +13,7 @@ import {
 } from "./top5-data";
 import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL, cs101Unlocked, type Cs101Lesson } from "./cs101-data";
 import { CAREER_COLUMNS, CAREER_PATHS, CAREER_PATH_MAP, type CareerLesson, type CareerPath } from "./career-data";
+import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
 function useInvalidate() {
   const qc = useQueryClient();
@@ -463,8 +464,8 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[] }) {
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">🧭 Cyber Security 101</h2>
         <p className="mt-1 text-sm leading-6">
-          14 sections · {CS101_TOTAL} lessons · advanced level, very simple English. Sections unlock
-          one by one. Server-graded checks, +30 XP per lesson once, flag tasks inside.
+          14 sections · {CS101_TOTAL} lessons · advanced level, very simple English. {isMasterOpen() ? MASTER_OPEN_NOTE : "Sections unlock one by one."}
+          Server-graded checks, +30 XP per lesson once, flag tasks inside.
         </p>
         <p className="mt-2 text-sm font-bold">Progress: {doneCount}/{CS101_TOTAL} lessons · {percent}%</p>
         <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -487,7 +488,7 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[] }) {
               {open && (
                 <ol className="mt-3 grid gap-2">
                   {lessons.map((l) => {
-                    const unlocked = cs101Unlocked(l.id, props.done);
+                    const unlocked = isMasterOpen() || cs101Unlocked(l.id, props.done);
                     const done = props.done.has(l.id);
                     return (
                       <li key={l.id}>
@@ -646,7 +647,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; onBac
                   {sec.lessons.map((l) => {
                     const idx = lessons.findIndex((x) => x.id === l.id);
                     const prev = lessons[idx - 1];
-                    const unlocked = idx === 0 || props.done.has(l.id) || (prev ? props.done.has(prev.id) : false);
+                    const unlocked = isMasterOpen() || idx === 0 || props.done.has(l.id) || (prev ? props.done.has(prev.id) : false);
                     const done = props.done.has(l.id);
                     return (
                       <li key={l.id}>

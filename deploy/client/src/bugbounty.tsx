@@ -7,10 +7,12 @@ import {
 import { BB_ADV_DAILY_SHAPE, BB_ADV_MODULES, type BbAdvModule } from "./bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "./bugbounty-advanced-lessons";
 import { FlagForLesson, HintLadder, RoomHeader } from "./top5";
+import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
 export function bbWeekUnlockedClient(week: BbWeek, done: Set<string>, kcPassed: Set<number>): boolean {
+  if (isMasterOpen()) return true; // Master ID: no course locks
   if (week.week <= 1) return true;
   const prev = BB_WEEKS.find((w) => w.week === week.week - 1);
   if (prev && prev.lessons.every((l) => done.has(l.id)) && kcPassed.has(week.week - 1)) return true;
@@ -60,6 +62,7 @@ export function BranchesHome(props: {
   return (
     <section className="dashboard-grid mt-2">
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Dashboard</p>
+      {isMasterOpen() && <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">{MASTER_OPEN_NOTE}</p>}
       <h2 className="mt-1 text-2xl font-bold">Welcome back{props.userName ? `, ${props.userName.split(" ")[0]}` : ""} 👋</h2>
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 gap-4">
@@ -193,6 +196,7 @@ export function BugBountyTab(props: {
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Bug Bounty · Apprentice → Practitioner → Expert</p>
       <h2 className="mt-1 text-2xl font-bold">🐞 Bug Bounty</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length + 30} lessons total (40 core + 30 advanced) · {BB_WEEKS.length} weeks · {BB_LABS.length + BB_ADV_MODULES.length} simulator labs · 🔥 {BB_ADV_MODULES.length} Advanced Real-Time modules (5 lessons each) · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
+      {isMasterOpen() && <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">{MASTER_OPEN_NOTE}</p>}
       <ProgressBar pct={Math.round((doneCount / BB_ALL_LESSONS.length) * 100)} />
       <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{doneCount}/{BB_ALL_LESSONS.length} lessons done · Knowledge Checks {kcPassed.size}/{BB_WEEKS.length} passed · labs {props.labDoneIds.size}/{BB_LABS.length}</p>
 
@@ -223,7 +227,7 @@ export function BugBountyTab(props: {
         <div className="mt-3 grid gap-2">
           {BB_ADV_MODULES.map((m) => {
             const prev = BB_ADV_MODULES.find((x) => x.num === m.num - 1);
-            const unlocked = m.num <= 1 || props.doneSet.has(m.lesson.id) || props.labDoneIds.has(m.lab.id)
+            const unlocked = isMasterOpen() || m.num <= 1 || props.doneSet.has(m.lesson.id) || props.labDoneIds.has(m.lab.id)
               || (!!prev && props.doneSet.has(prev.lesson.id) && props.labDoneIds.has(prev.lab.id));
             const done = props.doneSet.has(m.lesson.id) && props.labDoneIds.has(m.lab.id);
             return (
@@ -295,13 +299,13 @@ export function BugBountyTab(props: {
                     {lab.glyph} Simulator lab: {lab.title} {props.labDoneIds.has(lab.id) ? "✓ done" : "(+40 XP)"}
                   </button>
                 )}
-                <button type="button" disabled={lessonsDone < w.lessons.length}
+                <button type="button" disabled={!isMasterOpen() && lessonsDone < w.lessons.length}
                   onClick={() => setView({ kind: "kc", week: w })}
-                  aria-label={lessonsDone < w.lessons.length
+                  aria-label={!isMasterOpen() && lessonsDone < w.lessons.length
                     ? `Knowledge Check Week ${w.week} locked until all lessons done`
                     : `Start Bug Bounty Week ${w.week} Knowledge Check`}
                   className="mt-2 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)] disabled:opacity-40">
-                  📝 {kcPassed.has(w.week) ? `Knowledge Check passed ✓ best ${props.bossByWeek.get(w.week)?.bestScore ?? ""}/20 — retry` : lessonsDone < w.lessons.length ? `Knowledge Check — finish ${w.lessons.length - lessonsDone} more lesson(s) first` : "Start Knowledge Check (20 questions, need 16/20)"}
+                  📝 {kcPassed.has(w.week) ? `Knowledge Check passed ✓ best ${props.bossByWeek.get(w.week)?.bestScore ?? ""}/20 — retry` : !isMasterOpen() && lessonsDone < w.lessons.length ? `Knowledge Check — finish ${w.lessons.length - lessonsDone} more lesson(s) first` : "Start Knowledge Check (20 questions, need 16/20)"}
                 </button>
               </div>
             </details>

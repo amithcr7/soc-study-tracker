@@ -526,11 +526,28 @@ check("normal account payload is not master", regB.body.user?.isMaster === false
   && regB.body.user?.role === "learner" && stateB.body.user?.isMaster === false
   && stateB.body.user?.role === "learner", JSON.stringify(stateB.body.user));
 
-// Master flag is display only: it unlocks nothing (locked mission stays
-// locked, bad tokens stay rejected) and changes no authorization.
+// Master ID open access (Amith 2026-12-31): Master ID has no course locks;
+// normal students keep sequential locking. Bad tokens stay rejected.
 const masterLockedMission = await call("submitMission", { token: regMaster.body.token, missionId: "phishing", picks: missionPicks("phishing"), timeSeconds: 60 });
-check("master flag does not bypass mission locking", masterLockedMission.status === 400
-  && /locked/.test(masterLockedMission.body.error ?? ""));
+check("master open: locked mission completes for Master ID", masterLockedMission.status === 200
+  && masterLockedMission.body.unlockedIds.length >= 8, JSON.stringify(masterLockedMission.body));
+const masterMissions = await call("getMissions", { token: regMaster.body.token });
+check("master open: all missions unlocked in UI data", masterMissions.body.unlockedIds.length === masterMissions.body.total);
+const masterSocLocked = await call("setTopicDone", { token: regMaster.body.token, topicId: "w5t1", done: true });
+check("master open: SOC locked week lesson completes", masterSocLocked.status === 200 && masterSocLocked.body.xpAwarded > 0);
+const masterSocAgain = await call("setTopicDone", { token: regMaster.body.token, topicId: "w5t1", done: true });
+check("master open: XP still once", masterSocAgain.body.xpAwarded === 0);
+const masterBbLocked = await call("setTopicDone", { token: regMaster.body.token, topicId: "bb-w5t1", done: true });
+check("master open: Bug Bounty locked week lesson completes", masterBbLocked.status === 200);
+const masterLabLocked = await call("submitBugLab", { token: regMaster.body.token, labId: "bb-lab-adv-6", answers: BB_ADV_MODULES[5]?.lab.steps.map((st) => st.correct) });
+check("master open: advanced lab 6 completes in any order", masterLabLocked.status === 200 && masterLabLocked.body.passed === true, JSON.stringify(masterLabLocked.body));
+const studentSocLocked = await call("setTopicDone", { token: regB.body.token, topicId: "w5t1", done: true });
+check("student still locked: SOC week lesson rejected", studentSocLocked.status === 400
+  && /locked/.test(studentSocLocked.body.error ?? ""));
+const masterUiSrc = await Bun.file(join(import.meta.dir, "../client/src/master-open.ts")).text();
+const appUiSrc = await Bun.file(join(import.meta.dir, "../client/src/App.tsx")).text();
+check("master open UI: note + no-lock wiring present",
+  masterUiSrc.includes("Master ID — open access") && appUiSrc.includes("setMasterOpen"));
 const masterBadToken = await call("getState", { token: "y".repeat(30) });
 check("bad token still rejected (auth unchanged)", masterBadToken.status === 400
   && /Please login again/.test(masterBadToken.body.error ?? ""));
@@ -1149,6 +1166,10 @@ check("careers: lesson completes +20 XP, path progress", careerDone.body.xpAward
 const careerLockedLesson = CAREER_PATHS[0]!.sections[1]!.lessons[0]!;
 const careerLocked = await call("completeCareerLesson", { token: tokenTop5, lessonId: careerLockedLesson.id, answer: careerLockedLesson.check.correct });
 check("careers: sequential locking inside path", careerLocked.status === 400 && /locked/.test(careerLocked.body.error ?? ""));
+const masterCsLocked = await call("completeCs101Lesson", { token: regMaster.body.token, lessonId: CS101_LESSONS[5]!.id, answer: CS101_LESSONS[5]!.check.correct });
+check("master open: CS101 locked lesson completes", masterCsLocked.status === 200);
+const masterCareerLocked = await call("completeCareerLesson", { token: regMaster.body.token, lessonId: careerLockedLesson.id, answer: careerLockedLesson.check.correct });
+check("master open: career locked lesson completes", masterCareerLocked.status === 200);
 const top5UiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
 check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
   top5UiSrc.includes("SOC Simulator") && top5UiSrc.includes("Task checklist")

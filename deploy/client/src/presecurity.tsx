@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { PS_INTERVIEW, PS_LESSONS, PS_MODULES, PS_TOTAL, psUnlocked, type PsLesson } from "./presecurity-data";
 import { FlagForLesson, RoomHeader } from "./top5";
+import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
 export function PageBreadcrumb(props: {
   trail: { label: string; onClick?: () => void }[];
@@ -201,7 +202,7 @@ function ProgressCard(props: PsPageProps) {
         <p className="mt-3 font-bold text-[var(--green)]">🏆 Pre Security complete. Next: Cyber Security Foundations.</p>
       )}
       <p className="mt-2 text-xs text-[var(--dim)]">
-        Lessons unlock one by one. Finish a lesson&apos;s quick check to open the next. +30 XP per lesson, once.
+        {isMasterOpen() ? MASTER_OPEN_NOTE : "Lessons unlock one by one. Finish a lesson's quick check to open the next."} +30 XP per lesson, once.
       </p>
     </div>
   );
@@ -230,7 +231,7 @@ export function PreSecurityPage(props: PsPageProps) {
             const lessons = PS_LESSONS.filter((l) => l.module === mod.num);
             const modDone = lessons.filter((l) => props.doneSet.has(l.id)).length;
             const first = lessons[0];
-            const unlocked = first ? psUnlocked(first.id, props.doneSet) : false;
+            const unlocked = first ? (isMasterOpen() || psUnlocked(first.id, props.doneSet)) : false;
             return (
               <button
                 key={mod.num}
@@ -289,7 +290,7 @@ export function PreSecurityModulePage(props: PsPageProps & { moduleNum: number }
         <ol className="grid gap-2">
           {lessons.map((lesson) => {
             const done = props.doneSet.has(lesson.id);
-            const unlocked = psUnlocked(lesson.id, props.doneSet);
+            const unlocked = isMasterOpen() || psUnlocked(lesson.id, props.doneSet);
             return (
               <li key={lesson.id}>
                 <button
@@ -356,7 +357,7 @@ export function PreSecurityLessonPage(props: PsPageProps & { lessonId: string })
       </section>
     );
   }
-  if (!psUnlocked(lesson.id, props.doneSet)) {
+  if (!isMasterOpen() && !psUnlocked(lesson.id, props.doneSet)) {
     return (
       <section aria-label="Pre Security lesson locked" className="mx-auto mt-6 max-w-2xl text-center">
         <PageBreadcrumb trail={[

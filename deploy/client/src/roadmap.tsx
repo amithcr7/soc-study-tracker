@@ -4,6 +4,7 @@
    page stays SOC Analyst + Bug Bounty + Login/Register. */
 
 import { PageBreadcrumb } from "./presecurity";
+import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
 type CourseProgress = { lessonsDone: number; lessonsTotal: number };
 
@@ -268,11 +269,11 @@ export function CyberRoadmap(props: {
                 >
                   <span
                     aria-hidden="true"
-                    data-node-state={i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed" : i <= 2 ? "current" : "locked"}
+                    data-node-state={i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed" : isMasterOpen() || i <= 2 ? "current" : "locked"}
                     className={`grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ${
                       i === 0 || (node.target === "presecurity" && psDone >= 37)
                         ? "ring-[var(--green)]"
-                        : i <= 2
+                        : isMasterOpen() || i <= 2
                           ? "glow-current ring-[var(--accent)]"
                           : "opacity-60 ring-[var(--border)]"
                     }`}
@@ -285,7 +286,7 @@ export function CyberRoadmap(props: {
             ))}
           </ol>
           <p className="mt-5 text-center text-xs text-[var(--dim)]">
-            Follow the path node by node. Each stage unlocks your next skill.
+            {isMasterOpen() ? MASTER_OPEN_NOTE : "Follow the path node by node. Each stage unlocks your next skill."}
           </p>
         </div>
       </div>

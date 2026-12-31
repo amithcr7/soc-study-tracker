@@ -49,6 +49,7 @@ import { AuthPage, ProfileTab, loadToken, saveToken, type AuthUser } from "./aut
 import { AvatarBadge, AvatarPicker, CertificatesTab, DailyChallenge, DailyChallengeTab, LeaderboardTab, VerifyCertificate } from "./rewards";
 import { BrandLockup } from "./logo";
 import { MasterBadge } from "./master-badge";
+import { isMasterOpen, setMasterOpen } from "./master-open";
 import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
@@ -180,6 +181,7 @@ function isModuleComplete(w: Week, doneSet: Set<string>, bossPassed: Set<number>
   return isWeekComplete(w, doneSet) && bossPassed.has(w.week);
 }
 function isWeekUnlocked(w: Week, doneSet: Set<string>, bossPassed: Set<number>): boolean {
+  if (isMasterOpen()) return true; // Master ID: no course locks
   const idx = WEEKS.findIndex((x) => x.week === w.week);
   if (idx <= 0) return true;
   const prev = WEEKS[idx - 1];
@@ -615,6 +617,7 @@ export function App() {
   });
 
   const data = state.data;
+  setMasterOpen(!!data?.user.isMaster);
   const dataRef = useRef<State | undefined>(undefined);
   dataRef.current = data;
   /* Branch isolation: SOC progress keys are wXtY / weeks 1-14; Bug Bounty

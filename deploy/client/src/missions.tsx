@@ -7,6 +7,7 @@ import { api } from "./api";
    Missions unlock one by one; best score + XP are saved on the server. */
 
 import { MISSIONS, type Mission } from "./missions-data";
+import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 export { MISSIONS };
 export type { Mission };
 
@@ -130,7 +131,7 @@ export function MissionsTab(props: { token: string; onNotice: (m: string) => voi
         <h2 className="text-2xl font-bold">🚨 SOC Missions</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
           Play like a real SOC analyst. Read the alert and logs, make 5 decisions, beat the timer,
-          get an incident report. Missions unlock one by one. <b>{completedCount}/{MISSIONS.length} completed.</b>
+          get an incident report. {isMasterOpen() ? MASTER_OPEN_NOTE : "Missions unlock one by one."} <b>{completedCount}/{MISSIONS.length} completed.</b>
         </p>
         {q.isPending && <p className="py-8 text-center text-[var(--dim)]">Loading missions…</p>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

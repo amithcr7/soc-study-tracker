@@ -104,8 +104,12 @@ async function createSession(db: Db, userId: number): Promise<string> {
    Environment tab, never a secret value in Git). When ADMIN_EMAILS is not
    set, the site owner's account below is the Master ID. The client only
    renders the badge from the server-provided isMaster/role flag — it never
-   checks an email itself. This flag is for display; there are no admin
-   endpoints on this site, and no existing authorization is changed. */
+   checks an email itself. Master ID open access (Amith 2026-12-31: "for
+   master id dont [lock] any course"): the Master ID account bypasses
+   course sequential locking only (lessons, labs, Knowledge Checks,
+   missions). Normal students keep sequential locking, server-enforced.
+   XP/progress/certificates stay server-graded, XP once. No other
+   authorization changes; ADMIN_EMAILS never leaves the server. */
 const DEFAULT_MASTER_EMAIL = "amithp1529@gmail.com";
 export function masterEmails(): string[] {
   const fromEnv = (process.env.ADMIN_EMAILS ?? "")
@@ -1007,21 +1011,22 @@ export const Actions = {
     response: z.object({ ok: z.literal(true), xpAwarded: z.number() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
+      const masterOpen = isMasterEmail(user.email);
       const isBb = BB_TOPIC_IDS.has(args.topicId);
       const advNum = BB_ADV_TOPIC_NUM.get(args.topicId);
       if (!VALID_TOPIC_IDS.has(args.topicId) && !isBb && advNum === undefined) throw new Error("That lesson does not exist.");
-      if (args.done && advNum !== undefined) {
+      if (args.done && advNum !== undefined && !masterOpen) {
         const [done, labs] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbLabsDoneOf(db, user.id)]);
         if (!done.has(args.topicId) && !bbAdvUnlocked(advNum, done, labs)) {
           throw new Error(`Advanced Real-Time Module ${advNum} is locked. Finish Module ${advNum - 1} lesson and lab first.`);
         }
-      } else if (args.done && isBb) {
+      } else if (args.done && isBb && !masterOpen) {
         const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
         const week = BB_TOPIC_WEEK.get(args.topicId) ?? 1;
         if (!done.has(args.topicId) && !bbWeekUnlocked(week, done, kcPassed)) {
           throw new Error(`Bug Bounty Week ${week} is locked. Finish Week ${week - 1} lessons and pass its Knowledge Check first.`);
         }
-      } else if (args.done) {
+      } else if (args.done && !masterOpen) {
         const [done, bossPassed] = await Promise.all([doneTopicIdsOf(db, user.id), bossPassedWeeksOf(db, user.id)]);
         const week = TOPIC_WEEK.get(args.topicId) ?? 1;
         if (!done.has(args.topicId) && !weekUnlocked(week, done, bossPassed)) {
@@ -1044,7 +1049,7 @@ export const Actions = {
       const lesson = PS_LESSONS.find((l) => l.id === args.lessonId);
       if (!lesson) throw new Error("That Pre Security lesson does not exist.");
       const done = await psDoneIdsOf(db, user.id);
-      if (!psUnlocked(lesson.id, done)) {
+      if (!isMasterEmail(user.email) && !psUnlocked(lesson.id, done)) {
         throw new Error("This lesson is locked. Finish the previous Pre Security lesson first.");
       }
       if (args.answers.length !== lesson.checks.length || lesson.checks.some((c, i) => args.answers[i] !== c.correct)) {
@@ -1185,7 +1190,7 @@ export const Actions = {
       ]);
       const existing = existingRows[0];
       const alreadyPassed = !!existing?.passedAt;
-      if (!alreadyPassed) {
+      if (!alreadyPassed && !isMasterEmail(user.email)) {
         const unlocked = isBb ? bbWeekUnlocked(args.week, done, bossPassed) : weekUnlocked(args.week, done, bossPassed);
         if (!unlocked) throw new Error(`${label} is locked. Finish the previous week first.`);
         if (!lessonIds.every((id) => done.has(id))) throw new Error(`Finish all ${label} lessons before the Knowledge Check.`);
@@ -1261,7 +1266,9 @@ export const Actions = {
       const lab = [...BB_LABS, ...BB_ADV_LABS].find((l) => l.id === args.labId);
       if (!lab) throw new Error("That lab does not exist.");
       const advModule = BB_ADV_MODULES.find((m) => m.lab.id === lab.id);
-      if (advModule) {
+      if (isMasterEmail(user.email)) {
+        // Master ID open access: no course lock on labs.
+      } else if (advModule) {
         const [done, labs] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbLabsDoneOf(db, user.id)]);
         if (!bbAdvUnlocked(advModule.num, done, labs)) {
           throw new Error(`Advanced Real-Time Module ${advModule.num} is locked. Finish Module ${advModule.num - 1} lesson and lab first.`);
@@ -1578,7 +1585,7 @@ export const Actions = {
       const { user } = await requireUser(db, args.token);
       const rows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, user.id));
       const done = new Set(rows.map((r) => r.missionId));
-      const unlockedIds = SOC_MISSION_IDS.filter((_id, i) => i === 0 || done.has(SOC_MISSION_IDS[i - 1] ?? ""));
+      const unlockedIds = isMasterEmail(user.email) ? [...SOC_MISSION_IDS] : SOC_MISSION_IDS.filter((_id, i) => i === 0 || done.has(SOC_MISSION_IDS[i - 1] ?? ""));
       return {
         results: rows.map((r) => ({ missionId: r.missionId, bestScore: r.bestScore, bestGrade: r.bestGrade, attempts: r.attempts, bestTimeSeconds: r.bestTimeSeconds, completedAt: r.completedAt.toISOString() })),
         completedCount: rows.length, total: SOC_MISSION_IDS.length, unlockedIds: [...unlockedIds],
@@ -1607,7 +1614,7 @@ export const Actions = {
       if (!mission) throw new Error("That mission does not exist.");
       const rows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, user.id));
       const done = new Set(rows.map((r) => r.missionId));
-      if (idx > 0 && !done.has(SOC_MISSION_IDS[idx - 1] ?? "")) {
+      if (!isMasterEmail(user.email) && idx > 0 && !done.has(SOC_MISSION_IDS[idx - 1] ?? "")) {
         throw new Error("This mission is locked. Finish the mission before it first.");
       }
       const graded = gradePicks(mission.steps.map((st) => st.correct), args.picks, [20, 12, 6]);
@@ -1635,7 +1642,7 @@ export const Actions = {
       return {
         missionId: args.missionId, score, grade, bestScore, bestGrade, attempts,
         firstCompletion: !existing, xpAwarded, completedCount: after.size,
-        unlockedIds: SOC_MISSION_IDS.filter((_id, i) => i === 0 || after.has(SOC_MISSION_IDS[i - 1] ?? "")),
+        unlockedIds: isMasterEmail(user.email) ? [...SOC_MISSION_IDS] : SOC_MISSION_IDS.filter((_id, i) => i === 0 || after.has(SOC_MISSION_IDS[i - 1] ?? "")),
       };
     },
   }),
@@ -1860,7 +1867,7 @@ export const Actions = {
       if (!lesson) throw new Error("That Cyber Security 101 lesson does not exist.");
       const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
       const done = new Set(rows.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).map((r) => r.topicId));
-      if (!cs101Unlocked(lesson.id, done)) throw new Error("This lesson is locked. Finish the previous Cyber Security 101 lesson first.");
+      if (!isMasterEmail(user.email) && !cs101Unlocked(lesson.id, done)) throw new Error("This lesson is locked. Finish the previous Cyber Security 101 lesson first.");
       if (args.answer !== lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
       await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
@@ -1882,7 +1889,7 @@ export const Actions = {
       const done = new Set(rows.filter((r) => r.done === 1).map((r) => r.topicId));
       const idx = entry.pathLessons.findIndex((l) => l.id === args.lessonId);
       const prev = entry.pathLessons[idx - 1];
-      if (idx > 0 && prev && !done.has(prev.id) && !done.has(args.lessonId)) {
+      if (!isMasterEmail(user.email) && idx > 0 && prev && !done.has(prev.id) && !done.has(args.lessonId)) {
         throw new Error("This lesson is locked. Finish the previous lesson in this path first.");
       }
       if (args.answer !== entry.lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");

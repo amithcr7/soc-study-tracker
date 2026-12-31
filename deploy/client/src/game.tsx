@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { BOSS_NAMES, BOSS_PASS_SCORE } from "./boss";
 import { BANK_TOTAL, drawBossQuestions } from "./boss-bank";
+import { isMasterOpen } from "./master-open";
 
 /* ------------------------------- XP levels ------------------------------- */
 
@@ -685,7 +686,7 @@ export function BossStatusCard(props: {
   onFight: () => void;
 }) {
   const boss = BOSS_NAMES[props.week] ?? { name: "The Boss", glyph: "👹", taunt: "" };
-  const lessonsComplete = props.lessonsDone >= props.lessonsTotal;
+  const lessonsComplete = isMasterOpen() || props.lessonsDone >= props.lessonsTotal; // Master ID: KC open
   return (
     <div
       className={`rounded-2xl px-4 py-3.5 ring-1 ${props.passed ? "ring-[var(--green)]" : lessonsComplete ? "ring-[var(--red)]" : "ring-[var(--border)]"}`}
