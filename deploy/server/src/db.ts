@@ -71,8 +71,10 @@ CREATE TABLE IF NOT EXISTS study_notes (
 CREATE TABLE IF NOT EXISTS tracker_settings (
   user_id INTEGER PRIMARY KEY,
   daily_target_minutes INTEGER NOT NULL DEFAULT 210,
-  start_date TEXT
+  start_date TEXT,
+  chosen_career_path TEXT
 );
+ALTER TABLE tracker_settings ADD COLUMN IF NOT EXISTS chosen_career_path TEXT;
 CREATE TABLE IF NOT EXISTS terminal_progress (
   user_id INTEGER NOT NULL DEFAULT 0,
   mission_id TEXT NOT NULL,

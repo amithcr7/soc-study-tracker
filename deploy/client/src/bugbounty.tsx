@@ -43,6 +43,8 @@ export function BranchesHome(props: {
   onOpenRoadmap: () => void;
   onOpenMap?: () => void;
   onOpenBadges: () => void;
+  chosenCareerTitle?: string | null;
+  onOpenCareers?: () => void;
 }) {
   const socPct = Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100);
   const bbPct = Math.round((props.bugBounty.lessonsDone / Math.max(1, props.bugBounty.lessonsTotal)) * 100);
@@ -66,6 +68,16 @@ export function BranchesHome(props: {
     <section className="dashboard-grid mt-2">
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Dashboard</p>
       {isMasterOpen() && <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">{MASTER_OPEN_NOTE}</p>}
+      {props.chosenCareerTitle && (
+        <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">
+          💼 Your chosen career path: {props.chosenCareerTitle}{" "}
+          {props.onOpenCareers && (
+            <button type="button" onClick={props.onOpenCareers} className="font-bold text-[var(--accent)] underline-offset-2 hover:underline">
+              Change path
+            </button>
+          )}
+        </p>
+      )}
       <h2 className="mt-1 text-2xl font-bold">Welcome back{props.userName ? `, ${props.userName.split(" ")[0]}` : ""} 👋</h2>
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 gap-4">

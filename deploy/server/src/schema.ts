@@ -89,6 +89,7 @@ export const trackerSettings = pgTable("tracker_settings", {
   userId: integer("user_id").primaryKey(),
   dailyTargetMinutes: integer("daily_target_minutes").notNull().default(210),
   startDate: text("start_date"),
+  chosenCareerPath: text("chosen_career_path"),
 });
 
 export const terminalProgress = pgTable("terminal_progress", {

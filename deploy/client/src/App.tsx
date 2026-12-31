@@ -56,6 +56,7 @@ import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
 import { CyberRoadmap, StagePage, type StageId } from "./roadmap";
 import { LearningMapPage } from "./learning-map";
+import { CAREER_PATHS } from "./career-data";
 import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePage, RoomHeader, ShareProfileCard, SocSimulatorPage } from "./top5";
 import { BurpSimulatorPage, WiresharkSimulatorPage } from "./simulators";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
@@ -673,6 +674,31 @@ export function App() {
   });
 
   const data = state.data;
+  const chooseCareer = useMutation({
+    mutationFn: (pathId: string) => api.chooseCareerPath({ token, pathId }),
+    onSuccess: (_r, pathId) => {
+      const title = CAREER_PATHS.find((p) => p.id === pathId)?.title ?? pathId;
+      setNotice(`Career path chosen: ${title}. Your dashboard is ready.`);
+      invalidate();
+      goTab("branches");
+    },
+    onError,
+  });
+  /* Career-first onboarding (Amith): a new login with no chosen path
+     lands on Career Skills first to choose; Master ID and users who
+     already chose go to the dashboard. Only the initial landing is
+     redirected — deep links and later navigation are respected. */
+  const careerGateChecked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || !authToken) return;
+    if (careerGateChecked.current === authToken) return;
+    careerGateChecked.current = authToken;
+    if (data.user.isMaster || data.chosenCareerPath) return;
+    if (window.location.pathname === "/" || window.location.pathname === "/dashboard") {
+      navigate({ tab: "careers", psModule: null, psLessonId: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, authToken]);
   setMasterOpen(!!data?.user.isMaster);
   const dataRef = useRef<State | undefined>(undefined);
   dataRef.current = data;
@@ -1417,6 +1443,8 @@ export function App() {
             onOpenRoadmap={() => goTab("roadmap")}
             onOpenMap={() => goTab("map")}
             onOpenBadges={() => goTab("badges")}
+            chosenCareerTitle={CAREER_PATHS.find((p) => p.id === data.chosenCareerPath)?.title ?? null}
+            onOpenCareers={() => goTab("careers")}
           />
         )}
         {data && tab === "bugbounty" && (
@@ -1558,7 +1586,7 @@ export function App() {
           />
         )}
         {data && tab === "careers" && (
-          <CareersPage done={allDoneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
+          <CareersPage done={allDoneSet} chosenPathId={data.chosenCareerPath} onChoose={(pathId) => chooseCareer.mutate(pathId)} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
         )}
         {data && tab === "careerpath" && careerPathId && (
           <CareerPathPage pathId={careerPathId} done={allDoneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} onBack={() => goTab("careers")} />
@@ -1922,6 +1950,18 @@ export function App() {
         {data && tab === "profile" && (
           <>
           <AvatarPicker token={token} xpTotal={xp.total} avatarId={data.user.avatarId} avatarFrame={data.user.avatarFrame} onNotice={setNotice} />
+          <section aria-label="Chosen career path" className="mt-4 rounded-3xl bg-[var(--surface)] p-5">
+            <h3 className="font-bold">💼 Chosen career path</h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              {data.chosenCareerPath
+                ? CAREER_PATHS.find((p) => p.id === data.chosenCareerPath)?.title ?? data.chosenCareerPath
+                : "No path chosen yet."}
+            </p>
+            <button type="button" onClick={() => goTab("careers")}
+              className="mt-3 min-h-11 rounded-full bg-[var(--surface-2)] px-4 py-2 text-sm font-bold ring-1 ring-[var(--border)]">
+              {data.chosenCareerPath ? "Change career path" : "Choose career path"}
+            </button>
+          </section>
           <ProfileTab
             token={token}
             user={data.user}

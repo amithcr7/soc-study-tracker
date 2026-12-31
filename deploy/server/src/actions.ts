@@ -967,6 +967,7 @@ export const Actions = {
       badges: z.array(z.object({ badgeId: z.string(), earnedAt: z.string() })),
       notes: z.array(z.object({ id: z.number(), text: z.string(), created_at: z.string() })),
       settings: z.object({ dailyTargetMinutes: z.number(), startDate: z.string().nullable() }),
+      chosenCareerPath: z.string().nullable(),
       xpTotal: z.number(),
       xpEvents: z.array(z.object({ eventKey: z.string(), kind: z.string(), xp: z.number(), backfilled: z.boolean(), createdAt: z.string() })),
       bossResults: z.array(z.object({ week: z.number(), bestScore: z.number(), lastScore: z.number(), attempts: z.number(), passedAt: z.string().nullable() })),
@@ -1016,6 +1017,7 @@ export const Actions = {
         badges: badgeRows.map((b) => ({ badgeId: b.badgeId, earnedAt: b.earnedAt.toISOString() })),
         notes: notes.map((n) => ({ id: n.id, text: n.text, created_at: n.createdAt.toISOString() })),
         settings: { dailyTargetMinutes: settings?.dailyTargetMinutes ?? PACE_TARGET_MINUTES[publicUser(user).pace], startDate: settings?.startDate ?? null },
+        chosenCareerPath: settings?.chosenCareerPath ?? null,
         xpTotal: xpRows.reduce((sum, r) => sum + r.xp, 0),
         xpEvents: xpRows.map((r) => ({ eventKey: r.eventKey, kind: r.kind, xp: r.xp, backfilled: r.backfilled === 1, createdAt: r.createdAt.toISOString() })),
         bossResults: bossRows.map((r) => ({ week: r.week, bestScore: r.bestScore, lastScore: r.lastScore, attempts: r.attempts, passedAt: r.passedAt ? r.passedAt.toISOString() : null })),
@@ -1242,6 +1244,20 @@ export const Actions = {
     },
   }),
 
+
+  chooseCareerPath: defineAction({
+    description: "Saves the logged-in learner's chosen career path (onboarding: new users pick a path first; can change later from Career Skills).",
+    request: z.object({ token: tokenSchema, pathId: z.string().trim().min(2).max(60) }),
+    response: z.object({ ok: z.literal(true), chosenCareerPath: z.string() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      if (!CAREER_PATHS.some((p) => p.id === args.pathId)) throw new Error("That career path does not exist.");
+      await db.insert(schema.trackerSettings)
+        .values({ userId: user.id, dailyTargetMinutes: PACE_TARGET_MINUTES[publicUser(user).pace], startDate: null, chosenCareerPath: args.pathId })
+        .onConflictDoUpdate({ target: schema.trackerSettings.userId, set: { chosenCareerPath: args.pathId } });
+      return { ok: true as const, chosenCareerPath: args.pathId };
+    },
+  }),
 
   awardXp: defineAction({
     description: "Awards XP once per unique event key, only when the achievement exists on the server (lesson done, boss passed, badge earned, quest completed, dated flashcard deck). Forged events pay nothing.",

@@ -128,6 +128,16 @@ check("register B succeeds", regB.status === 200);
 const stateB = await call("getState", { token: regB.body.token });
 check("getState B has zero progress", stateB.body.doneTopicIds?.length === 0 && stateB.body.xpTotal === 0 && stateB.body.sessions?.length === 0);
 check("getState B user is Priya", stateB.body.user?.name === "Priya");
+check("new user has no chosen career path (career-first onboarding)", stateB.body.chosenCareerPath === null);
+const badPath = await call("chooseCareerPath", { token: regB.body.token, pathId: "no-such-path" });
+check("chooseCareerPath rejects unknown path", badPath.status === 400);
+const chose = await call("chooseCareerPath", { token: regB.body.token, pathId: "soc-level-1" });
+const stateBPath = await call("getState", { token: regB.body.token });
+check("chooseCareerPath saves server-side and getState returns it",
+  chose.status === 200 && stateBPath.body.chosenCareerPath === "soc-level-1");
+const rechose = await call("chooseCareerPath", { token: regB.body.token, pathId: "jr-pentester" });
+const stateBPath2 = await call("getState", { token: regB.body.token });
+check("chosen career path can be changed later", rechose.status === 200 && stateBPath2.body.chosenCareerPath === "jr-pentester");
 
 // Wrong password + validation
 const wrong = await call("login", { email: "amith@example.com", password: "wrong-password" });
@@ -510,15 +520,15 @@ check("offline tutor answer refunds daily quota", tutorFallback.body.remainingTo
 delete process.env.GEMINI_API_KEY;
 
 // Daily rate limit: seed user B at 30 today, next question blocked
-const stateB2 = await call("getState", { token: regB.body.token });
+const stateBChosen = await call("getState", { token: regB.body.token });
 await client.query(
   "INSERT INTO ai_tutor_usage (user_id, usage_date, count) VALUES ($1, $2, 30) ON CONFLICT (user_id, usage_date) DO UPDATE SET count = 30",
-  [stateB2.body.user.id, istDate],
+  [stateBChosen.body.user.id, istDate],
 );
 const tutorLimited = await call("askTutor", { token: regB.body.token, question: "What is SIEM?" });
 check("tutor 30/day rate limit enforced", tutorLimited.status === 400
   && /30 tutor questions/.test(tutorLimited.body.error ?? ""), JSON.stringify(tutorLimited.body));
-const usageRows = (await client.query("SELECT count FROM ai_tutor_usage WHERE user_id = $1", [stateB2.body.user.id])).rows as Record<string, any>[];
+const usageRows = (await client.query("SELECT count FROM ai_tutor_usage WHERE user_id = $1", [stateBChosen.body.user.id])).rows as Record<string, any>[];
 check("rate-limited try does not increment count", usageRows[0]?.count === 30);
 
 // Master ID: owner's account is labelled master, normal accounts are not.
@@ -1667,6 +1677,12 @@ check("bound completion: Master unaffected, still master with progress intact",
     && !roadmapSrc.includes("h-20 w-20")
     && top5Src.includes("auto-rows-fr")
     && top5Src.includes("career-card flex h-full"));
+  check("career-first onboarding wired: gate, choose button, dashboard/profile chosen path",
+    appSrc.includes("careerGateChecked")
+    && appSrc.includes("data.chosenCareerPath")
+    && appSrc.includes("Chosen career path")
+    && top5Src.includes("Choose your career path first")
+    && top5Src.includes("Choose this path"));
 }
 
 /* Burp + Wireshark simulators */

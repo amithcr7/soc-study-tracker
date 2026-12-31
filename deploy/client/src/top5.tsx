@@ -612,7 +612,7 @@ export function CertBadge(props: { pathId: string; size?: number }) {
 }
 
 /* ---------------- Career Skills ---------------- */
-export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string) => void }) {
+export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string) => void; chosenPathId?: string | null; onChoose?: (pathId: string) => void }) {
   const colStyle: Record<string, { line: string; a: string; b: string; tagline: string }> = {
     "Security Analyst": { line: "rgba(56,189,248,0.5)", a: "#1d4ed8", b: "#38bdf8", tagline: "Blue team defence, step by step." },
     "Penetration Tester": { line: "rgba(248,113,113,0.5)", a: "#991b1b", b: "#f87171", tagline: "Test with permission, prove the flaw." },
@@ -623,6 +623,18 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
     <section className="careers-page mx-auto mt-6 max-w-6xl text-left">
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">💼 Career Skills — every path free</h2>
+        {!props.chosenPathId && (
+          <p className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-bold">
+            👋 Welcome! Choose your career path first — tap “Choose this path” on one card.
+            You can change it later. After choosing, your dashboard opens.
+          </p>
+        )}
+        {props.chosenPathId && (
+          <p className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-bold">
+            ✅ Your chosen path: {CAREER_PATHS.find((p) => p.id === props.chosenPathId)?.title ?? props.chosenPathId}.
+            Tap “Choose this path” on another card to change it.
+          </p>
+        )}
         <p className="mt-1 text-sm leading-6">
           20 career paths, each with its own sections, lessons, tasks and checks. Jr Penetration
           Tester is the full 18-section, 98-lesson path with 18 flag labs. Certification-prep
@@ -641,9 +653,8 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                 const lessons = p.sections.flatMap((s) => s.lessons);
                 const done = lessons.filter((l) => props.done.has(l.id)).length;
                 return (
-                  <button key={p.id} type="button" onClick={() => props.onOpen(p.id)}
-                    aria-label={`${p.title} — open career path`}
-                    className="career-card flex h-full min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ring-[var(--border)]">
+                  <div key={p.id}
+                    className={`career-card flex h-full min-h-11 items-stretch gap-3 rounded-2xl bg-[var(--surface)]/95 p-2.5 text-left ring-1 ${props.chosenPathId === p.id ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}>
                     <span className="career-thumb career-canva-icon" aria-hidden="true"
                       style={{ backgroundImage: `url(${careerIconsSheet})`,
                         backgroundPosition: `${(CAREER_PATHS.indexOf(p) % 4) * (100 / 3)}% ${Math.floor(CAREER_PATHS.indexOf(p) / 4) * 25}%` }} />
@@ -656,8 +667,23 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                       <span className="mt-1 block text-xs font-bold text-[var(--accent)]">
                         {done > 0 ? `${done}/${lessons.length} done · ${Math.round((done / lessons.length) * 100)}%` : "Free — open course →"}
                       </span>
+                      <span className="mt-2 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => props.onOpen(p.id)}
+                          aria-label={`${p.title} — open career path`}
+                          className="min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-2 text-xs font-bold ring-1 ring-[var(--border)]">
+                          Open path →
+                        </button>
+                        {props.onChoose && (
+                          <button type="button" onClick={() => props.onChoose!(p.id)}
+                            aria-label={`Choose ${p.title} as my career path`}
+                            aria-pressed={props.chosenPathId === p.id}
+                            className={`min-h-11 rounded-full px-3 py-2 text-xs font-bold ${props.chosenPathId === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] ring-1 ring-[var(--accent)]"}`}>
+                            {props.chosenPathId === p.id ? "✅ Chosen path" : "Choose this path"}
+                          </button>
+                        )}
+                      </span>
                     </span>
-                  </button>
+                  </div>
                 );
               })}
             </div>
