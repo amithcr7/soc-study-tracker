@@ -13,6 +13,7 @@ import {
 } from "./top5-data";
 import { CS101_ADVANCED, CS101_LESSONS, CS101_SAFETY_LINE, CS101_SECTIONS, CS101_TOTAL, cs101Unlocked, type Cs101Lesson } from "./cs101-data";
 import { CAREER_COLUMNS, CAREER_PATHS, CAREER_PATH_MAP, type CareerLesson, type CareerPath } from "./career-data";
+import { JR_PENTESTER_BADGE, JR_PENTESTER_SAFETY_LINE } from "./jr-pentester-data";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
 function useInvalidate() {
@@ -574,7 +575,8 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">💼 Career Skills — every path free</h2>
         <p className="mt-1 text-sm leading-6">
-          20 career paths, each with its own sections, lessons, tasks and checks. Certification-prep
+          20 career paths, each with its own sections, lessons, tasks and checks. Jr Penetration
+          Tester is the full 18-section, 98-lesson path with 18 flag labs. Certification-prep
           paths prepare you for external exams — Cyber Sec Academy does not issue those external certificates.
         </p>
       </div>
@@ -608,7 +610,35 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
   );
 }
 
-function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done: boolean; onBack: () => void }) {
+
+/* Career file task (Jr Pentester): answer hidden until learner responds. */
+function CareerFileTaskCard(props: { lesson: CareerLesson }) {
+  const [response, setResponse] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const t = props.lesson.fileTask!;
+  return (
+    <section aria-label="Starter lesson task" className="mt-5 rounded-2xl bg-[var(--surface-2)] p-4">
+      <h4 className="font-bold">🧪 Starter task — try first, answer after</h4>
+      <p className="mt-1 text-sm leading-6"><strong>Idea:</strong> {t.idea}</p>
+      <p className="mt-2 text-sm leading-6"><strong>Task:</strong> {t.task}</p>
+      <p className="mt-1 text-xs font-semibold text-[var(--dim)]">⚠️ {JR_PENTESTER_SAFETY_LINE}</p>
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`career-response-${props.lesson.id}`}>Your answer</label>
+      <textarea id={`career-response-${props.lesson.id}`} value={response}
+        onChange={(e) => setResponse(e.target.value)} rows={2}
+        placeholder="Write your answer here first…"
+        className="mt-1 w-full rounded-xl bg-[var(--surface)] px-3 py-2 text-sm ring-1 ring-[var(--border)]" />
+      <button type="button" disabled={!response.trim() || revealed} onClick={() => setRevealed(true)}
+        aria-label="Reveal starter task answer"
+        className="mt-2 min-h-11 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)] disabled:opacity-40">
+        {revealed ? "Answer shown" : "Reveal answer"}
+      </button>
+      {!response.trim() && <p className="mt-1 text-xs text-[var(--dim)]">Write your answer first — then reveal.</p>}
+      {revealed && <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm leading-6"><strong>Answer:</strong> {t.answer}</p>}
+    </section>
+  );
+}
+
+function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done: boolean; flagsDone: string[]; onBack: () => void }) {
   const invalidate = useInvalidate();
   const { path, lesson } = props;
   return (
@@ -626,6 +656,8 @@ function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done:
       <h4 className="mt-5 font-bold">Task — do it now</h4>
       <p className="mt-1 text-sm leading-6">{lesson.task}</p>
       <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm"><strong>Expected output:</strong> {lesson.expected}</p>
+      {lesson.fileTask && <CareerFileTaskCard lesson={lesson} />}
+      <FlagForLesson lessonId={lesson.id} flagsDone={props.flagsDone} />
       <QuickCheck questionKey={lesson.id} q={lesson.check.q} options={lesson.check.options}
         hint={lesson.check.hint} done={props.done}
         onSubmit={async (answer) => {
@@ -633,13 +665,13 @@ function CareerLessonView(props: { path: CareerPath; lesson: CareerLesson; done:
           if (!token) throw new Error("Log in first.");
           const r = await api.completeCareerLesson({ token, lessonId: lesson.id, answer });
           invalidate();
-          return `✅ Correct!${r.xpAwarded ? ` +${r.xpAwarded} XP` : " (XP already paid)"} · Path progress ${r.lessonsDone}/${r.lessonsTotal}`;
+          return `✅ Correct!${r.xpAwarded ? ` +${r.xpAwarded} XP` : " (XP already paid)"} · Path progress ${r.lessonsDone}/${r.lessonsTotal}${r.badgeId ? ` · 🏅 ${JR_PENTESTER_BADGE.name} badge earned!` : ""}`;
         }} />
     </article>
   );
 }
 
-export function CareerPathPage(props: { pathId: string; done: Set<string>; onBack: () => void }) {
+export function CareerPathPage(props: { pathId: string; done: Set<string>; flagsDone?: string[]; onBack: () => void }) {
   const path = CAREER_PATH_MAP.get(props.pathId);
   const [openSection, setOpenSection] = useState<number | null>(0);
   const [lessonId, setLessonId] = useState<string | null>(null);
@@ -653,7 +685,7 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; onBac
     );
   }
   const lesson = lessons.find((l) => l.id === lessonId);
-  if (lesson) return <CareerLessonView path={path} lesson={lesson} done={props.done.has(lesson.id)} onBack={() => setLessonId(null)} />;
+  if (lesson) return <CareerLessonView path={path} lesson={lesson} done={props.done.has(lesson.id)} flagsDone={props.flagsDone ?? []} onBack={() => setLessonId(null)} />;
   const doneCount = lessons.filter((l) => props.done.has(l.id)).length;
   const percent = lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0;
   return (
@@ -666,6 +698,12 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; onBac
         <h2 className="mt-2 text-2xl font-bold">{path.title}</h2>
         <p className="mt-1 text-sm font-semibold">{path.column} · {path.kind} · {path.difficulty} · ~{path.hours} hours · {path.sections.length} sections · {lessons.length} lessons · Free</p>
         <p className="mt-2 text-sm leading-6">{path.blurb}</p>
+        {path.id === "jr-pentester" && (
+          <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
+            ⚠️ {JR_PENTESTER_SAFETY_LINE} Each section ends with a flag lab in its last lesson.
+            Finish all 98 lessons to earn the 🏅 {JR_PENTESTER_BADGE.name} badge.
+          </p>
+        )}
         {path.kind === "Certification prep" && (
           <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
             Honest note: this is <strong>certification preparation</strong>. Cyber Sec Academy does not issue
@@ -696,6 +734,12 @@ export function CareerPathPage(props: { pathId: string; done: Set<string>; onBac
                 <span className="text-sm font-semibold">{secDone}/{sec.lessons.length} {open ? "▾" : "▸"}</span>
               </button>
               <p className="mt-1 text-sm text-[var(--dim)]">{sec.focus}</p>
+              {path.id === "jr-pentester" && (
+                <p className="mt-1 text-xs font-bold text-[var(--accent)]">
+                  🚩 Flag lab in the last lesson of this section
+                  {(props.flagsDone ?? []).includes(`flag-jr-s${si + 1}`) ? " · ✅ captured" : ""}
+                </p>
+              )}
               {open && (
                 <ol className="mt-3 grid gap-2">
                   {sec.lessons.map((l) => {

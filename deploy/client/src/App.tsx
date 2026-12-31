@@ -60,6 +60,7 @@ import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecuri
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { AdvancedLevelPage } from "./advanced-level";
 import { ADV_MODULE_BADGES } from "./advanced-level-data";
+import { JR_PENTESTER_BADGE } from "./jr-pentester-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
 import networkingImg from "./assets/networking.webp";
@@ -737,8 +738,9 @@ export function App() {
   const bbEarnedBadges = bbEarnedBadgeIds(bbDoneSet, new Set([...bbBossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w)), bbLabDoneIds);
   const earnedBadgeCount = badges.filter((b) => b.earned).length
     + BB_BADGES.filter((b) => bbEarnedBadges.includes(b.id) || persistedBadges.has(b.id)).length
-    + Object.values(ADV_MODULE_BADGES).filter((b) => persistedBadges.has(b.id)).length;
-  const totalBadgeCount = badges.length + BB_BADGES.length + Object.keys(ADV_MODULE_BADGES).length;
+    + Object.values(ADV_MODULE_BADGES).filter((b) => persistedBadges.has(b.id)).length
+    + (persistedBadges.has(JR_PENTESTER_BADGE.id) ? 1 : 0);
+  const totalBadgeCount = badges.length + BB_BADGES.length + Object.keys(ADV_MODULE_BADGES).length + 1;
 
   useEffect(() => {
     if (!data) return;
@@ -1490,7 +1492,7 @@ export function App() {
           <CareersPage done={doneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
         )}
         {data && tab === "careerpath" && careerPathId && (
-          <CareerPathPage pathId={careerPathId} done={doneSet} onBack={() => goTab("careers")} />
+          <CareerPathPage pathId={careerPathId} done={doneSet} flagsDone={data.flagsDone} onBack={() => goTab("careers")} />
         )}
         {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} />}
         {data && tab === "advanced" && (

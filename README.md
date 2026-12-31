@@ -38,10 +38,20 @@ Practice, Compete. Every card opens its own content page.
   advanced challenges per module, 14 flag labs (CSA format, server
   hash-checked, XP once), simulated/permitted labs only,
   sequential unlocking, server-graded checks.
-- **Career Skills** — 20 free career paths, each with its own
-  4 sections / 12 lessons (240 lessons): Security Analyst (SOC L1, SAL1
-  prep, SOC L2, SAL2 prep, Advanced Endpoint, Defending Azure, Windows
-  IR), Penetration Tester (Jr Pentester, PT1 prep, Web Pentesting, WEB1
+- **Career Skills** — 20 free career paths (326 lessons): 19 paths
+  with 4 sections / 12 lessons each, plus **Jr Penetration Tester**
+  expanded from Amith's uploaded file to **18 sections / 98 starter
+  lessons** (Start Your Journey, Pentesting Foundations, Recon, Nmap,
+  Web Fundamentals, Burp Suite, Web Vulnerabilities I/II, Vulnerability
+  Knowledge, OWASP Top 10 2025, Password Attacks, Metasploit,
+  Privilege Escalation, AD Testing, Specialised Domains, Python,
+  Methodology/Reporting, Challenges), each lesson idea + task +
+  hidden answer, **18 flag labs** (CSA format, server hash-checked,
+  XP once), sequential unlocking (Master ID open access), simulated
+  labs / written-permission-only safety rule, and a Junior Pentester
+  badge for finishing all 98. Security Analyst (SOC L1, SAL1 prep,
+  SOC L2, SAL2 prep, Advanced Endpoint, Defending Azure, Windows IR),
+  Penetration Tester (Jr Pentester, PT1 prep, Web Pentesting, WEB1
   prep, Web Red Teaming, PT2 prep, Red Teaming), Security Engineer
   (Security Engineer, DevSecOps, Defending AWS), AI Security (AI
   Security, AI1 prep, Agentic AI Security). Certification-prep paths

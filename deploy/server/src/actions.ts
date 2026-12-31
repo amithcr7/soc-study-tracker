@@ -22,6 +22,7 @@ import { PS_LESSONS, PS_LESSON_IDS, PS_TOTAL, psUnlocked } from "../../client/sr
 import { FLAG_TASKS, HINT2_COST, SIM_ALERTS } from "../../client/src/top5-data";
 import { CS101_LESSONS, CS101_LESSON_IDS, CS101_TOTAL, cs101Unlocked } from "../../client/src/cs101-data";
 import { CAREER_LESSON_MAP, CAREER_PATHS } from "../../client/src/career-data";
+import { JR_PENTESTER_BADGE } from "../../client/src/jr-pentester-data";
 import { FLAG_HASHES, FLAG_HINT2, SIM_ANSWERS } from "./top5-secrets";
 import { ADV_ALL_LESSONS, ADV_LESSON_XP, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_MODULE_XP, ADV_TOTAL_BUILT, advLessonUnlocked, advModuleOfLesson } from "../../client/src/advanced-level-data";
 
@@ -401,6 +402,10 @@ async function derivedBadgeIds(db: Db, userId: number): Promise<Set<string>> {
   const allDone = await allDoneIdsOf(db, userId);
   for (const [moduleId, badge] of Object.entries(ADV_MODULE_BADGES)) {
     if ((ADV_MODULE_LESSONS[moduleId] ?? []).every((l) => allDone.has(l.id))) earned.add(badge.id);
+  }
+  const jrPath = CAREER_PATHS.find((cp) => cp.id === "jr-pentester");
+  if (jrPath && jrPath.sections.flatMap((sec) => sec.lessons).every((l) => allDone.has(l.id))) {
+    earned.add(JR_PENTESTER_BADGE.id);
   }
   return earned;
 }
@@ -1866,7 +1871,8 @@ export const Actions = {
         const lesson = [...PS_LESSONS, ...CS101_LESSONS].find((l) => l.id === args.questionKey);
         const advLesson = ADV_ALL_LESSONS.find((l) => args.questionKey.startsWith(l.id));
         const advHint = advLesson ? (args.questionKey.endsWith("-quiz") ? advLesson.quiz.hint : advLesson.task.hint) : undefined;
-        const hint = task?.hint1 ?? advHint ?? (lesson && "checks" in lesson ? lesson.checks[0]?.hint : lesson?.check.hint) ?? "Read the lesson summary once more, then look at the evidence line by line.";
+        const careerHint = CAREER_LESSON_MAP.get(args.questionKey)?.lesson.check.hint;
+        const hint = task?.hint1 ?? advHint ?? careerHint ?? (lesson && "checks" in lesson ? lesson.checks[0]?.hint : lesson?.check.hint) ?? "Read the lesson summary once more, then look at the evidence line by line.";
         return { hint, xpCharged: 0, xpTotal: await xpTotalOf(db, user.id), alreadyPaid: false };
       }
       const eventKey = `hint2:${args.questionKey}`;
@@ -1909,9 +1915,9 @@ export const Actions = {
   }),
 
   completeCareerLesson: defineAction({
-    description: "Grades a Career Skills path lesson check on the server, enforces sequential unlocking inside the path, marks done, pays 20 XP once. Certification-prep paths prepare for external exams; this site does not issue those certificates.",
+    description: "Grades a Career Skills path lesson check on the server, enforces sequential unlocking inside the path (Master ID bypass), marks done, pays 20 XP once; finishing all 98 Jr Penetration Tester lessons earns the Junior Pentester badge. Certification-prep paths prepare for external exams; this site does not issue those certificates.",
     request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(60), answer: z.number().int().min(0).max(10) }),
-    response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number() }),
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number(), badgeId: z.string().nullable() }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const entry = CAREER_LESSON_MAP.get(args.lessonId);
@@ -1926,10 +1932,21 @@ export const Actions = {
       if (args.answer !== entry.lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
       await db.insert(schema.topicProgress).values({ userId: user.id, topicId: args.lessonId, done: 1, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
-      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${args.lessonId}`, "lesson", 20);
+      let xpAwarded = await awardXpOnce(db, user.id, `lesson:${args.lessonId}`, "lesson", 20);
       const after = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
       const doneAfter = new Set(after.filter((r) => r.done === 1).map((r) => r.topicId));
-      return { ok: true as const, xpAwarded, lessonsDone: entry.pathLessons.filter((l) => doneAfter.has(l.id)).length, lessonsTotal: entry.pathLessons.length };
+      const lessonsDone = entry.pathLessons.filter((l) => doneAfter.has(l.id)).length;
+      let badgeId: string | null = null;
+      if (entry.path.id === "jr-pentester" && lessonsDone === entry.pathLessons.length) {
+        const inserted = await db.insert(schema.earnedBadges)
+          .values({ userId: user.id, badgeId: JR_PENTESTER_BADGE.id, earnedAt: new Date() })
+          .onConflictDoNothing().returning();
+        if (inserted[0]) {
+          xpAwarded += await awardXpOnce(db, user.id, `badge:${JR_PENTESTER_BADGE.id}`, "badge", XP_BY_KIND.badge ?? 25);
+          badgeId = JR_PENTESTER_BADGE.id;
+        }
+      }
+      return { ok: true as const, xpAwarded, lessonsDone, lessonsTotal: entry.pathLessons.length, badgeId };
     },
   }),
 

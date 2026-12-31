@@ -26,6 +26,7 @@ import { PS_FILE_TASKS, PS_FILE_TASK_COUNT, PS_SAFETY_LINE } from "../client/src
 import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
 import { CS101_ADVANCED, CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
+import { JR_PENTESTER_BADGE, JR_PENTESTER_SECTIONS, JR_PENTESTER_TOTAL } from "../client/src/jr-pentester-data";
 import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
@@ -1177,10 +1178,23 @@ check("cs101 UI: starter task hidden answer + advanced challenges",
   && cs101UiSrc.includes("Advanced challenges")
   && cs101UiSrc.includes("starter lessons"));
 check("careers: 20 paths in order, individual sections/lessons",
-  CAREER_PATHS.length === 20 && CAREER_TOTAL_LESSONS === 240
+  CAREER_PATHS.length === 20 && CAREER_TOTAL_LESSONS === 326
   && CAREER_PATHS[0]?.title === "SOC Level 1"
   && CAREER_PATHS[19]?.title === "Agentic AI Security"
-  && CAREER_PATHS.every((p) => p.sections.length === 4 && p.sections.every((sec) => sec.lessons.length === 3)));
+  && CAREER_PATHS.filter((p) => p.id !== "jr-pentester")
+    .every((p) => p.sections.length === 4 && p.sections.every((sec) => sec.lessons.length === 3)));
+const jrPath = CAREER_PATHS.find((p) => p.id === "jr-pentester")!;
+check("jr pentester: file rebuild 18 sections, 98 starter lessons, 18 flag labs",
+  JR_PENTESTER_SECTIONS.length === 18 && JR_PENTESTER_TOTAL === 98
+  && jrPath.sections.length === 18
+  && jrPath.sections.flatMap((sec) => sec.lessons).length === 98
+  && jrPath.sections[0]?.title === "Start Your Journey"
+  && jrPath.sections[17]?.title === "Challenges"
+  && jrPath.sections.flatMap((sec) => sec.lessons)
+    .every((l) => l.fileTask && l.fileTask.idea.length > 5 && l.fileTask.task.length > 3 && l.fileTask.answer.length > 0
+      && l.check.options.length === 4 && l.check.options[l.check.correct] === l.fileTask.answer)
+  && FLAG_TASKS.filter((t) => t.id.startsWith("flag-jr-s")).length === 18
+  && FLAG_TASKS.filter((t) => t.id.startsWith("flag-jr-s")).every((t) => t.course === "career"));
 check("careers: certification prep is honest, not issuing certificates",
   CAREER_PATHS.filter((p) => p.kind === "Certification prep").length === 6
   && CAREER_PATHS.filter((p) => p.kind === "Certification prep").every((p) => p.blurb.includes("do not issue")));
@@ -1196,6 +1210,52 @@ const masterCsLocked = await call("completeCs101Lesson", { token: regMaster.body
 check("master open: CS101 locked lesson completes", masterCsLocked.status === 200);
 const masterCareerLocked = await call("completeCareerLesson", { token: regMaster.body.token, lessonId: careerLockedLesson.id, answer: careerLockedLesson.check.correct });
 check("master open: career locked lesson completes", masterCareerLocked.status === 200);
+const jrLessons = jrPath.sections.flatMap((sec) => sec.lessons);
+const jrWrong = await call("completeCareerLesson", { token: tokenTop5, lessonId: jrLessons[0]!.id, answer: (jrLessons[0]!.check.correct + 1) % 4 });
+check("jr pentester: wrong check answer fails", jrWrong.status === 400);
+const jrLocked = await call("completeCareerLesson", { token: tokenTop5, lessonId: jrLessons[5]!.id, answer: jrLessons[5]!.check.correct });
+check("jr pentester: sequential locking enforced for students", jrLocked.status === 400 && /locked/.test(jrLocked.body.error ?? ""));
+const jrDone = await call("completeCareerLesson", { token: tokenTop5, lessonId: jrLessons[0]!.id, answer: jrLessons[0]!.check.correct });
+check("jr pentester: correct answer completes +20 XP, total 98", jrDone.body.xpAwarded === 20 && jrDone.body.lessonsTotal === 98);
+const jrDone2 = await call("completeCareerLesson", { token: tokenTop5, lessonId: jrLessons[0]!.id, answer: jrLessons[0]!.check.correct });
+check("jr pentester: XP once only", jrDone2.body.xpAwarded === 0);
+const jrFlagAnswers: Record<string, string> = {
+  "flag-jr-s1": "CSA{good_search}", "flag-jr-s2": "CSA{chain_complete}",
+  "flag-jr-s3": "CSA{public_info}", "flag-jr-s4": "CSA{port_found}",
+  "flag-jr-s5": "CSA{old_backup}", "flag-jr-s6": "CSA{server_must_check}",
+  "flag-jr-s7": "CSA{idor_spotted}", "flag-jr-s8": "CSA{secure_every_endpoint}",
+  "flag-jr-s9": "CSA{verify_first}", "flag-jr-s10": "CSA{secure_by_design}",
+  "flag-jr-s11": "CSA{longer_is_stronger}", "flag-jr-s12": "CSA{caught_the_shell}",
+  "flag-jr-s13": "CSA{least_privilege}", "flag-jr-s14": "CSA{too_many_admins}",
+  "flag-jr-s15": "CSA{private_by_default}", "flag-jr-s16": "CSA{automated}",
+  "flag-jr-s17": "CSA{stay_in_scope}", "flag-jr-s18": "CSA{junior_pentester}",
+};
+for (const [flagId, answer] of Object.entries(jrFlagAnswers)) {
+  const wrong = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: "CSA{wrong_flag}" });
+  const ok = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: answer });
+  const again = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: answer });
+  check(`jr pentester flag lab ${flagId}: wrong fails, correct pays XP once`,
+    wrong.body.correct === false && ok.body.correct === true && ok.body.xpAwarded === 25
+    && again.body.correct === true && again.body.xpAwarded === 0);
+}
+const jrClientSrc = await Bun.file(join(import.meta.dir, "../client/src/top5-data.ts")).text()
+  + await Bun.file(join(import.meta.dir, "../client/src/jr-pentester-data.ts")).text();
+check("jr pentester: no plain flag answers in client source",
+  !Object.values(jrFlagAnswers).some((a) => jrClientSrc.includes(a))
+  && !Object.values(jrFlagAnswers).some((a) => jrClientSrc.includes(a.replace("CSA", "FLAG"))));
+let jrBadgeResult: any = null;
+for (const lesson of jrLessons) {
+  jrBadgeResult = await call("completeCareerLesson", { token: regMaster.body.token, lessonId: lesson.id, answer: lesson.check.correct });
+}
+check("jr pentester: Master completes all 98, badge earned",
+  jrBadgeResult.status === 200 && jrBadgeResult.body.lessonsDone === 98
+  && jrBadgeResult.body.lessonsTotal === 98
+  && jrBadgeResult.body.badgeId === JR_PENTESTER_BADGE.id, JSON.stringify(jrBadgeResult.body));
+const jrUiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
+check("jr pentester UI: starter task hidden answer, safety line, flag lab note",
+  jrUiSrc.includes("18-section, 98-lesson")
+  && jrUiSrc.includes("JR_PENTESTER_SAFETY_LINE")
+  && jrUiSrc.includes("Flag lab in the last lesson"));
 const top5UiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
 check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
   top5UiSrc.includes("SOC Simulator") && top5UiSrc.includes("Task checklist")

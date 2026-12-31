@@ -6,9 +6,11 @@
    Shared by client (display) and server (grading + unlocking). */
 
 export interface CareerCheck { q: string; options: string[]; correct: number; hint: string }
+export interface CareerFileTask { idea: string; task: string; answer: string }
 export interface CareerLesson {
   id: string; title: string; minutes: number; summary: string;
   task: string; expected: string; check: CareerCheck;
+  fileTask?: CareerFileTask;
 }
 export interface CareerSection { title: string; focus: string; lessons: CareerLesson[] }
 export interface CareerPath {
@@ -32,6 +34,8 @@ function sec(pathId: string, n: number, title: string, focus: string, rows: Row[
     })),
   };
 }
+
+import { JR_PENTESTER_SECTIONS } from "./jr-pentester-data";
 
 export const CAREER_COLUMNS = ["Security Analyst", "Penetration Tester", "Security Engineer", "AI Security"] as const;
 
@@ -237,31 +241,10 @@ export const CAREER_PATHS: CareerPath[] = [
 
   {
     id: "jr-pentester", column: "Penetration Tester", title: "Jr Penetration Tester", glyph: "🧪",
-    difficulty: "Easy", hours: 22, kind: "Course",
-    blurb: "Ethical hacking foundations in legal labs only: recon, scanning, web basics, privilege escalation concepts, reporting.",
-    links: [{ label: "Bug Bounty course (70 lessons)", hash: "#/bug-bounty" }, { label: "Pre Security", hash: "#/pre-security" }],
-    sections: [
-      sec("jr-pentester", 1, "Ethics, Scope, Method", "Permission first, always.", [
-        ["Legal Scope Rules", "Test only systems you own or have written permission for: labs, CTFs, bug bounty scope. Out-of-scope testing is a crime, not a skill.", "Write scope rules for a practice engagement.", "No permission means?", ["Test carefully", "Do not test", "Test at night", "Test small"], 1, "Permission or stop."],
-        ["Pentest Phases", "Recon, scanning, enumeration, exploitation, privilege escalation, reporting. Most time is enumeration, not exploitation.", "Map phases to one lab machine walkthrough.", "Most pentest time goes to?", ["Exploits", "Enumeration", "Reporting cover", "Waiting"], 1, "Know the target."],
-        ["Lab Setup Safety", "Isolated VM network, snapshots, no real credentials. Break labs, not your main machine or network.", "Sketch your isolated lab network.", "Snapshots help you?", ["Hide crime", "Reset lab safely", "Speed internet", "Skip learning"], 1, "Safe reset."],
-      ]),
-      sec("jr-pentester", 2, "Recon and Scanning", "Map the attack surface.", [
-        ["Passive Recon", "DNS records, certificate transparency, public docs reveal subdomains and tech without touching the target.", "List passive sources for a practice domain you own.", "Passive recon means?", ["No direct target contact", "Fast scanning", "Password guessing", "Exploiting"], 0, "Observe publicly."],
-        ["Nmap Essentials", "Host discovery, port scan, service/version detection, scripts. Read output like a map: open ports are doors with name plates.", "In your lab scan your own VM and explain each open port.", "Service version detection helps find?", ["Known vulnerable versions", "User passwords", "Wi-Fi name", "Backups"], 0, "Version = vuln clues."],
-        ["Enumeration Depth", "SMB shares, web directories, users, versions — enumeration turns ports into paths. Document everything.", "Enumerate one lab service fully and note findings.", "Enumeration answers?", ["What exactly is here and weak?", "Who is CEO", "Office address", "Budget"], 0, "Detail before attack."],
-      ]),
-      sec("jr-pentester", 3, "Exploitation Basics (Lab Only)", "Known vulns, weak creds, misconfig.", [
-        ["Vulnerability Research", "Match service versions to CVEs, check exploit reliability, understand impact before running anything in lab.", "Research one lab service CVE and summarise impact.", "CVE ID identifies?", ["A known vulnerability", "A user", "A port", "A company"], 0, "Vuln catalogue."],
-        ["Weak Credentials and Misconfig", "Default passwords, open shares and writable services are common lab wins. In real life they are critical findings.", "Audit your lab VM for default/weak settings.", "Default admin password is?", ["Fine", "Critical finding", "Feature", "Backup"], 1, "Known keys."],
-        ["Privilege Escalation Concepts", "Sudo rights, SUID binaries, writable services, unquoted paths — privesc turns small access into admin in labs.", "In lab, check sudo -l and explain each right.", "SUID binary runs with?", ["Your rights", "Owner's rights (often root)", "No rights", "Guest rights"], 1, "Owner privileges."],
-      ]),
-      sec("jr-pentester", 4, "Reporting Like a Pro", "Findings that get fixed.", [
-        ["Finding Structure", "Title, severity, affected asset, evidence, impact, reproduction, fix. Developers fix what they understand.", "Write one lab finding in full structure.", "Impact section explains?", ["Tool used", "Business harm if exploited", "Your CV", "Scan time"], 1, "Why it matters."],
-        ["CVSS in Reports", "Score severity with CVSS, then adjust for real exposure. Critical in lab may be medium behind controls — say why.", "Score one finding and justify vector choices.", "CVSS range is?", ["0-5", "0-10", "1-100", "A-F only"], 1, "Ten-point scale."],
-        ["Retest and Closure", "After fixes, retest the exact steps, confirm closure, note residual risk. Pentest value is risk removed.", "Write retest plan for one finding.", "Retest proves?", ["Fix works", "Report pretty", "Tool updated", "Scope grew"], 0, "Verified closure."],
-      ]),
-    ],
+    difficulty: "Easy", hours: 33, kind: "Course",
+    blurb: "18 sections, 98 starter lessons and 18 flag labs from Amith's file: recon, Nmap, web, Burp, vulnerabilities, Metasploit, privilege escalation, AD, Python, reporting and challenges. Simulated labs or written permission only.",
+    links: [{ label: "Bug Bounty course (70 lessons)", hash: "#/bug-bounty" }, { label: "Pre Security", hash: "#/pre-security" }, { label: "Cyber Security 101", hash: "#/cyber-security-101" }],
+    sections: JR_PENTESTER_SECTIONS,
   },
   {
     id: "pt1-prep", column: "Penetration Tester", title: "Jr Penetration Tester (PT1) Prep", glyph: "🎯",
