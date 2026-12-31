@@ -17,6 +17,7 @@ import { FLASHCARDS, MATCH_PAIRS, PRACTICE_QUIZ, TRIAGE } from "../../client/src
 import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, BB_WEEK_OFFSET, bbEarnedBadgeIds, bbQuestionBank } from "../../client/src/bugbounty-data";
 import { BB_ADV_LABS, BB_ADV_MODULES } from "../../client/src/bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "../../client/src/bugbounty-advanced-lessons";
+import { PS_LESSONS, PS_LESSON_IDS, PS_TOTAL, psUnlocked } from "../../client/src/presecurity-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -327,6 +328,10 @@ async function bbLabsDoneOf(db: Db, userId: number): Promise<Set<string>> {
   const rows = await db.select().from(schema.terminalProgress).where(eq(schema.terminalProgress.userId, userId));
   return new Set(rows.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).map((r) => r.missionId));
 }
+async function psDoneIdsOf(db: Db, userId: number): Promise<Set<string>> {
+  const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
+  return new Set(rows.filter((r) => r.done === 1 && PS_LESSON_IDS.has(r.topicId)).map((r) => r.topicId));
+}
 function bbWeekUnlocked(week: number, done: Set<string>, kcPassed: Set<number>): boolean {
   if (week <= 1) return true;
   const prev = BB_WEEKS.find((w) => w.week === week - 1);
@@ -375,6 +380,7 @@ async function xpEventIsReal(db: Db, userId: number, eventKey: string, kind: str
   if (kind === "lesson") {
     const topicId = eventKey.replace(/^lesson:/, "");
     if (BB_TOPIC_IDS.has(topicId) || BB_ADV_TOPIC_NUM.has(topicId)) return (await bbDoneTopicIdsOf(db, userId)).has(topicId);
+    if (PS_LESSON_IDS.has(topicId)) return (await psDoneIdsOf(db, userId)).has(topicId);
     return VALID_TOPIC_IDS.has(topicId) && (await doneTopicIdsOf(db, userId)).has(topicId);
   }
   if (kind === "mission") {
@@ -890,6 +896,7 @@ export const Actions = {
       branches: z.object({
         soc: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number() }),
         bugBounty: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number(), labsDone: z.number(), labsTotal: z.number() }),
+        preSecurity: z.object({ lessonsDone: z.number(), lessonsTotal: z.number() }),
       }),
     }),
     async handler(db: Db, args) {
@@ -941,6 +948,10 @@ export const Actions = {
             kcTotal: BB_WEEKS.length,
             labsDone: terminalProgress.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).length,
             labsTotal: BB_LABS.length + BB_ADV_LABS.length,
+          },
+          preSecurity: {
+            lessonsDone: progress.filter((r) => r.done === 1 && PS_LESSON_IDS.has(r.topicId)).length,
+            lessonsTotal: PS_TOTAL,
           },
         },
       };
@@ -1002,6 +1013,29 @@ export const Actions = {
         .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: args.done ? 1 : 0, updatedAt: new Date() } });
       const xpAwarded = args.done ? await awardXpOnce(db, user.id, `lesson:${args.topicId}`, "lesson", XP_BY_KIND.lesson ?? 50) : 0;
       return { ok: true as const, xpAwarded };
+    },
+  }),
+
+  completePreSecurityLesson: defineAction({
+    description: "Grades a Pre Security lesson quick check on the server, enforces sequential unlocking, marks it done and pays 30 XP once.",
+    request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(40), answers: z.array(z.number().int().min(-1).max(10)).min(1).max(6) }),
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const lesson = PS_LESSONS.find((l) => l.id === args.lessonId);
+      if (!lesson) throw new Error("That Pre Security lesson does not exist.");
+      const done = await psDoneIdsOf(db, user.id);
+      if (!psUnlocked(lesson.id, done)) {
+        throw new Error("This lesson is locked. Finish the previous Pre Security lesson first.");
+      }
+      if (args.answers.length !== lesson.checks.length || lesson.checks.some((c, i) => args.answers[i] !== c.correct)) {
+        throw new Error("Quick check not passed yet. Read the hint, fix the wrong answer, and try again.");
+      }
+      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
+        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
+      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", 30);
+      const after = await psDoneIdsOf(db, user.id);
+      return { ok: true as const, xpAwarded, lessonsDone: after.size, lessonsTotal: PS_TOTAL };
     },
   }),
 

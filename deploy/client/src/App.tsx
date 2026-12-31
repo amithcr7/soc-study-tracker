@@ -452,6 +452,21 @@ export function App() {
     onError,
     onSettled: invalidate,
   });
+  const completePreSecurity = useMutation({
+    mutationFn: (args: { lessonId: string; answers: number[] }) =>
+      api.completePreSecurityLesson({ ...args, token }),
+    onSuccess: (res) => {
+      celebrate();
+      if (res.xpAwarded > 0) pushXpFloat(res.xpAwarded, "Pre Security lesson complete");
+      setNotice(
+        res.lessonsDone >= res.lessonsTotal
+          ? "🏆 Pre Security complete! Next: Cyber Security Foundations."
+          : `🎉 Pre Security lesson complete (${res.lessonsDone}/${res.lessonsTotal}). Next lesson unlocked!`,
+      );
+    },
+    onError,
+    onSettled: invalidate,
+  });
   const setMissionDone = useMutation({
     mutationFn: (args: { missionId: string; command?: string; answer?: string }) =>
       api.setMissionDone({ token, missionId: args.missionId, done: true, command: args.command, answer: args.answer }),
@@ -1368,6 +1383,11 @@ export function App() {
               : data.branches.bugBounty.lessonsDone < data.branches.bugBounty.lessonsTotal
                 ? "Bug Bounty · your next lesson"
                 : "Hackathon · timed challenge"}
+            preSecurityDone={doneSet}
+            preSecurityBusy={completePreSecurity.isPending}
+            onCompletePreSecurity={async (lessonId, answers) => {
+              await completePreSecurity.mutateAsync({ lessonId, answers });
+            }}
             onOpenBadges={() => goTab("badges")}
             onResume={() => goTab(
               data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal

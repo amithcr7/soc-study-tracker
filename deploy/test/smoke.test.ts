@@ -21,6 +21,7 @@ import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, bbQuestionBank } from "../client/src
 import { BB_ADV_MODULES } from "../client/src/bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "../client/src/bugbounty-advanced-lessons";
 import { askGemini } from "../server/src/tutor";
+import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/presecurity-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -807,6 +808,8 @@ check("branches home shows SOC Analyst + Bug Bounty unnumbered",
 /* Cyber Security Learning Roadmap (Amith, 2026-12-31): vertical path
    page after login only; logged-out page stays branches-only. */
 const roadmapSrc = await Bun.file(join(import.meta.dir, "../client/src/roadmap.tsx")).text();
+const psDataSrc = await Bun.file(join(import.meta.dir, "../client/src/presecurity-data.ts")).text();
+const psUiSrc = await Bun.file(join(import.meta.dir, "../client/src/presecurity.tsx")).text();
 check("roadmap page has all stages in simple English",
   roadmapSrc.includes("Cyber Security Learning Roadmap")
   && roadmapSrc.includes("Computer Science Basics")
@@ -828,65 +831,130 @@ check("roadmap has certificate card, resume button and node map",
   && roadmapSrc.includes("overallPct")
   && loggedInSrc.includes("onResume"));
 check("intro module nodes are nested under Pre Security",
-  roadmapSrc.indexOf("Pre Security") < roadmapSrc.indexOf("Introduction to Cyber Security")
-  && roadmapSrc.indexOf("Introduction to Cyber Security") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("Defensive Security Intro")
-  && roadmapSrc.includes("Offensive Security Intro")
-  && roadmapSrc.includes("Careers in Cyber"));
+  roadmapSrc.indexOf("Pre Security") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && psDataSrc.includes("Defensive Security Intro")
+  && psDataSrc.includes("Offensive Security Intro")
+  && psDataSrc.includes("Careers in Cyber"));
 check("pre security module 2 + achievement/up-next cards",
-  roadmapSrc.indexOf("Introduction to Cyber Security") < roadmapSrc.indexOf("Computer Fundamentals")
-  && roadmapSrc.indexOf("Computer Fundamentals") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("Inside a Computer System")
-  && roadmapSrc.includes("Client-Server Basics")
-  && roadmapSrc.includes("Virtualisation Basics")
-  && roadmapSrc.includes("Cloud Computing Fundamentals")
+  psDataSrc.indexOf("Introduction to Cyber Security") < psDataSrc.indexOf("Computer Fundamentals")
+  && roadmapSrc.indexOf("Pre Security") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && psDataSrc.includes("Inside a Computer System")
+  && psDataSrc.includes("Client-Server Basics")
+  && psDataSrc.includes("Virtualisation Basics")
+  && psDataSrc.includes("Cloud Computing Fundamentals")
   && roadmapSrc.includes("Next Achievement")
   && roadmapSrc.includes("Up Next")
   && loggedInSrc.includes("upNextLabel"));
 check("pre security module 3 operating systems in order",
-  roadmapSrc.indexOf("Computer Fundamentals") < roadmapSrc.indexOf("Operating Systems Basics")
-  && roadmapSrc.indexOf("Operating Systems Basics") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("PRE_SECURITY_MODULES")
-  && roadmapSrc.includes("Windows Basics")
-  && roadmapSrc.includes("Linux CLI Basics")
-  && roadmapSrc.includes("Windows CLI Basics")
-  && roadmapSrc.includes("Operating System Security"));
+  psDataSrc.indexOf("Computer Fundamentals") < psDataSrc.indexOf("Operating Systems Basics")
+  && psDataSrc.indexOf("Operating Systems Basics") < psDataSrc.indexOf("Data and Software Basics")
+  && psUiSrc.includes("PS_MODULES") && roadmapSrc.includes("PreSecurityCourse")
+  && psDataSrc.includes("Windows Basics")
+  && psDataSrc.includes("Linux CLI Basics")
+  && psDataSrc.includes("Windows CLI Basics")
+  && psDataSrc.includes("Operating System Security"));
 check("pre security module 4 data and software in order",
-  roadmapSrc.indexOf("Operating Systems Basics") < roadmapSrc.indexOf("Data and Software Basics")
-  && roadmapSrc.indexOf("Data and Software Basics") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("Data Representation")
-  && roadmapSrc.includes("Data Encoding")
-  && roadmapSrc.includes("Python: Simple Demo")
-  && roadmapSrc.includes("JavaScript: Simple Demo")
-  && roadmapSrc.includes("Database SQL Basics"));
+  psDataSrc.indexOf("Operating Systems Basics") < psDataSrc.indexOf("Data and Software Basics")
+  && psDataSrc.indexOf("Data and Software Basics") < psDataSrc.indexOf("Network Fundamentals")
+  && psDataSrc.includes("Data Representation")
+  && psDataSrc.includes("Data Encoding")
+  && psDataSrc.includes("Python: Simple Demo")
+  && psDataSrc.includes("JavaScript: Simple Demo")
+  && psDataSrc.includes("Database SQL Basics"));
 check("pre security module 5 network fundamentals in order",
-  roadmapSrc.indexOf("Data and Software Basics") < roadmapSrc.indexOf("Network Fundamentals")
-  && roadmapSrc.indexOf("Network Fundamentals") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("What is Networking?")
-  && roadmapSrc.includes("Intro to LAN")
-  && roadmapSrc.includes("OSI Model")
-  && roadmapSrc.includes("Packets & Frames")
-  && roadmapSrc.includes("Extending Your Network")
+  psDataSrc.indexOf("Data and Software Basics") < psDataSrc.indexOf("Network Fundamentals")
+  && psDataSrc.indexOf("Network Fundamentals") < psDataSrc.indexOf("How The Web Works")
+  && psDataSrc.includes("What is Networking?")
+  && psDataSrc.includes("Intro to LAN")
+  && psDataSrc.includes("OSI Model")
+  && psDataSrc.includes("Packets & Frames")
+  && psDataSrc.includes("Extending Your Network")
   && roadmapSrc.includes("Complete Network Fundamentals"));
 check("pre security module 6 how the web works in order",
-  roadmapSrc.indexOf("Network Fundamentals") < roadmapSrc.indexOf("How The Web Works")
-  && roadmapSrc.indexOf("How The Web Works") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("DNS in Detail")
-  && roadmapSrc.includes("HTTP in Detail")
-  && roadmapSrc.includes("How Websites Work")
-  && roadmapSrc.includes("Putting It All Together"));
+  psDataSrc.indexOf("Network Fundamentals") < psDataSrc.indexOf("How The Web Works")
+  && psDataSrc.indexOf("How The Web Works") < psDataSrc.indexOf("Attacks and Defenses")
+  && psDataSrc.includes("DNS in Detail")
+  && psDataSrc.includes("HTTP in Detail")
+  && psDataSrc.includes("How Websites Work")
+  && psDataSrc.includes("Putting It All Together"));
 check("pre security module 7 attacks and defenses completes 7 modules",
-  roadmapSrc.indexOf("How The Web Works") < roadmapSrc.indexOf("Attacks and Defenses")
-  && roadmapSrc.indexOf("Attacks and Defenses") < roadmapSrc.indexOf("Cyber Security Foundations")
-  && roadmapSrc.includes("The CIA Triad")
-  && roadmapSrc.includes("Cryptography Concepts")
-  && roadmapSrc.includes("Become a Hacker")
-  && roadmapSrc.includes("Become a Defender")
+  psDataSrc.indexOf("How The Web Works") < psDataSrc.indexOf("Attacks and Defenses")
+  && roadmapSrc.indexOf("Pre Security") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && psDataSrc.includes("The CIA Triad")
+  && psDataSrc.includes("Cryptography Concepts")
+  && psDataSrc.includes("Become a Hacker")
+  && psDataSrc.includes("Become a Defender")
   && ["Introduction to Cyber Security", "Computer Fundamentals", "Operating Systems Basics",
     "Data and Software Basics", "Network Fundamentals", "How The Web Works", "Attacks and Defenses"]
-    .every((t) => roadmapSrc.includes(`title: "${t}"`)));
+    .every((t) => psDataSrc.includes(`title: "${t}"`)));
 check("roadmap has no Branch 1/2 or Coming soon wording",
   !/Branch [12]\b/.test(roadmapSrc) && !roadmapSrc.toLowerCase().includes("coming soon"));
+
+/* Pre Security full advanced content (Amith, 2026-12-31) */
+check("pre security has 37 lessons across 7 modules",
+  PS_TOTAL === 37 && PS_MODULES.length === 7
+  && [3, 6, 6, 6, 6, 5, 5].every((n, i) => PS_LESSONS.filter((l) => l.module === i + 1).length === n));
+check("every pre security lesson has full advanced content",
+  PS_LESSONS.every((l) => l.summary.length > 120 && l.example.length > 40
+    && l.concepts.length >= 4 && l.hardWords.length >= 2 && l.worked.length >= 4
+    && l.handsOn.length >= 3 && l.expected.length > 20
+    && l.checks.length >= 2 && l.checks.every((c) => c.options.length === 4 && c.hint && c.why)));
+check("pre security advanced topics present",
+  ["chmod 750", "4625", "OSI", "DNS", "MX", "HttpOnly", "JOIN", "Base64", "CIA", "salted", "traceroute", "grep"]
+    .every((t) => psDataSrc.includes(t)));
+check("one interview question per pre security module",
+  [1, 2, 3, 4, 5, 6, 7].every((n) => !!PS_INTERVIEW[n]?.q && !!PS_INTERVIEW[n]?.a));
+check("roadmap stage order CS, Pre Security, Foundations, 101, Career Skills, Job Ready",
+  roadmapSrc.indexOf('title="Computer Science Basics"') < roadmapSrc.indexOf('title="Pre Security"')
+  && roadmapSrc.indexOf('title="Pre Security"') < roadmapSrc.indexOf('title="Cyber Security Foundations"')
+  && roadmapSrc.indexOf('title="Cyber Security Foundations"') < roadmapSrc.indexOf('title="Cyber Security 101"')
+  && roadmapSrc.indexOf('title="Cyber Security 101"') < roadmapSrc.indexOf("Cyber Security Career Skills")
+  && roadmapSrc.indexOf("Cyber Security Career Skills") < roadmapSrc.indexOf('title="Advanced + Job Ready"'));
+check("career skills four columns with course links and info cards",
+  ["Security Analyst", "SOC Level 1", "SOC Level 2", "Endpoint Investigations", "Defending Cloud",
+   "Windows Incident Response", "Penetration Tester", "Junior Penetration Tester",
+   "Web Application Pentesting", "Red Teaming", "Security Engineer", "DevSecOps", "Defending AWS",
+   "AI Security", "Agentic AI Security"].every((t) => roadmapSrc.includes(t))
+  && roadmapSrc.includes('col.target === "soc"') && roadmapSrc.includes("onOpenBugBounty"));
+check("pre security UI has locking, progress and quick check",
+  psUiSrc.includes("psUnlocked") && psUiSrc.includes("Pre Security progress")
+  && psUiSrc.includes("Quick check") && psUiSrc.includes("Hands-on")
+  && !/Branch [12]\b/.test(psUiSrc) && !psUiSrc.toLowerCase().includes("coming soon")
+  && !/Branch [12]\b/.test(psDataSrc) && !psDataSrc.toLowerCase().includes("coming soon"));
+
+const regPs = await call("register", { name: "Ps Tester", email: "ps@example.com", password: "password-ps1" });
+const tokenPs = regPs.body.token as string;
+const psFirst = PS_LESSONS[0]!;
+const psSecond = PS_LESSONS[1]!;
+const psLocked = await call("completePreSecurityLesson", {
+  token: tokenPs, lessonId: psSecond.id, answers: psSecond.checks.map((c) => c.correct),
+});
+check("pre security lesson 2 locked before lesson 1", psLocked.status === 400 && /locked/.test(psLocked.body.error ?? ""));
+const psWrong = await call("completePreSecurityLesson", {
+  token: tokenPs, lessonId: psFirst.id,
+  answers: psFirst.checks.map((c) => (c.correct + 1) % c.options.length),
+});
+check("pre security wrong quick-check answers fail, no completion",
+  psWrong.status === 400 && /not passed/.test(psWrong.body.error ?? ""));
+const psRight = await call("completePreSecurityLesson", {
+  token: tokenPs, lessonId: psFirst.id, answers: psFirst.checks.map((c) => c.correct),
+});
+check("pre security correct answers complete with 30 XP",
+  psRight.status === 200 && psRight.body.xpAwarded === 30 && psRight.body.lessonsDone === 1 && psRight.body.lessonsTotal === 37,
+  JSON.stringify(psRight.body));
+const psAgain = await call("completePreSecurityLesson", {
+  token: tokenPs, lessonId: psFirst.id, answers: psFirst.checks.map((c) => c.correct),
+});
+check("pre security XP paid once only", psAgain.status === 200 && psAgain.body.xpAwarded === 0);
+const psNext = await call("completePreSecurityLesson", {
+  token: tokenPs, lessonId: psSecond.id, answers: psSecond.checks.map((c) => c.correct),
+});
+check("pre security next lesson unlocks after previous", psNext.status === 200 && psNext.body.lessonsDone === 2);
+const psState = await call("getState", { token: tokenPs });
+check("getState reports pre security progress",
+  psState.body.branches?.preSecurity?.lessonsDone === 2 && psState.body.branches?.preSecurity?.lessonsTotal === 37,
+  JSON.stringify(psState.body.branches));
+
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
