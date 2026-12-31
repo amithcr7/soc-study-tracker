@@ -689,12 +689,24 @@ export function App() {
      already chose go to the dashboard. Only the initial landing is
      redirected — deep links and later navigation are respected. */
   const careerGateChecked = useRef<string | null>(null);
+  const justAuthedRef = useRef(false);
+  const pendingCareerRef = useRef(false);
   useEffect(() => {
     if (!data || !authToken) return;
-    if (careerGateChecked.current === authToken) return;
+    if (careerGateChecked.current === authToken && !justAuthedRef.current) return;
     careerGateChecked.current = authToken;
+    const justAuthed = justAuthedRef.current;
+    justAuthedRef.current = false;
+    if (pendingCareerRef.current) {
+      pendingCareerRef.current = false;
+      navigate({ tab: "careers", psModule: null, psLessonId: null });
+      return;
+    }
     if (data.user.isMaster || data.chosenCareerPath) return;
-    if (window.location.pathname === "/" || window.location.pathname === "/dashboard") {
+    // Fresh register/login always lands on Career first to choose —
+    // whatever path the login happened from. Saved-session landing
+    // redirects only from the dashboard root, deep links respected.
+    if (justAuthed || window.location.pathname === "/" || window.location.pathname === "/dashboard") {
       navigate({ tab: "careers", psModule: null, psLessonId: null });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1000,11 +1012,18 @@ export function App() {
   const onAuthed = (newToken: string, user: AuthUser, isNew: boolean) => {
     saveToken(newToken);
     resetUserUi();
+    // New login: career-first gate must fire for this login even if a
+    // previous session was checked, and land from a clean root path.
+    justAuthedRef.current = true;
+    pendingCareerRef.current = window.sessionStorage.getItem("csa-pending-tab") === "careers";
+    window.sessionStorage.removeItem("csa-pending-tab");
+    careerGateChecked.current = null;
+    window.history.replaceState(null, "", "/");
     setAuthToken(newToken);
     setAuthView(null);
     setAuthMessage("");
     setNotice(isNew
-      ? `🎉 Welcome, ${user.name}! Your account is ready — Week 1 is open. Complete Lesson 1 to earn your first XP and badge.`
+      ? `🎉 Welcome, ${user.name}! Your account is ready — first choose your career path, then your dashboard opens.`
       : `👋 Welcome back, ${user.name}! Your progress is exactly where you left it.`);
     window.scrollTo({ top: 0 });
   };
@@ -1087,16 +1106,16 @@ export function App() {
 
             <nav aria-label="Top menu" className="ml-2 hidden items-center gap-1 md:flex">
               {([
-                { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
-                { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
-                { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
+                { label: "Dashboard", glyph: "🏠", tab: "branches" as Tab, active: tab === "branches" },
+                { label: "Learn", glyph: "📚", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
+                { label: "Practice", glyph: "🧪", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
+                { label: "Compete", glyph: "🏆", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
               ]).map((item) => (
                 <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
                   aria-current={item.active ? "page" : undefined}
                   onClick={() => goTab(item.tab)}
                   className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${item.active ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}>
-                  {item.label}
+                  <span aria-hidden="true">{item.glyph}</span> {item.label}
                 </button>
               ))}
             </nav>
@@ -1121,6 +1140,10 @@ export function App() {
                   />
                 </label>
               </form>
+              <span aria-label={`${streak} day streak, ${xp.total} XP`} className="hidden shrink-0 items-center gap-2 rounded-full bg-[var(--surface-2)] px-3 py-2 font-mono text-xs font-bold ring-1 ring-[var(--border)] sm:flex">
+                <span aria-hidden="true">🔥 {streak}</span>
+                <span aria-hidden="true" className="text-[var(--amber)]">⭐ {xp.total.toLocaleString()} XP</span>
+              </span>
               <button
                 type="button"
                 aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.isMaster ? ", Master ID" : ""}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
@@ -1147,10 +1170,10 @@ export function App() {
 
           <nav aria-label="Top menu mobile" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
             {([
-              { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
-              { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
-              { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
+              { label: "Dashboard", glyph: "🏠", tab: "branches" as Tab, active: tab === "branches" },
+              { label: "Learn", glyph: "📚", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
+              { label: "Practice", glyph: "🧪", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
+              { label: "Compete", glyph: "🏆", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
             ]).map((item) => (
               <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
                 aria-current={item.active ? "page" : undefined}
@@ -1447,6 +1470,7 @@ export function App() {
             onOpenBadges={() => goTab("badges")}
             chosenCareerTitle={CAREER_PATHS.find((p) => p.id === data.chosenCareerPath)?.title ?? null}
             onOpenCareers={() => goTab("careers")}
+            onNavigate={(t) => goTab(t as Tab)}
           />
         )}
         {data && tab === "bugbounty" && (
@@ -3977,8 +4001,8 @@ function LessonView(props: {
 }
 
 /* ---------- Logged-out page: branches only, content after login ----------
-   Amith's rule (2026-12-31): the login page shows ONLY the two branches
-   (SOC Analyst + Bug Bounty) — no SOC/Bug Bounty course content, lesson
+   Amith's rule (2026-12-31): the login page shows ONLY three course cards
+   (SOC Analyst + Bug Bounty + Career Skills) — no SOC/Bug Bounty course content, lesson
    or week lists. Tapping a branch goes to login/register. Public
    certificate verification (?verify=) still works without login. */
 function LoggedOutShell(props: {
@@ -3998,7 +4022,8 @@ function LoggedOutShell(props: {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
   }, [menuOpen]);
-  const requireLogin = (what: string) => {
+  const requireLogin = (what: string, pendingTab?: string) => {
+    if (pendingTab) window.sessionStorage.setItem("csa-pending-tab", pendingTab);
     setMenuOpen(false);
     setShowVerify(false);
     props.onAuthView("login", `🔒 Login to start learning — ${what} opens after login, so your progress is saved only for you.`);
@@ -4052,6 +4077,8 @@ function LoggedOutShell(props: {
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
                     <button type="button" onClick={() => requireLogin("Bug Bounty")} aria-label="Bug Bounty. Login to open"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Bug Bounty</button>
+                    <button type="button" onClick={() => requireLogin("Career Skills", "careers")} aria-label="Career Skills. Login to open"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">💼 Career Skills</button>
                     <button type="button" onClick={openVerify} aria-label="Verify a certificate"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🏅 Verify certificate</button>
                   </div>
@@ -4092,7 +4119,7 @@ function LoggedOutShell(props: {
               <h1 className="text-3xl font-bold sm:text-5xl">Cyber Sec Academy</h1>
               <p className="mt-2 text-[15px] text-[var(--dim)]">Cyber Security in simple English. Pick your course — content opens after login.</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid items-stretch gap-3 sm:grid-cols-3">
               <button type="button" aria-label="SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst")}
                 className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--accent)]">
                 <span className="text-4xl" aria-hidden="true">🛡️</span>
@@ -4105,6 +4132,13 @@ function LoggedOutShell(props: {
                 <span className="text-4xl" aria-hidden="true">🐞</span>
                 <span className="mt-2 block text-xl font-bold">Bug Bounty</span>
                 <span className="mt-1 block text-sm text-[var(--dim)]">Legal scope-only web security — login to open the course.</span>
+                <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
+              </button>
+              <button type="button" aria-label="Career Skills. Login to start" onClick={() => requireLogin("Career Skills", "careers")}
+                className="logged-out-career-card h-full rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-violet-400">
+                <span className="text-4xl" aria-hidden="true">💼</span>
+                <span className="mt-2 block text-xl font-bold">Career Skills</span>
+                <span className="mt-1 block text-sm text-[var(--dim)]">Choose your career path — login to open all paths.</span>
                 <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
             </div>

@@ -1728,6 +1728,40 @@ check("bound completion: Master unaffected, still master with progress intact",
     && FLAG_TASKS.some((t) => t.id === "flag-wireshark-simulator"));
 }
 
+/* Dashboard hero + fresh-login career-first gate */
+{
+  const { readFileSync } = await import("node:fs");
+  const appSrc = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
+  const bbSrc = readFileSync(new URL("../client/src/bugbounty.tsx", import.meta.url), "utf8");
+  check("hero: original heading, real dynamic counts, no fake stats",
+    bbSrc.includes("hero-training")
+    && bbSrc.includes("Cyber Security Training, step by step")
+    && bbSrc.includes("LESSON_CATALOG.length")
+    && bbSrc.includes("FLAG_TASKS.length")
+    && bbSrc.includes("CAREER_PATHS.length")
+    && !bbSrc.includes("1.5K") && !bbSrc.includes("550+"));
+  check("hero sub-tab bar: light bar, real links only",
+    bbSrc.includes("hero-subtabs") && bbSrc.includes("bg-white")
+    && ["Roadmap", "Paths", "Modules", "Videos", "Learning Map", "Advanced", "Hackathon", "Today"].every((l) => bbSrc.includes(`"${l}"`))
+    && appSrc.includes("onNavigate={(t) => goTab(t as Tab)}"));
+  check("top nav icons + streak/XP chip + avatar/Master ID kept",
+    appSrc.includes('glyph: "🏠"') && appSrc.includes('glyph: "📚"')
+    && appSrc.includes("day streak") && appSrc.includes("MasterBadge"));
+  check("fresh login gate: just-authed always career-first, gate reset on login",
+    appSrc.includes("justAuthedRef.current = true")
+    && appSrc.includes("careerGateChecked.current = null")
+    && appSrc.includes("if (justAuthed || window.location.pathname")
+    && appSrc.includes('window.history.replaceState(null, "", "/")'));
+  check("logged-out page: SOC + Bug Bounty + Career Skills cards, detail after login",
+    appSrc.includes("LoggedOutShell")
+    && appSrc.includes("content opens after login")
+    && appSrc.includes("logged-out-career-card")
+    && appSrc.includes('requireLogin("Career Skills", "careers")')
+    && appSrc.includes("pendingCareerRef")
+    && appSrc.includes("sm:grid-cols-3")
+    && !appSrc.split("function LoggedOutShell")[1]!.includes("hero-training"));
+}
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

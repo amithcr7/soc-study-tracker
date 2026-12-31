@@ -10,6 +10,10 @@ import { FlagForLesson, HintLadder, RoomHeader } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 import { RelatedLessons } from "./related";
 import { DifficultyBadge, DifficultyLegend } from "./difficulty";
+import { LESSON_CATALOG } from "./related-data";
+import { FLAG_TASKS } from "./top5-data";
+import { CAREER_PATHS } from "./career-data";
+import heroSoc from "./assets/hero-soc.webp";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -45,6 +49,7 @@ export function BranchesHome(props: {
   onOpenBadges: () => void;
   chosenCareerTitle?: string | null;
   onOpenCareers?: () => void;
+  onNavigate?: (tab: string) => void;
 }) {
   const socPct = Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100);
   const bbPct = Math.round((props.bugBounty.lessonsDone / Math.max(1, props.bugBounty.lessonsTotal)) * 100);
@@ -79,6 +84,51 @@ export function BranchesHome(props: {
         </p>
       )}
       <h2 className="mt-1 text-2xl font-bold">Welcome back{props.userName ? `, ${props.userName.split(" ")[0]}` : ""} 👋</h2>
+      {/* Hero (original design/text/image): big training heading, real
+          counts from site data, light sub-tab bar with real links. */}
+      <article className="hero-training mt-4 grid min-w-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-[#0d1b33] via-[#10233f] to-[#0a2e2a] text-white ring-1 ring-[var(--border)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+        <div className="min-w-0 p-6 sm:p-8">
+          <h3 className="text-3xl leading-tight font-extrabold sm:text-5xl">Cyber Security Training, step by step</h3>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+            Learn by doing, in simple English — free, interactive and browser-based.
+            Investigate alerts, practise in safe labs, and build real job skills at your pace.
+          </p>
+          <dl className="mt-6 grid max-w-lg grid-cols-3 gap-3">
+            {([
+              [LESSON_CATALOG.length, "Lessons"],
+              [FLAG_TASKS.length, "Flag labs"],
+              [CAREER_PATHS.length, "Career paths"],
+            ] as const).map(([num, label]) => (
+              <div key={label} className="min-w-0">
+                <dd className="text-2xl font-extrabold sm:text-3xl">{num}</dd>
+                <dt className="text-xs font-semibold text-white/75 sm:text-sm">{label}</dt>
+              </div>
+            ))}
+          </dl>
+          <button type="button" onClick={props.onContinue} aria-label={`Continue learning: ${props.continueTitle}`}
+            className="mt-6 min-h-12 w-full rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)] sm:w-auto">
+            ▶ Continue learning
+          </button>
+        </div>
+        <div className="relative min-h-48 min-w-0 lg:min-h-full">
+          <img src={heroSoc} alt="Original illustration of a security analyst watching dashboards beside a glowing shield"
+            className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#10233f] via-transparent to-transparent" aria-hidden="true" />
+        </div>
+      </article>
+      <nav aria-label="Learn sections" className="hero-subtabs mt-0 flex gap-1 overflow-x-auto rounded-b-3xl bg-white px-3 py-2 text-slate-900 shadow-sm">
+        {([
+          ["🗺️", "Roadmap", "roadmap"], ["💼", "Paths", "careers"], ["🧩", "Modules", "map"],
+          ["🎬", "Videos", "videos"], ["🧭", "Learning Map", "map"], ["🚀", "Advanced", "advanced"],
+          ["🏆", "Hackathon", "hackathon"], ["🗓️", "Today", "today"],
+        ] as const).map(([glyph, label, tabKey]) => (
+          <button key={label} type="button" aria-label={`Open ${label}`}
+            onClick={() => props.onNavigate?.(tabKey)}
+            className="min-h-11 shrink-0 rounded-full px-3.5 py-2 text-sm font-bold whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-700">
+            <span aria-hidden="true">{glyph}</span> {label}
+          </button>
+        ))}
+      </nav>
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 gap-4">
           <article className="dashboard-card glow-current rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)] sm:p-6">
