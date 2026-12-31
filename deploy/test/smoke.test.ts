@@ -1677,8 +1677,8 @@ check("bound completion: Master unaffected, still master with progress intact",
     && !roadmapSrc.includes("h-20 w-20")
     && top5Src.includes("auto-rows-fr")
     && top5Src.includes("career-card flex h-full")
-    && top5Src.includes("career-thumb career-canva-icon aspect-square w-28")
-    && top5Src.includes("min-[1700px]:grid-cols-4")
+    && top5Src.includes("career-thumb career-canva-icon aspect-square w-24") && top5Src.includes("border-0 outline-none") && themeSrc.includes("box-shadow: none")
+    && top5Src.includes("xl:grid-cols-4")
     && themeSrc.includes("aspect-ratio: 1 / 1")
     && !themeSrc.includes("min-height: 100%"));
   check("career-first onboarding wired: gate, choose button, dashboard/profile chosen path",
@@ -1688,6 +1688,11 @@ check("bound completion: Master unaffected, still master with progress intact",
     && top5Src.includes("Choose your career path first")
     && top5Src.includes("Choose path")
     && appSrc.includes("sidebar-stats rounded-2xl bg-[var(--surface)] p-3"));
+  check("career page full width: no left sidebar on careers, sidebar kept elsewhere, 4 columns",
+    appSrc.includes("careers-fullwidth max-w-[92rem]")
+    && appSrc.includes('{tab !== "careers" && (')
+    && appSrc.includes('tab === "careers" ? "max-w-none"')
+    && top5Src.includes("sm:grid-cols-2 xl:grid-cols-4"));
 }
 
 /* Burp + Wireshark simulators */

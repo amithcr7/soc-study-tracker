@@ -642,7 +642,7 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
         </p>
       </div>
       <div className="career-grid-bg mt-4" aria-label="Career columns with connecting lines">
-        <div className="grid gap-6 sm:grid-cols-2 min-[1700px]:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {CAREER_COLUMNS.map((col) => { const cs = colStyle[col]!; return (
           <div key={col} className={`career-column ${col === "AI Security" ? "career-ai-beam" : ""}`}
             style={{ ["--col-line" as string]: cs.line }}>
@@ -655,7 +655,7 @@ export function CareersPage(props: { done: Set<string>; onOpen: (pathId: string)
                 return (
                   <div key={p.id}
                     className={`career-card flex h-full min-h-[8.75rem] items-stretch gap-3 overflow-hidden rounded-2xl bg-[var(--surface)]/95 p-2 text-left ring-1 ${props.chosenPathId === p.id ? "ring-2 ring-[var(--accent)]" : "ring-[var(--border)]"}`}>
-                    <span className="career-thumb career-canva-icon aspect-square w-28 shrink-0 self-center sm:w-32" aria-hidden="true"
+                    <span className="career-thumb career-canva-icon aspect-square w-24 shrink-0 self-center border-0 outline-none sm:w-28" aria-hidden="true"
                       style={{ backgroundImage: `url(${careerIconsSheet})`,
                         backgroundPosition: `${(CAREER_PATHS.indexOf(p) % 4) * (100 / 3)}% ${Math.floor(CAREER_PATHS.indexOf(p) / 4) * 25}%` }} />
                     <span className="flex min-w-0 flex-1 flex-col py-1 pr-1">
