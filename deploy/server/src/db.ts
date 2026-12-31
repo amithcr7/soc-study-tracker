@@ -187,6 +187,12 @@ CREATE TABLE IF NOT EXISTS ai_tutor_usage (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, usage_date)
 );
+CREATE TABLE IF NOT EXISTS profile_shares (
+  user_id INTEGER PRIMARY KEY,
+  share_id TEXT NOT NULL UNIQUE,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_email_reset_codes_email ON email_reset_codes (email_hash, created_at);

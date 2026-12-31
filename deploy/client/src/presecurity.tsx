@@ -5,6 +5,7 @@
    (completePreSecurityLesson), XP paid once there. */
 import { useMemo, useState } from "react";
 import { PS_INTERVIEW, PS_LESSONS, PS_MODULES, PS_TOTAL, psUnlocked, type PsLesson } from "./presecurity-data";
+import { FlagForLesson, RoomHeader } from "./top5";
 
 export function PageBreadcrumb(props: {
   trail: { label: string; onClick?: () => void }[];
@@ -31,6 +32,7 @@ export function PageBreadcrumb(props: {
 function LessonView(props: {
   lesson: PsLesson;
   done: boolean;
+  flagsDone?: string[];
   busy: boolean;
   onBack: () => void;
   onOpenPreSecurity: () => void;
@@ -70,6 +72,8 @@ function LessonView(props: {
       </p>
       <h3 className="mt-1 text-2xl font-bold">{lesson.title}</h3>
       {props.done && <p className="mt-1 font-semibold text-[var(--green)]">✅ Lesson complete</p>}
+      <RoomHeader course="presecurity" lessonId={lesson.id} title={lesson.title} done={props.done} />
+      <FlagForLesson lessonId={lesson.id} flagsDone={props.flagsDone ?? []} />
 
       <h4 className="mt-5 font-bold">Explain like I&apos;m new</h4>
       <p className="mt-1 text-sm leading-6">{lesson.summary}</p>
@@ -161,6 +165,7 @@ function LessonView(props: {
 
 type PsPageProps = {
   doneSet: Set<string>;
+  flagsDone?: string[];
   busy: boolean;
   onComplete: (lessonId: string, answers: number[]) => Promise<void>;
   onOpenRoadmap: () => void;
@@ -375,7 +380,7 @@ export function PreSecurityLessonPage(props: PsPageProps & { lessonId: string })
   }
   return (
     <section aria-label={`Pre Security lesson page ${lesson.title}`}>
-      <LessonView
+      <LessonView flagsDone={props.flagsDone}
         key={lesson.id}
         lesson={lesson}
         done={props.doneSet.has(lesson.id)}

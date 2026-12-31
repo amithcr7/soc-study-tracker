@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "./db";
@@ -18,6 +19,10 @@ import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, BB_WEEK_OFFSET, bbEarnedBadgeIds, bb
 import { BB_ADV_LABS, BB_ADV_MODULES } from "../../client/src/bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "../../client/src/bugbounty-advanced-lessons";
 import { PS_LESSONS, PS_LESSON_IDS, PS_TOTAL, psUnlocked } from "../../client/src/presecurity-data";
+import { FLAG_TASKS, HINT2_COST, SIM_ALERTS } from "../../client/src/top5-data";
+import { CS101_LESSONS, CS101_LESSON_IDS, CS101_TOTAL, cs101Unlocked } from "../../client/src/cs101-data";
+import { CAREER_LESSON_MAP, CAREER_PATHS } from "../../client/src/career-data";
+import { FLAG_HASHES, FLAG_HINT2, SIM_ANSWERS } from "./top5-secrets";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -897,7 +902,12 @@ export const Actions = {
         soc: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number() }),
         bugBounty: z.object({ lessonsDone: z.number(), lessonsTotal: z.number(), kcPassed: z.number(), kcTotal: z.number(), labsDone: z.number(), labsTotal: z.number() }),
         preSecurity: z.object({ lessonsDone: z.number(), lessonsTotal: z.number() }),
+        cs101: z.object({ lessonsDone: z.number(), lessonsTotal: z.number() }),
       }),
+      flagsDone: z.array(z.string()),
+      hint2Used: z.array(z.string()),
+      socSimulator: z.object({ bestScore: z.number(), attempts: z.number() }),
+      profileShare: z.object({ enabled: z.boolean(), shareId: z.string().nullable() }),
     }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
@@ -915,6 +925,7 @@ export const Actions = {
       const missionRows = await db.select().from(schema.missionResults).where(eq(schema.missionResults.userId, uid));
       const hackRows = await db.select().from(schema.hackathonResults).where(eq(schema.hackathonResults.userId, uid));
       const proRows = await db.select().from(schema.proHackathonResults).where(eq(schema.proHackathonResults.userId, uid));
+      const shareRows = await db.select().from(schema.profileShares).where(eq(schema.profileShares.userId, uid));
       const seenRows = await db.select().from(schema.bossSeenQuestions).where(eq(schema.bossSeenQuestions.userId, uid)).orderBy(asc(schema.bossSeenQuestions.seenAt));
       return {
         user: publicUser(user),
@@ -953,7 +964,15 @@ export const Actions = {
             lessonsDone: progress.filter((r) => r.done === 1 && PS_LESSON_IDS.has(r.topicId)).length,
             lessonsTotal: PS_TOTAL,
           },
+          cs101: {
+            lessonsDone: progress.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).length,
+            lessonsTotal: CS101_TOTAL,
+          },
         },
+        flagsDone: xpRows.filter((r) => r.kind === "flag").map((r) => r.eventKey.replace(/^flag:/, "")),
+        hint2Used: xpRows.filter((r) => r.kind === "hint").map((r) => r.eventKey.replace(/^hint2:/, "")),
+        socSimulator: (() => { const r = missionRows.find((m) => m.missionId === "soc-simulator"); return { bestScore: r?.bestScore ?? 0, attempts: r?.attempts ?? 0 }; })(),
+        profileShare: { enabled: shareRows[0]?.enabled === 1, shareId: shareRows[0]?.shareId ?? null },
       };
     },
   }),
@@ -1781,6 +1800,224 @@ export const Actions = {
       };
     },
   }),
+
+  submitFlag: defineAction({
+    description: "Checks a CSA{...} flag answer on the server against a stored SHA-256 hash (flag answers never ship in the client bundle). Correct flag pays XP once; wrong flag fails with a hint option.",
+    request: z.object({ token: tokenSchema, taskId: z.string().trim().min(1).max(60), flag: z.string().trim().min(1).max(120) }),
+    response: z.object({ correct: z.boolean(), xpAwarded: z.number(), alreadyDone: z.boolean(), message: z.string() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const task = FLAG_TASKS.find((t) => t.id === args.taskId);
+      const hash = FLAG_HASHES[args.taskId];
+      if (!task || !hash) throw new Error("That flag task does not exist.");
+      const given = createHash("sha256").update(args.flag.trim().toLowerCase()).digest("hex");
+      if (given !== hash) {
+        return { correct: false, xpAwarded: 0, alreadyDone: false, message: "Wrong flag. Check the evidence again — Hint 1 is free below." };
+      }
+      const xpAwarded = await awardXpOnce(db, user.id, `flag:${task.id}`, "flag", task.xp);
+      return { correct: true, xpAwarded, alreadyDone: xpAwarded === 0, message: xpAwarded > 0 ? `Correct flag! +${xpAwarded} XP` : "Correct flag — already counted, XP paid before." };
+    },
+  }),
+
+  useHint: defineAction({
+    description: "Hint ladder: Hint 1 is free (client text). Hint 2 costs 5 XP, deducted server-side once per question, never below zero; Hint 2 text is server-only.",
+    request: z.object({ token: tokenSchema, questionKey: z.string().trim().min(1).max(80), level: z.union([z.literal(1), z.literal(2)]) }),
+    response: z.object({ hint: z.string(), xpCharged: z.number(), xpTotal: z.number(), alreadyPaid: z.boolean() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      if (args.level === 1) {
+        const task = FLAG_TASKS.find((t) => t.id === args.questionKey);
+        const lesson = [...PS_LESSONS, ...CS101_LESSONS].find((l) => l.id === args.questionKey);
+        const hint = task?.hint1 ?? (lesson && "checks" in lesson ? lesson.checks[0]?.hint : lesson?.check.hint) ?? "Read the lesson summary once more, then look at the evidence line by line.";
+        return { hint, xpCharged: 0, xpTotal: await xpTotalOf(db, user.id), alreadyPaid: false };
+      }
+      const eventKey = `hint2:${args.questionKey}`;
+      const existing = await db.select().from(schema.xpEvents)
+        .where(and(eq(schema.xpEvents.userId, user.id), eq(schema.xpEvents.eventKey, eventKey)));
+      const hint2 = FLAG_HINT2[args.questionKey]
+        ?? "Remove the clearly wrong options first. Then match the remaining option to the exact words in the lesson summary — the correct answer repeats the lesson's key term.";
+      if (existing[0]) {
+        return { hint: hint2, xpCharged: 0, xpTotal: await xpTotalOf(db, user.id), alreadyPaid: true };
+      }
+      const total = await xpTotalOf(db, user.id);
+      if (total < HINT2_COST) {
+        throw new Error(`Hint 2 costs ${HINT2_COST} XP and you have ${total} XP. Finish a lesson first, then come back.`);
+      }
+      await db.insert(schema.xpEvents).values({
+        userId: user.id, eventKey, kind: "hint", xp: -HINT2_COST, backfilled: 0, createdAt: new Date(),
+      }).onConflictDoNothing();
+      return { hint: hint2, xpCharged: HINT2_COST, xpTotal: total - HINT2_COST, alreadyPaid: false };
+    },
+  }),
+
+  completeCs101Lesson: defineAction({
+    description: "Grades a Cyber Security 101 lesson check on the server, enforces sequential unlocking across the 14 sections, marks done, pays 30 XP once.",
+    request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(40), answer: z.number().int().min(0).max(10) }),
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const lesson = CS101_LESSONS.find((l) => l.id === args.lessonId);
+      if (!lesson) throw new Error("That Cyber Security 101 lesson does not exist.");
+      const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
+      const done = new Set(rows.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).map((r) => r.topicId));
+      if (!cs101Unlocked(lesson.id, done)) throw new Error("This lesson is locked. Finish the previous Cyber Security 101 lesson first.");
+      if (args.answer !== lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
+      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: lesson.id, done: 1, updatedAt: new Date() })
+        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
+      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${lesson.id}`, "lesson", 30);
+      const after = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
+      return { ok: true as const, xpAwarded, lessonsDone: after.filter((r) => r.done === 1 && CS101_LESSON_IDS.has(r.topicId)).length, lessonsTotal: CS101_TOTAL };
+    },
+  }),
+
+  completeCareerLesson: defineAction({
+    description: "Grades a Career Skills path lesson check on the server, enforces sequential unlocking inside the path, marks done, pays 20 XP once. Certification-prep paths prepare for external exams; this site does not issue those certificates.",
+    request: z.object({ token: tokenSchema, lessonId: z.string().trim().min(1).max(60), answer: z.number().int().min(0).max(10) }),
+    response: z.object({ ok: z.literal(true), xpAwarded: z.number(), lessonsDone: z.number(), lessonsTotal: z.number() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const entry = CAREER_LESSON_MAP.get(args.lessonId);
+      if (!entry) throw new Error("That career lesson does not exist.");
+      const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
+      const done = new Set(rows.filter((r) => r.done === 1).map((r) => r.topicId));
+      const idx = entry.pathLessons.findIndex((l) => l.id === args.lessonId);
+      const prev = entry.pathLessons[idx - 1];
+      if (idx > 0 && prev && !done.has(prev.id) && !done.has(args.lessonId)) {
+        throw new Error("This lesson is locked. Finish the previous lesson in this path first.");
+      }
+      if (args.answer !== entry.lesson.check.correct) throw new Error("Quick check not passed yet. Use a hint, fix the answer, try again.");
+      await db.insert(schema.topicProgress).values({ userId: user.id, topicId: args.lessonId, done: 1, updatedAt: new Date() })
+        .onConflictDoUpdate({ target: [schema.topicProgress.userId, schema.topicProgress.topicId], set: { done: 1, updatedAt: new Date() } });
+      const xpAwarded = await awardXpOnce(db, user.id, `lesson:${args.lessonId}`, "lesson", 20);
+      const after = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, user.id));
+      const doneAfter = new Set(after.filter((r) => r.done === 1).map((r) => r.topicId));
+      return { ok: true as const, xpAwarded, lessonsDone: entry.pathLessons.filter((l) => doneAfter.has(l.id)).length, lessonsTotal: entry.pathLessons.length };
+    },
+  }),
+
+  submitSocShift: defineAction({
+    description: "SOC Simulator: server grades a timed alert-triage shift (verdict + severity + next step per fake alert), keeps best score, pays XP once per IST day scaled by score so it cannot be farmed.",
+    request: z.object({
+      token: tokenSchema,
+      answers: z.array(z.object({ alertId: z.string().trim().min(1).max(30), verdict: z.number().int().min(0).max(1), severity: z.number().int().min(0).max(3), nextStep: z.number().int().min(0).max(3) })).min(1).max(30),
+      timeSeconds: z.number().int().min(0).max(3600),
+    }),
+    response: z.object({
+      score: z.number(), maxScore: z.number(), percent: z.number(), grade: z.string(),
+      bestScore: z.number(), attempts: z.number(), xpAwarded: z.number(),
+      results: z.array(z.object({ alertId: z.string(), verdictOk: z.boolean(), severityOk: z.boolean(), nextStepOk: z.boolean(), points: z.number(), why: z.string() })),
+      report: z.string(),
+    }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      let score = 0;
+      const results = SIM_ALERTS.map((alert) => {
+        const a = args.answers.find((x) => x.alertId === alert.id);
+        const key = SIM_ANSWERS[alert.id];
+        const verdictOk = !!a && !!key && a.verdict === key.verdict;
+        const severityOk = !!a && !!key && Math.abs(a.severity - key.severity) <= 1;
+        const nextStepOk = !!a && !!key && a.nextStep === key.nextStep;
+        const points = (verdictOk ? 5 : 0) + (severityOk ? 2 : 0) + (nextStepOk ? 3 : 0);
+        score += points;
+        return { alertId: alert.id, verdictOk, severityOk, nextStepOk, points, why: key?.why ?? "" };
+      });
+      const maxScore = SIM_ALERTS.length * 10;
+      const percent = Math.round((score / maxScore) * 100);
+      const grade = percent >= 90 ? "Shift Star" : percent >= 75 ? "Strong Analyst" : percent >= 55 ? "Getting Ready" : "Keep Practising";
+      const existingRows = await db.select().from(schema.missionResults)
+        .where(and(eq(schema.missionResults.userId, user.id), eq(schema.missionResults.missionId, "soc-simulator")));
+      const existing = existingRows[0];
+      const bestScore = Math.max(existing?.bestScore ?? 0, percent);
+      const attempts = (existing?.attempts ?? 0) + 1;
+      const now = new Date();
+      await db.insert(schema.missionResults).values({
+        userId: user.id, missionId: "soc-simulator", bestScore, bestGrade: grade, attempts,
+        bestTimeSeconds: existing?.bestTimeSeconds == null ? args.timeSeconds : Math.min(existing.bestTimeSeconds, args.timeSeconds),
+        completedAt: existing?.completedAt ?? now, updatedAt: now,
+      }).onConflictDoUpdate({
+        target: [schema.missionResults.userId, schema.missionResults.missionId],
+        set: { bestScore, bestGrade: grade, attempts, updatedAt: now },
+      });
+      const xpAwarded = await awardXpOnce(db, user.id, `soc-sim:${istToday()}`, "soc-simulator", Math.max(10, Math.round(percent / 2)));
+      const verdictHits = results.filter((r) => r.verdictOk).length;
+      const report = percent >= 75
+        ? `Strong shift. You called ${verdictHits}/${SIM_ALERTS.length} verdicts right. Next: try SOC Level 2 career lessons and harder triage.`
+        : percent >= 55
+          ? `Good start. You called ${verdictHits}/${SIM_ALERTS.length} verdicts right. Read each 'why' line, then run the shift again tomorrow for XP.`
+          : `Keep practising. You called ${verdictHits}/${SIM_ALERTS.length} verdicts right. Revise Pre Security Attacks & Defenses, then try again.`;
+      return { score, maxScore, percent, grade, bestScore, attempts, xpAwarded, results, report };
+    },
+  }),
+
+  setProfileSharing: defineAction({
+    description: "Owner control for the public learner profile: enable/disable the share link, optionally regenerate it. Public page shows paths, badges, certificates and streak — never the email.",
+    request: z.object({ token: tokenSchema, enabled: z.boolean(), regenerate: z.boolean().default(false) }),
+    response: z.object({ enabled: z.boolean(), shareId: z.string() }),
+    async handler(db: Db, args) {
+      const { user } = await requireUser(db, args.token);
+      const rows = await db.select().from(schema.profileShares).where(eq(schema.profileShares.userId, user.id));
+      const shareId = !rows[0] || args.regenerate ? randomBytes(9).toString("base64url") : rows[0].shareId;
+      await db.insert(schema.profileShares).values({ userId: user.id, shareId, enabled: args.enabled ? 1 : 0, updatedAt: new Date() })
+        .onConflictDoUpdate({ target: schema.profileShares.userId, set: { shareId, enabled: args.enabled ? 1 : 0, updatedAt: new Date() } });
+      return { enabled: args.enabled, shareId };
+    },
+  }),
+
+  getPublicProfile: defineAction({
+    description: "Public learner profile by share link (opt-in only). Returns name, Master ID flag, level/XP, streak, path progress, badges and certificates. Never returns email or account data.",
+    request: z.object({ shareId: z.string().trim().min(6).max(60) }),
+    response: z.object({
+      name: z.string(), isMaster: z.boolean(), avatarId: z.string(),
+      level: z.number(), levelTitle: z.string(), xpTotal: z.number(), streakDays: z.number(),
+      paths: z.array(z.object({ label: z.string(), done: z.number(), total: z.number(), percent: z.number() })),
+      badges: z.array(z.string()), certificates: z.array(z.string()), flagsDone: z.number(),
+      socSimulatorBest: z.number(),
+    }),
+    async handler(db: Db, args) {
+      const shareRows = await db.select().from(schema.profileShares)
+        .where(and(eq(schema.profileShares.shareId, args.shareId), eq(schema.profileShares.enabled, 1)));
+      const share = shareRows[0];
+      if (!share) throw new Error("This profile link is off or does not exist.");
+      const userRows = await db.select().from(schema.users).where(eq(schema.users.id, share.userId));
+      const owner = userRows[0];
+      if (!owner) throw new Error("This profile link is off or does not exist.");
+      const progress = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, owner.id));
+      const done = new Set(progress.filter((r) => r.done === 1).map((r) => r.topicId));
+      const xp = await xpTotalOf(db, owner.id);
+      const lvl = levelOf(xp);
+      const sessions = await db.select().from(schema.studySessions).where(eq(schema.studySessions.userId, owner.id));
+      const days = new Set(sessions.map((s) => s.date));
+      let streak = 0;
+      const cursor = new Date(`${istToday()}T00:00:00Z`);
+      if (!days.has(istToday())) cursor.setUTCDate(cursor.getUTCDate() - 1);
+      while (days.has(cursor.toISOString().slice(0, 10))) { streak += 1; cursor.setUTCDate(cursor.getUTCDate() - 1); }
+      const badgeRows = await db.select().from(schema.earnedBadges).where(eq(schema.earnedBadges.userId, owner.id));
+      const certs = (await certDefsFor(db, owner.id)).filter((c) => c.eligible).map((c) => c.title);
+      const xpRows = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, owner.id));
+      const missionRows = await db.select().from(schema.missionResults)
+        .where(and(eq(schema.missionResults.userId, owner.id), eq(schema.missionResults.missionId, "soc-simulator")));
+      const pathOf = (label: string, ids: string[]) => {
+        const d = ids.filter((id) => done.has(id)).length;
+        return { label, done: d, total: ids.length, percent: ids.length ? Math.round((d / ids.length) * 100) : 0 };
+      };
+      return {
+        name: owner.name, isMaster: isMasterEmail(owner.email), avatarId: owner.avatarId,
+        level: lvl.level, levelTitle: lvl.title, xpTotal: xp, streakDays: streak,
+        paths: [
+          pathOf("SOC Analyst", ALL_TOPICS.map((t) => t.id)),
+          pathOf("Bug Bounty", [...BB_ALL_LESSONS.map((l) => l.id), ...BB_ADV_TOPIC_NUM.keys()]),
+          pathOf("Pre Security", PS_LESSONS.map((l) => l.id)),
+          pathOf("Cyber Security 101", CS101_LESSONS.map((l) => l.id)),
+          ...CAREER_PATHS.map((cp) => pathOf(cp.title, cp.sections.flatMap((sec) => sec.lessons.map((l) => l.id)))),
+        ],
+        badges: badgeRows.map((b) => b.badgeId),
+        certificates: certs,
+        flagsDone: xpRows.filter((r) => r.kind === "flag").length,
+        socSimulatorBest: missionRows[0]?.bestScore ?? 0,
+      };
+    },
+  }),
+
     askTutor: defineAction({
     description: "AI Tutor chatbot: answers SOC/cyber doubts in very simple English. Uses Google Gemini when GEMINI_API_KEY is set on the server; otherwise (or if the API fails) answers from a built-in offline knowledge base. Login required, max 30 questions per user per day (IST), question max 500 characters. Questions/answers are not stored.",
     request: z.object({

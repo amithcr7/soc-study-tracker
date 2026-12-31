@@ -53,7 +53,8 @@ import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
-import { CareerSkillsPage, CyberRoadmap, StagePage, type StageId } from "./roadmap";
+import { CyberRoadmap, StagePage, type StageId } from "./roadmap";
+import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePage, RoomHeader, ShareProfileCard, SocSimulatorPage } from "./top5";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
@@ -79,7 +80,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Home", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🏠" },
@@ -88,7 +89,9 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "Cyber Security Learning Roadmap — basics to job ready", glyph: "🗺️" },
   { key: "presecurity", label: "Pre Security", desc: "7 modules, 37 advanced lessons in simple English", glyph: "🌐" },
-  { key: "careers", label: "Career Skills", desc: "Security Analyst, Penetration Tester, Engineer, AI Security", glyph: "💼" },
+  { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
+  { key: "cs101", label: "Cyber Security 101", desc: "14 sections, 42 lessons, advanced in simple English", glyph: "🧭" },
+  { key: "simulator", label: "SOC Simulator", desc: "Timed alert triage shift with score report", glyph: "🛡️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
@@ -108,14 +111,14 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
    "give seperate pages for everything"). */
 const TAB_HASH: Record<Tab, string> = {
   branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
-  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", stage: "#/stage",
+  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", learner: "#/learner", stage: "#/stage",
   today: "#/today", practice: "#/practice", terminal: "#/terminal",
   missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
   badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
   leaderboard: "#/leaderboard", challenge: "#/daily", core: "#/core",
   history: "#/history", profile: "#/profile",
 };
-type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null };
+type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null; careerPathId?: string | null; shareId?: string | null };
 function parseRoute(hash: string): Route | null {
   const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
   if (!clean) return null;
@@ -131,6 +134,12 @@ function parseRoute(hash: string): Route | null {
     }
     return { tab: "presecurity", psModule: null, psLessonId: null };
   }
+  if ((parts[0] === "careers" || parts[0] === "career-skills") && parts[1]) {
+    return { tab: "careerpath", psModule: null, psLessonId: null, careerPathId: parts[1] };
+  }
+  if (parts[0] === "learner" && parts[1]) {
+    return { tab: "learner", psModule: null, psLessonId: null, shareId: parts[1] };
+  }
   if (parts[0] === "stage" && parts[1]) {
     const ids = ["cs-basics", "foundations", "cyber-101", "security-engineer", "ai-security"];
     return ids.includes(parts[1])
@@ -144,6 +153,8 @@ function routeHash(route: Route): string {
   if (route.tab === "presecurity" && route.psLessonId) return `#/pre-security/lesson/${route.psLessonId}`;
   if (route.tab === "presecurity" && route.psModule) return `#/pre-security/module/${route.psModule}`;
   if (route.tab === "stage" && route.stageId) return `#/stage/${route.stageId}`;
+  if (route.tab === "careerpath" && route.careerPathId) return `#/careers/${route.careerPathId}`;
+  if (route.tab === "learner" && route.shareId) return `#/learner/${route.shareId}`;
   return TAB_HASH[route.tab];
 }
 
@@ -311,6 +322,8 @@ export function App() {
   const [psModule, setPsModule] = useState<number | null>(null);
   const [psLessonId, setPsLessonId] = useState<string | null>(null);
   const [stageId, setStageId] = useState<StageId | null>(null);
+  const [careerPathId, setCareerPathId] = useState<string | null>(null);
+  const [shareId, setShareId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -383,6 +396,8 @@ export function App() {
     setPsModule(route.psModule);
     setPsLessonId(route.psLessonId);
     setStageId(route.stageId ?? null);
+    setCareerPathId(route.careerPathId ?? null);
+    setShareId(route.shareId ?? null);
     if (route.tab === "course") {
       setLessonId(null);
       setBossWeek(null);
@@ -406,6 +421,11 @@ export function App() {
       const route = parseRoute(window.location.hash);
       if (!route) return;
       if (!authToken) {
+        if (route.tab === "learner") {
+          setTab("learner");
+          setShareId(route.shareId ?? null);
+          return;
+        }
         if (route.tab !== "branches" && route.tab !== "verify") {
           setAuthView("login");
           setAuthMessage("Login to open this page. Course content opens after login, so your progress is saved only for you.");
@@ -416,6 +436,10 @@ export function App() {
       setPsModule(route.psModule);
       setPsLessonId(route.psLessonId);
       setStageId(route.stageId ?? null);
+      setCareerPathId(route.careerPathId ?? null);
+      setShareId(route.shareId ?? null);
+    setCareerPathId(route.careerPathId ?? null);
+    setShareId(route.shareId ?? null);
       setMenuOpen(false);
       window.scrollTo({ top: 0 });
     };
@@ -964,9 +988,9 @@ export function App() {
             <nav aria-label="Top menu" className="ml-2 hidden items-center gap-1 md:flex">
               {([
                 { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "stage"].includes(tab) },
+                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
                 { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
-                { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge"].includes(tab) },
+                { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
               ]).map((item) => (
                 <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
                   aria-current={item.active ? "page" : undefined}
@@ -1024,9 +1048,9 @@ export function App() {
           <nav aria-label="Top menu mobile" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
             {([
               { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "stage"].includes(tab) },
+              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
               { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
-              { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge"].includes(tab) },
+              { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
             ]).map((item) => (
               <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
                 aria-current={item.active ? "page" : undefined}
@@ -1327,6 +1351,7 @@ export function App() {
           <h2 className="mt-1 text-2xl font-bold sm:text-3xl">🐞 Bug Bounty</h2>
           <BugBountyTab
             doneSet={bbDoneSet}
+            flagsDone={data.flagsDone}
             bossByWeek={bbBossByWeek}
             bossSeenByWeek={bossSeenByWeek}
             labDoneIds={bbLabDoneIds}
@@ -1379,6 +1404,7 @@ export function App() {
           <CourseTab
             pace={data.user.pace}
             doneSet={doneSet}
+            flagsDone={data.flagsDone}
             bossPassedWeeks={bossPassedWeeks}
             bossByWeek={bossByWeek}
             bossSeenByWeek={bossSeenByWeek}
@@ -1413,6 +1439,7 @@ export function App() {
           <PreSecurityLessonPage
             lessonId={psLessonId}
             doneSet={doneSet}
+            flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
               await completePreSecurity.mutateAsync({ lessonId, answers });
@@ -1427,6 +1454,7 @@ export function App() {
           <PreSecurityModulePage
             moduleNum={psModule}
             doneSet={doneSet}
+            flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
               await completePreSecurity.mutateAsync({ lessonId, answers });
@@ -1440,6 +1468,7 @@ export function App() {
         {data && tab === "presecurity" && psLessonId === null && psModule === null && (
           <PreSecurityPage
             doneSet={doneSet}
+            flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
               await completePreSecurity.mutateAsync({ lessonId, answers });
@@ -1451,15 +1480,21 @@ export function App() {
           />
         )}
         {data && tab === "careers" && (
-          <CareerSkillsPage
-            onOpenSoc={() => goTab("course")}
-            onOpenBugBounty={() => goTab("bugbounty")}
-            onOpenRoadmap={() => goTab("roadmap")}
-            onOpenStage={openStage}
-          />
+          <CareersPage done={doneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
         )}
+        {data && tab === "careerpath" && careerPathId && (
+          <CareerPathPage pathId={careerPathId} done={doneSet} onBack={() => goTab("careers")} />
+        )}
+        {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} />}
+        {data && tab === "simulator" && (
+          <SocSimulatorPage bestScore={data.socSimulator.bestScore} attempts={data.socSimulator.attempts} />
+        )}
+        {tab === "learner" && shareId && <PublicProfilePage shareId={shareId} />}
 
-        {data && tab === "stage" && stageId !== null && (
+        {data && tab === "stage" && stageId === "cyber-101" && (
+          <Cs101Page done={doneSet} flagsDone={data.flagsDone} />
+        )}
+        {data && tab === "stage" && stageId !== null && stageId !== "cyber-101" && (
           <StagePage
             stageId={stageId}
             onOpenRoadmap={() => goTab("roadmap")}
@@ -1803,6 +1838,7 @@ export function App() {
             onNotice={setNotice}
             onPaceChange={invalidate}
           />
+          <ShareProfileCard enabled={data.profileShare.enabled} shareId={data.profileShare.shareId} isMaster={data.user.isMaster} />
           </>
         )}
 
@@ -1866,7 +1902,7 @@ export function App() {
               )}
             </div>
             {[
-              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "careers"] as Tab[] },
+              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "cs101", "careers", "simulator"] as Tab[] },
               { title: "Study", keys: ["today", "practice", "terminal", "missions", "hackathon", "videos", "challenge", "core"] as Tab[] },
               { title: "Progress", keys: ["badges", "certificates", "verify", "leaderboard", "history"] as Tab[] },
             ].map((group) => (
@@ -2710,6 +2746,7 @@ function SocOverview(props: {
 function CourseTab(props: {
   pace: StudyPace;
   doneSet: Set<string>;
+  flagsDone: string[];
   bossPassedWeeks: Set<number>;
   bossByWeek: Map<number, { bestScore: number; attempts: number; passedAt: string | null }>;
   bossSeenByWeek: Map<number, Map<string, string>>;
@@ -2781,6 +2818,7 @@ function CourseTab(props: {
       <LessonView
         key={selected.id}
         topic={selected}
+        flagsDone={props.flagsDone}
         done={doneSet.has(selected.id)}
         doneSet={doneSet}
         bossPassedWeeks={props.bossPassedWeeks}
@@ -3459,6 +3497,7 @@ function LabSteps(props: { guide: SimpleGuide; goal: string; topicTitle: string 
 
 function LessonView(props: {
   topic: Topic;
+  flagsDone: string[];
   done: boolean;
   doneSet: Set<string>;
   bossPassedWeeks: Set<number>;
@@ -3515,6 +3554,9 @@ function LessonView(props: {
             90m learn · 90m lab · 30m revise
           </span>
         </p>
+
+        <RoomHeader course="soc" lessonId={topic.id} title={topic.title} done={props.done} levelHint={level} />
+        <FlagForLesson lessonId={topic.id} flagsDone={props.flagsDone} />
 
         {guide && (
           <div className="mt-5 rounded-2xl bg-[var(--surface-2)] px-4 py-4">

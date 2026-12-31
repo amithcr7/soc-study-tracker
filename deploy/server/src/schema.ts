@@ -209,3 +209,12 @@ export const aiTutorUsage = pgTable("ai_tutor_usage", {
   count: integer("count").notNull().default(0),
   updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [primaryKey({ columns: [t.userId, t.usageDate] })]);
+
+/* Public learner profile share link (opt-in): random share_id, enabled
+   flag. The public page never shows the email. */
+export const profileShares = pgTable("profile_shares", {
+  userId: integer("user_id").primaryKey(),
+  shareId: text("share_id").notNull().unique(),
+  enabled: integer("enabled").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().$defaultFn(() => new Date()),
+});

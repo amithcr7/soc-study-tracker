@@ -6,6 +6,7 @@ import {
 } from "./bugbounty-data";
 import { BB_ADV_DAILY_SHAPE, BB_ADV_MODULES, type BbAdvModule } from "./bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "./bugbounty-advanced-lessons";
+import { FlagForLesson, HintLadder, RoomHeader } from "./top5";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -137,6 +138,7 @@ type BbView = { kind: "home" } | { kind: "lesson"; lesson: BbLesson } | { kind: 
 
 export function BugBountyTab(props: {
   doneSet: Set<string>;
+  flagsDone?: string[];
   bossByWeek: Map<number, BbBossRow>;
   bossSeenByWeek: Map<number, Map<string, string>>;
   labDoneIds: Set<string>;
@@ -159,7 +161,7 @@ export function BugBountyTab(props: {
     && bbWeekUnlockedClient(BB_WEEKS.find((w) => w.lessons.some((x) => x.id === l.id)) as BbWeek, props.doneSet, kcPassed));
 
   if (view.kind === "lesson") {
-    return <BbLessonView lesson={view.lesson} done={props.doneSet.has(view.lesson.id)}
+    return <BbLessonView lesson={view.lesson} done={props.doneSet.has(view.lesson.id)} flagsDone={props.flagsDone ?? []}
       onBack={() => setView({ kind: "home" })}
       onToggle={(done) => props.onToggleDone(view.lesson.id, done)} />;
   }
@@ -169,7 +171,7 @@ export function BugBountyTab(props: {
   }
   if (view.kind === "adv") {
     const m = view.module;
-    return <BbAdvModuleView module={m} lessonDone={props.doneSet.has(m.lesson.id)} extraDone={props.doneSet}
+    return <BbAdvModuleView module={m} lessonDone={props.doneSet.has(m.lesson.id)} extraDone={props.doneSet} flagsDone={props.flagsDone ?? []}
       onToggleExtra={(id, done) => props.onToggleDone(id, done)}
       labDone={props.labDoneIds.has(m.lab.id)}
       onBack={() => setView({ kind: "home" })}
@@ -330,13 +332,15 @@ export function BugBountyTab(props: {
   );
 }
 
-function BbLessonView(props: { lesson: BbLesson; done: boolean; onBack: () => void; onToggle: (done: boolean) => void }) {
+function BbLessonView(props: { lesson: BbLesson; done: boolean; flagsDone: string[]; onBack: () => void; onToggle: (done: boolean) => void }) {
   const l = props.lesson;
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <section className="mt-6 rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
       <button type="button" onClick={props.onBack} aria-label="Back to Bug Bounty branch" className="text-sm font-semibold text-[var(--accent)]">← Bug Bounty branch</button>
       <h2 className="mt-2 text-2xl font-bold">{l.title}</h2>
+      <RoomHeader course="bugbounty" lessonId={l.id} title={l.title} done={props.done} />
+      <FlagForLesson lessonId={l.id} flagsDone={props.flagsDone} />
       <h3 className="mt-4 font-bold">Explain like I&apos;m new</h3>
       <p className="mt-1 leading-relaxed">{l.simple}</p>
       <h3 className="mt-4 font-bold">Real-life example</h3>
@@ -359,6 +363,7 @@ function BbLessonView(props: { lesson: BbLesson; done: boolean; onBack: () => vo
         ))}
       </div>
       {picked !== null && <p className="mt-2 text-sm" role="status">{picked === l.check.answer ? "🎉 Correct! " : "Not quite. "}{l.check.why}</p>}
+      <HintLadder questionKey={l.id} />
       <button type="button" onClick={() => props.onToggle(!props.done)}
         aria-label={props.done ? `Mark lesson not done: ${l.title}` : `Mark lesson done: ${l.title}`}
         className="mt-5 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
@@ -541,7 +546,7 @@ function BbKcView(props: {
 }
 
 function BbAdvModuleView(props: {
-  module: BbAdvModule; lessonDone: boolean; labDone: boolean;
+  module: BbAdvModule; lessonDone: boolean; labDone: boolean; flagsDone: string[];
   extraDone: Set<string>; onToggleExtra: (id: string, done: boolean) => void;
   onBack: () => void; onToggleLesson: (done: boolean) => void;
   onOpenLab: () => void; onSaveNote: (text: string) => Promise<void>;
@@ -570,6 +575,8 @@ function BbAdvModuleView(props: {
       <h2 className="mt-1 text-2xl font-bold">{m.glyph} {m.title}</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">{m.focus}</p>
       <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm">🗓️ {BB_ADV_DAILY_SHAPE} Fake targets and legal labs only.</p>
+      <RoomHeader course="bugbounty" lessonId={l.id} title={m.title} done={props.lessonDone} levelHint="advanced" />
+      <FlagForLesson lessonId={l.id} flagsDone={props.flagsDone} />
       <h3 className="mt-4 font-bold">Explain like I'm new (advanced topic, simple words)</h3>
       <p className="mt-1 leading-relaxed">{l.simple}</p>
       <h3 className="mt-4 font-bold">Real-life example</h3>
