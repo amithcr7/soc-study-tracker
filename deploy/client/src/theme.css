@@ -38,8 +38,9 @@
   --text: #E6EDF7;
   --dim: #95A3BC;
   --border: #243049;
-  --accent: #22D3EE;
-  --on-accent: #06222B;
+  --accent: #34D399;
+  --accent-2: #22D3EE;
+  --on-accent: #052E1B;
   --amber: #FBBF24;
   --green: #34D399;
   --red: #F87171;
@@ -59,12 +60,13 @@ body {
     linear-gradient(rgba(36, 48, 73, 0.35) 1px, transparent 1px),
     linear-gradient(90deg, rgba(36, 48, 73, 0.35) 1px, transparent 1px);
   background-size: 32px 32px;
-  /* Room so the floating AI Tutor button never covers content */
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  /* No body bottom padding: the footer carries its own clearance
+     padding so the AI Tutor button never covers footer links and no
+     empty grid strip shows below the footer. */
 }
 /* Soft cyan glow: current lesson / main button only */
 .glow-current {
-  box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(34, 211, 238, 0.35);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(52, 211, 153, 0.35);
 }
 
 @layer base {

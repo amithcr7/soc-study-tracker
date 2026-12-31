@@ -784,8 +784,8 @@ check("logged-out page has no course content lists or preview",
   && !loggedOutSrc.includes("ALL_TOPICS")
   && !loggedOutSrc.includes("Boss quiz"));
 check("logged-out branch taps go to login, not content",
-  loggedOutSrc.includes('requireLogin("SOC Analyst branch")')
-  && loggedOutSrc.includes('requireLogin("Bug Bounty branch")')
+  loggedOutSrc.includes('requireLogin("SOC Analyst")')
+  && loggedOutSrc.includes('requireLogin("Bug Bounty")')
   && loggedOutSrc.includes('props.onAuthView("login"'));
 check("public certificate verify still works logged out",
   loggedOutSrc.includes("VerifyCertificate") && loggedOutSrc.includes('get("verify")'));
@@ -803,7 +803,7 @@ check("no Coming soon branch cards in UI",
   !appSrc.includes("coming soon") && !bbSrc.includes("Coming soon")
   && !bbSrc.includes("Branch 3") && !bbSrc.includes("Branch 4"));
 check("branches home shows SOC Analyst + Bug Bounty unnumbered",
-  bbSrc.includes(">SOC Analyst</h3>") && bbSrc.includes(">Bug Bounty</h3>"));
+  bbSrc.includes('name: "SOC Analyst"') && bbSrc.includes('name: "Bug Bounty"'));
 
 /* Cyber Security Learning Roadmap (Amith, 2026-12-31): vertical path
    page after login only; logged-out page stays branches-only. */
@@ -1019,12 +1019,37 @@ check("soc command center theme colors and fonts",
   && themeSrc.includes("#F87171") && themeSrc.includes("Inter")
   && themeSrc.includes("JetBrains Mono") && themeSrc.includes("background-size: 32px 32px")
   && themeSrc.includes("glow-current"));
-check("single progress chip and tutor safe spacing",
-  appSrc.includes("Progress: Level") && tutorSrc.includes("safe-area-inset-bottom")
-  && themeSrc.includes("padding-bottom: calc(5.5rem"));
+check("stats once on dashboard, tutor safe spacing",
+  !appSrc.includes("Progress: Level") && tutorSrc.includes("safe-area-inset-bottom")
+  && appSrc.includes("pb-[calc(6.5rem+env(safe-area-inset-bottom))]")
+  && !themeSrc.includes("padding-bottom: calc(5.5rem"));
 check("roadmap nodes completed current locked states",
   roadmapSrc.includes("data-node-state") && roadmapSrc.includes('"completed"')
   && roadmapSrc.includes('"current"') && roadmapSrc.includes('"locked"'));
+
+check("footer compact: grouped links, no Branches word, no email, one tutor",
+  appSrc.includes('title: "Courses"') && appSrc.includes('title: "Study"')
+  && appSrc.includes('title: "Progress"')
+  && appSrc.includes('label: "Home"')
+  && !appSrc.includes('label: "Branches"')
+  && !appSrc.includes("Cyber Security branches")
+  && !appSrc.includes("({data.user.email}) — your progress")
+  && appSrc.includes("your progress is yours only")
+  && (appSrc.match(/<AiTutor/g) ?? []).length === 1
+  && appSrc.includes("Footer: go to my profile")
+  && appSrc.includes("Footer: logout"));
+
+check("redesign: top menu Dashboard Learn Practice Compete",
+  appSrc.includes('label: "Dashboard"') && appSrc.includes('label: "Learn"')
+  && appSrc.includes('label: "Practice"') && appSrc.includes('label: "Compete"')
+  && appSrc.includes('aria-label="Top menu"'));
+check("redesign: dashboard continue card, path cards, stats panel once",
+  bbSrc.includes("Continue learning") && bbSrc.includes("Learning paths")
+  && bbSrc.includes("Beginner → Advanced") && bbSrc.includes("Intermediate → Expert")
+  && bbSrc.includes("Your progress") && bbSrc.includes("lessons ·")
+  && appSrc.includes('tab !== "branches"'));
+check("redesign: green main accent",
+  themeSrc.includes("--accent: #34D399"));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

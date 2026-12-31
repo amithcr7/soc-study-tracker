@@ -33,7 +33,6 @@ import {
   BossStatusCard,
   DailyQuestCard,
   LevelUpPopup,
-  StreakFlame,
   UnlockPopup,
   XpBar,
   XpFloaters,
@@ -83,7 +82,7 @@ type State = ApiResponse<typeof api, "getState">;
 type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
-  { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
+  { key: "branches", label: "Home", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🏠" },
   { key: "course", label: "SOC Analyst", desc: "All 99 lessons, week by week", glyph: "🛡️" },
   { key: "bugbounty", label: "Bug Bounty", desc: "70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
@@ -955,13 +954,28 @@ export function App() {
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
             <button
               type="button"
-              aria-label="Cyber Sec Academy — go to branches home"
+              aria-label="Cyber Sec Academy — go to home"
               onClick={() => goTab("branches")}
               className="flex min-w-0 items-center gap-2.5 text-left"
             >
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" nameClassName="text-[14px] min-[430px]:text-[17px]" subtitleClassName="hidden min-[430px]:block" />
             </button>
 
+            <nav aria-label="Top menu" className="ml-2 hidden items-center gap-1 md:flex">
+              {([
+                { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
+                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "stage"].includes(tab) },
+                { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
+                { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge"].includes(tab) },
+              ]).map((item) => (
+                <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
+                  aria-current={item.active ? "page" : undefined}
+                  onClick={() => goTab(item.tab)}
+                  className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${item.active ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}>
+                  {item.label}
+                </button>
+              ))}
+            </nav>
 
             <div className="ml-auto flex items-center gap-2">
               <form
@@ -983,18 +997,6 @@ export function App() {
                   />
                 </label>
               </form>
-              <button
-                type="button"
-                aria-label={`Progress: Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP, ${earnedBadgeCount} of ${totalBadgeCount} badges, ${streak} day streak, course ${roadmapPct} percent done. Open badges and XP page`}
-                onClick={() => goTab("badges")}
-                className="glow-current min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-[var(--amber)] sm:text-sm"
-              >
-                <span aria-hidden="true">{xp.current.glyph} </span>
-                Lv {xp.current.level}
-                <span className="font-mono text-[var(--amber)]"> ⭐{xp.total.toLocaleString()} XP</span>
-                <span className="hidden font-mono sm:inline"> · 🏅{earnedBadgeCount}/{totalBadgeCount}</span>
-                <span className="hidden md:inline"> · <StreakFlame streak={streak} /> {streak}d · {roadmapPct}%</span>
-              </button>
               <button
                 type="button"
                 aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.isMaster ? ", Master ID" : ""}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
@@ -1019,6 +1021,21 @@ export function App() {
             </div>
           </div>
 
+          <nav aria-label="Top menu mobile" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
+            {([
+              { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
+              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "stage"].includes(tab) },
+              { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
+              { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge"].includes(tab) },
+            ]).map((item) => (
+              <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
+                aria-current={item.active ? "page" : undefined}
+                onClick={() => goTab(item.tab)}
+                className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${item.active ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-2)] text-[var(--dim)]"}`}>
+                {item.label}
+              </button>
+            ))}
+          </nav>
           {/* Hamburger menu — slide-in panel on every screen size */}
           {menuOpen && (
             <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Main menu">
@@ -1060,7 +1077,7 @@ export function App() {
                   </p>
                 </div>
                 <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
-                  <p className="font-bold">🌿 Cyber Security branches</p>
+                  <p className="font-bold">🛡️ Cyber Security courses</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => goTab("course")} aria-label="Open SOC Analyst"
                       className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
@@ -1130,6 +1147,7 @@ export function App() {
       <div className="mx-auto w-full max-w-7xl px-4 lg:flex lg:items-start lg:gap-8">
         {/* Desktop sidebar — course modules, Udemy style */}
         <aside className="sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-80 shrink-0 overflow-y-auto px-2 pt-8 pb-10 lg:block">
+          {tab !== "branches" && (
           <div className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
             <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
               {new Date().toLocaleDateString(undefined, {
@@ -1161,6 +1179,7 @@ export function App() {
               Today&apos;s plan
             </button>
           </div>
+          )}
 
           <div className="mt-6 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: SOC Analyst"
@@ -1289,9 +1308,14 @@ export function App() {
           <BranchesHome
             soc={data.branches.soc}
             bugBounty={data.branches.bugBounty}
+            userName={data.user.name}
+            continueTitle={nextTopic ? `SOC Analyst · Week ${nextWeek?.week ?? ""} — ${nextTopic.title}` : "SOC Analyst — all lessons complete 🎉"}
+            onContinue={() => { if (nextTopic) openLesson(nextTopic.id); else goTab("course"); }}
+            stats={{ streak, level: xp.current.level, levelTitle: xp.current.title, xpTotal: xp.total, badges: earnedBadgeCount, badgesTotal: totalBadgeCount }}
             onOpenSoc={() => goTab("course")}
             onOpenBugBounty={() => goTab("bugbounty")}
             onOpenRoadmap={() => goTab("roadmap")}
+            onOpenBadges={() => goTab("badges")}
           />
         )}
         {data && tab === "bugbounty" && (
@@ -1827,38 +1851,58 @@ export function App() {
       )}
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
-          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
-          <p className="mt-2 text-sm text-[var(--dim)]">
-            SOC: {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · Bug Bounty: 70 lessons · 8 weeks + advanced · daily
-            quests · XP levels · Foundation → Core → Advanced · study 1, 2 or 3+ hours a day — your choice
-          </p>
-          <p className="mt-1 text-sm text-[var(--dim)]">
-            🌿 Cyber Security: 🛡️ SOC Analyst (99 lessons) · 🐞 Bug Bounty (70 lessons + labs)
-          </p>
-          <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-            {NAV.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-label={`Footer: go to ${item.label}`}
-                aria-current={tab === item.key ? "page" : undefined}
-                onClick={() => goTab(item.key)}
-                className={`py-1 text-sm font-semibold ${
-                  tab === item.key ? "text-[var(--accent)]" : "text-[var(--dim)]"
-                }`}
-              >
-                {item.label}
-              </button>
+        <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div>
+              <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
+              <p className="mt-2 max-w-sm text-sm text-[var(--dim)]">
+                Cyber Security in simple English — SOC Analyst ({ALL_TOPICS.length} lessons) and Bug Bounty (70 lessons + labs).
+              </p>
+              {data && (
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--dim)]">
+                  <span>Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> — your progress is yours only.</span>
+                  <MasterBadge show={data.user.isMaster} />
+                </p>
+              )}
+            </div>
+            {[
+              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "careers"] as Tab[] },
+              { title: "Study", keys: ["today", "practice", "terminal", "missions", "hackathon", "videos", "challenge", "core"] as Tab[] },
+              { title: "Progress", keys: ["badges", "certificates", "verify", "leaderboard", "history"] as Tab[] },
+            ].map((group) => (
+              <nav key={group.title} aria-label={`Footer ${group.title} menu`}>
+                <p className="font-mono text-xs font-semibold tracking-widest text-[var(--dim)] uppercase">{group.title}</p>
+                <ul className="mt-2 space-y-1">
+                  {NAV.filter((item) => group.keys.includes(item.key)).map((item) => (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        aria-label={`Footer: go to ${item.label}`}
+                        aria-current={tab === item.key ? "page" : undefined}
+                        onClick={() => goTab(item.key)}
+                        className={`py-0.5 text-sm font-medium ${tab === item.key ? "text-[var(--accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                  {group.title === "Progress" && (
+                    <>
+                      <li>
+                        <button type="button" aria-label="Footer: go to my profile" onClick={() => goTab("profile")}
+                          className={`py-0.5 text-sm font-medium ${tab === "profile" ? "text-[var(--accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}>Profile</button>
+                      </li>
+                      <li>
+                        <button type="button" aria-label="Footer: logout" onClick={doLogout}
+                          className="py-0.5 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)]">Logout</button>
+                      </li>
+                    </>
+                  )}
+                </ul>
+              </nav>
             ))}
-            <button type="button" aria-label="Footer: go to my profile" onClick={() => goTab("profile")}
-              className={`py-1 text-sm font-semibold ${tab === "profile" ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>Profile</button>
-            <button type="button" aria-label="Footer: logout" onClick={doLogout}
-              className="py-1 text-sm font-semibold text-[var(--dim)]">Logout</button>
-          </nav>
-          {data && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--dim)]"><span>Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> ({data.user.email}) — your progress is yours only.</span><MasterBadge show={data.user.isMaster} /></p>}
-          <AiTutor token={token} userName={data?.user.name} />
-    </div>
+          </div>
+        </div>
       </footer>
       <AiTutor token={token} userName={data?.user.name} />
     </div>
@@ -3764,7 +3808,7 @@ function LoggedOutShell(props: {
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
         <div className="pt-safe">
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
-            <button type="button" aria-label="Cyber Sec Academy — branches home"
+            <button type="button" aria-label="Cyber Sec Academy — home"
               onClick={goHome} className="flex min-w-0 items-center gap-2.5 text-left">
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
             </button>
@@ -3797,9 +3841,9 @@ function LoggedOutShell(props: {
                     🔒 Course content opens after login, so your progress is saved only for you.
                   </p>
                   <div className="mt-3 grid gap-2">
-                    <button type="button" onClick={() => requireLogin("SOC Analyst branch")} aria-label="SOC Analyst. Login to open"
+                    <button type="button" onClick={() => requireLogin("SOC Analyst")} aria-label="SOC Analyst. Login to open"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
-                    <button type="button" onClick={() => requireLogin("Bug Bounty branch")} aria-label="Bug Bounty. Login to open"
+                    <button type="button" onClick={() => requireLogin("Bug Bounty")} aria-label="Bug Bounty. Login to open"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Bug Bounty</button>
                     <button type="button" onClick={openVerify} aria-label="Verify a certificate"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🏅 Verify certificate</button>
@@ -3839,17 +3883,17 @@ function LoggedOutShell(props: {
             {showVerify && <div id="verify-certificate"><VerifyCertificate initialId={verifyId} /></div>}
             <div className="text-center">
               <h1 className="text-3xl font-bold sm:text-5xl">Cyber Sec Academy</h1>
-              <p className="mt-2 text-[15px] text-[var(--dim)]">Cyber Security in simple English. Pick your branch — content opens after login.</p>
+              <p className="mt-2 text-[15px] text-[var(--dim)]">Cyber Security in simple English. Pick your course — content opens after login.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" aria-label="SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst branch")}
+              <button type="button" aria-label="SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst")}
                 className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--accent)]">
                 <span className="text-4xl" aria-hidden="true">🛡️</span>
                 <span className="mt-2 block text-xl font-bold">SOC Analyst</span>
                 <span className="mt-1 block text-sm text-[var(--dim)]">Blue Team defence — login to open the course.</span>
                 <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
-              <button type="button" aria-label="Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty branch")}
+              <button type="button" aria-label="Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty")}
                 className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--green)]">
                 <span className="text-4xl" aria-hidden="true">🐞</span>
                 <span className="mt-2 block text-xl font-bold">Bug Bounty</span>
@@ -3868,8 +3912,8 @@ function LoggedOutShell(props: {
       </main>
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
-          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
+        <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
             <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>

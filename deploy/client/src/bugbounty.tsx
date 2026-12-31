@@ -24,51 +24,109 @@ function ProgressBar({ pct }: { pct: number }) {
   );
 }
 
-/** Home screen: branches first. SOC Analyst (all existing content) and
-    Bug Bounty (same structure), each with its own progress. */
+/** Dashboard: Continue learning card, learning path cards, and a
+    right-side stats panel shown only once. Original design. */
 export function BranchesHome(props: {
   soc: { lessonsDone: number; lessonsTotal: number; kcPassed: number; kcTotal: number };
   bugBounty: { lessonsDone: number; lessonsTotal: number; kcPassed: number; kcTotal: number; labsDone: number; labsTotal: number };
+  userName?: string;
+  continueTitle: string;
+  onContinue: () => void;
+  stats: { streak: number; level: number; levelTitle: string; xpTotal: number; badges: number; badgesTotal: number };
   onOpenSoc: () => void;
   onOpenBugBounty: () => void;
   onOpenRoadmap: () => void;
+  onOpenBadges: () => void;
 }) {
   const socPct = Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100);
   const bbPct = Math.round((props.bugBounty.lessonsDone / Math.max(1, props.bugBounty.lessonsTotal)) * 100);
+  const paths = [
+    {
+      icon: "🛡️", name: "SOC Analyst", difficulty: "Beginner → Advanced",
+      desc: "Blue Team defence — logs, SIEM, phishing, incident response.",
+      done: props.soc.lessonsDone, total: props.soc.lessonsTotal, pct: socPct,
+      meta: `Knowledge Checks ${props.soc.kcPassed}/${props.soc.kcTotal} passed`,
+      onOpen: props.onOpenSoc, cta: props.soc.lessonsDone > 0 ? "Continue path →" : "Start path →",
+    },
+    {
+      icon: "🐞", name: "Bug Bounty", difficulty: "Intermediate → Expert",
+      desc: "Legal, scope-only web security — 40 core + 30 Advanced Real-Time lessons and simulator labs.",
+      done: props.bugBounty.lessonsDone, total: props.bugBounty.lessonsTotal, pct: bbPct,
+      meta: `Knowledge Checks ${props.bugBounty.kcPassed}/${props.bugBounty.kcTotal} passed · labs ${props.bugBounty.labsDone}/${props.bugBounty.labsTotal}`,
+      onOpen: props.onOpenBugBounty, cta: props.bugBounty.lessonsDone > 0 ? "Continue path →" : "Start path →",
+    },
+  ];
   return (
     <section className="mt-6">
-      <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Cyber Sec Academy · Cyber Security branches</p>
-      <h2 className="mt-1 text-2xl font-bold">Choose your branch 🌿</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">Two full courses. Each branch has its own lessons, labs, Knowledge Checks, badges and certificates. Your XP is shared.</p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)]">
-          <p className="text-4xl" aria-hidden="true">🛡️</p>
-          <h3 className="mt-2 text-xl font-bold">SOC Analyst</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">Blue Team defence. All {props.soc.lessonsTotal} lessons, 14 weeks, terminals, missions, hackathons — everything SOC.</p>
-          <ProgressBar pct={socPct} />
-          <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{props.soc.lessonsDone}/{props.soc.lessonsTotal} lessons · Knowledge Checks {props.soc.kcPassed}/{props.soc.kcTotal} passed · {socPct}%</p>
-          <button type="button" onClick={props.onOpenSoc} aria-label="Open SOC Analyst branch"
-            className="mt-4 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
-            {props.soc.lessonsDone > 0 ? "Continue SOC Analyst →" : "Start SOC Analyst →"}
+      <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Dashboard</p>
+      <h2 className="mt-1 text-2xl font-bold">Welcome back{props.userName ? `, ${props.userName.split(" ")[0]}` : ""} 👋</h2>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)] sm:p-6">
+            <p className="font-mono text-xs tracking-widest text-[var(--accent)] uppercase">Continue learning</p>
+            <h3 className="mt-2 text-xl font-bold sm:text-2xl">{props.continueTitle}</h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">Pick up right where you left off — simple English, hands-on steps, quick check.</p>
+            <button type="button" onClick={props.onContinue} aria-label={`Continue learning: ${props.continueTitle}`}
+              className="glow-current mt-4 min-h-12 w-full rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)] sm:w-auto">
+              ▶ Continue learning
+            </button>
+          </article>
+
+          <button type="button" onClick={props.onOpenRoadmap} aria-label="Open the Cyber Security Learning Roadmap"
+            className="mt-4 min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left ring-1 ring-[var(--border)]">
+            <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
+            <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
           </button>
-        </article>
-        <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--green)]">
-          <p className="text-4xl" aria-hidden="true">🐞</p>
-          <h3 className="mt-2 text-xl font-bold">Bug Bounty</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">Legal, scope-only web security. {props.bugBounty.lessonsTotal} lessons (40 core + 30 Advanced Real-Time), 8 weeks + 6 advanced modules, {props.bugBounty.labsTotal} simulator labs, daily 45 minutes. Apprentice → Practitioner → Expert.</p>
-          <ProgressBar pct={bbPct} />
-          <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{props.bugBounty.lessonsDone}/{props.bugBounty.lessonsTotal} lessons · Knowledge Checks {props.bugBounty.kcPassed}/{props.bugBounty.kcTotal} passed · labs {props.bugBounty.labsDone}/{props.bugBounty.labsTotal} · {bbPct}%</p>
-          <button type="button" onClick={props.onOpenBugBounty} aria-label="Open Bug Bounty branch"
-            className="mt-4 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-semibold text-black">
-            {props.bugBounty.lessonsDone > 0 ? "Continue Bug Bounty →" : "Start Bug Bounty →"}
+
+          <h3 className="mt-6 text-lg font-bold">Learning paths</h3>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {paths.map((path) => (
+              <article key={path.name} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-4xl" aria-hidden="true">{path.icon}</p>
+                  <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs font-semibold text-[var(--dim)]">{path.difficulty}</span>
+                </div>
+                <h4 className="mt-2 text-xl font-bold">{path.name}</h4>
+                <p className="mt-1 text-sm text-[var(--dim)]">{path.desc}</p>
+                <p className="mt-3 font-mono text-xs text-[var(--dim)]">{path.total} lessons · {path.done} done · {path.pct}%</p>
+                <ProgressBar pct={path.pct} />
+                <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{path.meta}</p>
+                <button type="button" onClick={path.onOpen} aria-label={`Open ${path.name} learning path`}
+                  className="mt-4 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
+                  {path.cta}
+                </button>
+              </article>
+            ))}
+          </div>
+
+        </div>
+
+        <aside aria-label="Your progress" className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+          <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Your progress</p>
+          <dl className="mt-3 space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[var(--dim)]">🔥 Streak</dt>
+              <dd className="font-mono font-bold">{props.stats.streak} day{props.stats.streak === 1 ? "" : "s"}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[var(--dim)]">⭐ Level</dt>
+              <dd className="font-mono font-bold">Lv {props.stats.level} · {props.stats.levelTitle}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[var(--dim)]">✨ XP</dt>
+              <dd className="font-mono font-bold text-[var(--amber)]">{props.stats.xpTotal.toLocaleString()} XP</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[var(--dim)]">🏅 Badges</dt>
+              <dd className="font-mono font-bold">{props.stats.badges}/{props.stats.badgesTotal}</dd>
+            </div>
+          </dl>
+          <button type="button" onClick={props.onOpenBadges} aria-label="Open badges and XP page"
+            className="mt-4 min-h-11 w-full rounded-full py-2.5 font-semibold ring-1 ring-[var(--border)]">
+            View badges →
           </button>
-        </article>
+        </aside>
       </div>
-      <button type="button" onClick={props.onOpenRoadmap} aria-label="Open the Cyber Security Learning Roadmap"
-        className="mt-4 min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left ring-1 ring-[var(--border)]">
-        <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
-        <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
-      </button>
     </section>
   );
 }
@@ -213,7 +271,7 @@ export function BugBountyTab(props: {
                             onChange={(e) => props.onToggleDone(l.id, e.target.checked)}
                             className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" />
                           <span>
-                            <span className={done ? "text-[var(--dim)] line-through" : "font-medium"}>{l.title}</span>
+                            <span className={done ? "text-[var(--dim)] line-through" : "font-medium"}>{done ? <span aria-hidden="true" className="font-bold text-[var(--green)] no-underline">✓ </span> : null}{l.title}</span>
                             <span className="block text-sm text-[var(--dim)]">{l.simple}</span>
                           </span>
                         </label>
