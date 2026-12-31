@@ -1105,9 +1105,11 @@ check("roadmap nodes completed current locked states",
   roadmapSrc.includes("data-node-state") && roadmapSrc.includes('"completed"')
   && roadmapSrc.includes('"current"') && roadmapSrc.includes('"locked"'));
 
-check("footer compact: grouped links, no Branches word, no email, one tutor",
-  appSrc.includes('title: "Courses"') && appSrc.includes('title: "Study"')
+check("footer small: one compact bar, essential inline links, no Branches word, no email, one tutor",
+  (appSrc.match(/footer-compact/g) ?? []).length === 2
+  && appSrc.includes('title: "Courses"') && appSrc.includes('title: "Study"')
   && appSrc.includes('title: "Progress"')
+  && !appSrc.includes("lg:grid-cols-[1.4fr_1fr_1fr_1fr]")
   && appSrc.includes('label: "Home"')
   && !appSrc.includes('label: "Branches"')
   && !appSrc.includes("Cyber Security branches")

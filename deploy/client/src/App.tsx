@@ -2016,58 +2016,40 @@ export function App() {
         )}
       </main>
 
-      <footer className={`mt-4 w-full min-w-0 rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] ${tab === "careers" || tab === "branches" ? "" : "lg:col-start-2"}`}>
-        <div className="w-full px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-            <div>
-              <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
-              <p className="mt-2 max-w-sm text-sm text-[var(--dim)]">
-                Cyber Security in simple English — SOC Analyst ({ALL_TOPICS.length} lessons) and Bug Bounty (70 lessons + labs).
-              </p>
-              {data && (
-                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--dim)]">
-                  <span>Logged in as <span className="font-semibold text-[var(--text)]">{data.user.name}</span> — your progress is yours only.</span>
-                  <MasterBadge show={data.user.isMaster} />
-                </p>
-              )}
-            </div>
-            {[
-              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "map", "presecurity", "cs101", "careers", "simulator", "advanced"] as Tab[] },
-              { title: "Study", keys: ["today", "practice", "terminal", "missions", "hackathon", "videos", "challenge", "core"] as Tab[] },
-              { title: "Progress", keys: ["badges", "certificates", "verify", "leaderboard", "history"] as Tab[] },
-            ].map((group) => (
-              <nav key={group.title} aria-label={`Footer ${group.title} menu`}>
-                <p className="font-mono text-xs font-semibold tracking-widest text-[var(--dim)] uppercase">{group.title}</p>
-                <ul className="mt-2 space-y-1">
-                  {NAV.filter((item) => group.keys.includes(item.key)).map((item) => (
-                    <li key={item.key}>
-                      <button
-                        type="button"
-                        aria-label={`Footer: go to ${item.label}`}
-                        aria-current={tab === item.key ? "page" : undefined}
-                        onClick={() => goTab(item.key)}
-                        className={`py-0.5 text-sm font-medium ${tab === item.key ? "text-[var(--accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}
-                      >
-                        {item.label}
-                      </button>
-                    </li>
-                  ))}
-                  {group.title === "Progress" && (
-                    <>
-                      <li>
-                        <button type="button" aria-label="Footer: go to my profile" onClick={() => goTab("profile")}
-                          className={`py-0.5 text-sm font-medium ${tab === "profile" ? "text-[var(--accent)]" : "text-[var(--dim)] hover:text-[var(--text)]"}`}>Profile</button>
-                      </li>
-                      <li>
-                        <button type="button" aria-label="Footer: logout" onClick={doLogout}
-                          className="py-0.5 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)]">Logout</button>
-                      </li>
-                    </>
-                  )}
-                </ul>
-              </nav>
-            ))}
-          </div>
+      <footer className={`footer-compact mt-4 w-full min-w-0 border-t border-[var(--border)] bg-[var(--surface)] ${tab === "careers" || tab === "branches" ? "" : "lg:col-start-2"}`}>
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-[var(--dim)]">
+          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-6 w-6" nameClassName="text-[13px]" />
+          {data && (
+            <span className="flex flex-wrap items-center gap-x-1.5">
+              <span className="font-semibold text-[var(--text)]">{data.user.name}</span>
+              <MasterBadge show={data.user.isMaster} />
+              <span>— your progress is yours only</span>
+            </span>
+          )}
+          <nav aria-label="Footer menu" className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+            {([
+              { title: "Courses", keys: ["branches", "roadmap", "careers"] as Tab[] },
+              { title: "Study", keys: ["today", "practice", "hackathon"] as Tab[] },
+              { title: "Progress", keys: ["badges", "certificates", "leaderboard"] as Tab[] },
+            ]).flatMap((group) =>
+              NAV.filter((item) => group.keys.includes(item.key)).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-label={`Footer: go to ${item.label}`}
+                  aria-current={tab === item.key ? "page" : undefined}
+                  onClick={() => goTab(item.key)}
+                  className={`py-0.5 font-medium ${tab === item.key ? "text-[var(--accent)]" : "hover:text-[var(--text)]"}`}
+                >
+                  {item.label}
+                </button>
+              )),
+            )}
+            <button type="button" aria-label="Footer: go to my profile" onClick={() => goTab("profile")}
+              className={`py-0.5 font-medium ${tab === "profile" ? "text-[var(--accent)]" : "hover:text-[var(--text)]"}`}>Profile</button>
+            <button type="button" aria-label="Footer: logout" onClick={doLogout}
+              className="py-0.5 font-medium hover:text-[var(--text)]">Logout</button>
+          </nav>
         </div>
       </footer>
       </div>
@@ -4150,14 +4132,14 @@ function LoggedOutShell(props: {
         )}
       </main>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
-          <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-            <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
-            <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>
-            <button type="button" aria-label="Footer: forgot password" onClick={() => props.onAuthView("forgot")} className="py-1 text-sm font-semibold text-[var(--dim)]">Forgot password?</button>
-            <button type="button" aria-label="Footer: verify certificate" onClick={openVerify} className="py-1 text-sm font-semibold text-[var(--dim)]">Verify certificate</button>
+      <footer className="footer-compact border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs">
+          <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-6 w-6" nameClassName="text-[13px]" />
+          <nav aria-label="Footer menu" className="flex flex-wrap gap-x-3.5 gap-y-1">
+            <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-0.5 font-medium text-[var(--dim)]">Login</button>
+            <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-0.5 font-medium text-[var(--dim)]">Register</button>
+            <button type="button" aria-label="Footer: forgot password" onClick={() => props.onAuthView("forgot")} className="py-0.5 font-medium text-[var(--dim)]">Forgot password?</button>
+            <button type="button" aria-label="Footer: verify certificate" onClick={openVerify} className="py-0.5 font-medium text-[var(--dim)]">Verify certificate</button>
           </nav>
         </div>
       </footer>
