@@ -1361,6 +1361,14 @@ export function App() {
             onOpenBugBounty={() => goTab("bugbounty")}
             onOpenHackathon={() => goTab("hackathon")}
             onOpenCertificates={() => goTab("certificates")}
+            badgesEarned={earnedBadgeCount}
+            badgesTotal={totalBadgeCount}
+            upNextLabel={nextTopic
+              ? `SOC Analyst · Week ${nextWeek?.week ?? ""}: ${nextTopic.title}`
+              : data.branches.bugBounty.lessonsDone < data.branches.bugBounty.lessonsTotal
+                ? "Bug Bounty · your next lesson"
+                : "Hackathon · timed challenge"}
+            onOpenBadges={() => goTab("badges")}
             onResume={() => goTab(
               data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal
                 ? "course"

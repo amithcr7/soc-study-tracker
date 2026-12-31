@@ -833,6 +833,58 @@ check("intro module nodes are nested under Pre Security",
   && roadmapSrc.includes("Defensive Security Intro")
   && roadmapSrc.includes("Offensive Security Intro")
   && roadmapSrc.includes("Careers in Cyber"));
+check("pre security module 2 + achievement/up-next cards",
+  roadmapSrc.indexOf("Introduction to Cyber Security") < roadmapSrc.indexOf("Computer Fundamentals")
+  && roadmapSrc.indexOf("Computer Fundamentals") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("Inside a Computer System")
+  && roadmapSrc.includes("Client-Server Basics")
+  && roadmapSrc.includes("Virtualisation Basics")
+  && roadmapSrc.includes("Cloud Computing Fundamentals")
+  && roadmapSrc.includes("Next Achievement")
+  && roadmapSrc.includes("Up Next")
+  && loggedInSrc.includes("upNextLabel"));
+check("pre security module 3 operating systems in order",
+  roadmapSrc.indexOf("Computer Fundamentals") < roadmapSrc.indexOf("Operating Systems Basics")
+  && roadmapSrc.indexOf("Operating Systems Basics") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("PRE_SECURITY_MODULES")
+  && roadmapSrc.includes("Windows Basics")
+  && roadmapSrc.includes("Linux CLI Basics")
+  && roadmapSrc.includes("Windows CLI Basics")
+  && roadmapSrc.includes("Operating System Security"));
+check("pre security module 4 data and software in order",
+  roadmapSrc.indexOf("Operating Systems Basics") < roadmapSrc.indexOf("Data and Software Basics")
+  && roadmapSrc.indexOf("Data and Software Basics") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("Data Representation")
+  && roadmapSrc.includes("Data Encoding")
+  && roadmapSrc.includes("Python: Simple Demo")
+  && roadmapSrc.includes("JavaScript: Simple Demo")
+  && roadmapSrc.includes("Database SQL Basics"));
+check("pre security module 5 network fundamentals in order",
+  roadmapSrc.indexOf("Data and Software Basics") < roadmapSrc.indexOf("Network Fundamentals")
+  && roadmapSrc.indexOf("Network Fundamentals") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("What is Networking?")
+  && roadmapSrc.includes("Intro to LAN")
+  && roadmapSrc.includes("OSI Model")
+  && roadmapSrc.includes("Packets & Frames")
+  && roadmapSrc.includes("Extending Your Network")
+  && roadmapSrc.includes("Complete Network Fundamentals"));
+check("pre security module 6 how the web works in order",
+  roadmapSrc.indexOf("Network Fundamentals") < roadmapSrc.indexOf("How The Web Works")
+  && roadmapSrc.indexOf("How The Web Works") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("DNS in Detail")
+  && roadmapSrc.includes("HTTP in Detail")
+  && roadmapSrc.includes("How Websites Work")
+  && roadmapSrc.includes("Putting It All Together"));
+check("pre security module 7 attacks and defenses completes 7 modules",
+  roadmapSrc.indexOf("How The Web Works") < roadmapSrc.indexOf("Attacks and Defenses")
+  && roadmapSrc.indexOf("Attacks and Defenses") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("The CIA Triad")
+  && roadmapSrc.includes("Cryptography Concepts")
+  && roadmapSrc.includes("Become a Hacker")
+  && roadmapSrc.includes("Become a Defender")
+  && ["Introduction to Cyber Security", "Computer Fundamentals", "Operating Systems Basics",
+    "Data and Software Basics", "Network Fundamentals", "How The Web Works", "Attacks and Defenses"]
+    .every((t) => roadmapSrc.includes(`title: "${t}"`)));
 check("roadmap has no Branch 1/2 or Coming soon wording",
   !/Branch [12]\b/.test(roadmapSrc) && !roadmapSrc.toLowerCase().includes("coming soon"));
 

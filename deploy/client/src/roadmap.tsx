@@ -27,7 +27,7 @@ function StageCard(props: {
   actionLabel: string;
   onAction: () => void;
   highlight?: boolean;
-  module?: { title: string; nodes: { glyph: string; label: string; desc: string }[] };
+  modules?: { title: string; nodes: { glyph: string; label: string; desc: string }[] }[];
 }) {
   return (
     <article
@@ -48,15 +48,15 @@ function StageCard(props: {
           </li>
         ))}
       </ul>
-      {props.module && (
-        <div className="mx-auto mt-4 max-w-md rounded-2xl bg-[var(--surface-2)] p-4">
+      {props.modules?.map((mod, mi) => (
+        <div key={mod.title} className="mx-auto mt-4 max-w-md rounded-2xl bg-[var(--surface-2)] p-4">
           <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
-            Module · {props.module.title}
+            Module {mi + 1} · {mod.title}
           </p>
           <ol className="mt-3 grid gap-2 text-left">
-            {props.module.nodes.map((node, i) => (
+            {mod.nodes.map((node, i) => (
               <li key={node.label} className="relative flex items-center gap-3 rounded-xl bg-[var(--surface)] px-3 py-2.5 ring-1 ring-[var(--border)]">
-                {i < (props.module?.nodes.length ?? 0) - 1 && (
+                {i < mod.nodes.length - 1 && (
                   <span aria-hidden="true" className="absolute top-full left-7 h-2 border-l-2 border-dashed border-[var(--border)]" />
                 )}
                 <span aria-hidden="true" className="grid h-9 w-9 shrink-0 rotate-45 place-items-center rounded-lg bg-[var(--surface-2)] ring-1 ring-[var(--accent)]">
@@ -70,7 +70,7 @@ function StageCard(props: {
             ))}
           </ol>
         </div>
-      )}
+      ))}
       <button
         type="button"
         onClick={props.onAction}
@@ -132,6 +132,83 @@ function CourseCard(props: {
   );
 }
 
+/* Pre Security modules — add new modules to this list, in order. */
+const PRE_SECURITY_MODULES = [
+
+  {
+    title: "Introduction to Cyber Security",
+    nodes: [
+      { glyph: "🛡️", label: "Defensive Security Intro", desc: "How defenders watch, detect and stop attacks." },
+      { glyph: "⚔️", label: "Offensive Security Intro", desc: "How attackers think — learned legally, in labs only." },
+      { glyph: "💼", label: "Careers in Cyber", desc: "SOC, bug bounty and other roles. Pick your direction." },
+    ],
+  },
+  {
+    title: "Computer Fundamentals",
+    nodes: [
+      { glyph: "🖥️", label: "Inside a Computer System", desc: "CPU, RAM, storage — what each part does." },
+      { glyph: "💻", label: "Computer Types", desc: "Desktop, laptop, server, phone — how they differ." },
+      { glyph: "🔁", label: "Client-Server Basics", desc: "Your browser asks, the server answers." },
+      { glyph: "🧊", label: "Virtualisation Basics", desc: "One computer running many virtual computers." },
+      { glyph: "☁️", label: "Cloud Computing Fundamentals", desc: "Computers and storage over the internet." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision of the full module." },
+    ],
+  },
+  {
+    title: "Operating Systems Basics",
+    nodes: [
+      { glyph: "🪟", label: "Operating Systems Introduction", desc: "What an OS does between you and the hardware." },
+      { glyph: "🖱️", label: "Windows Basics", desc: "Desktop, settings, users and files in Windows." },
+      { glyph: "🐧", label: "Linux CLI Basics", desc: "Terminal commands: ls, cd, cat and friends." },
+      { glyph: "⌨️", label: "Windows CLI Basics", desc: "Command Prompt and PowerShell first steps." },
+      { glyph: "🔒", label: "Operating System Security", desc: "Updates, permissions and user accounts." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision of the full module." },
+    ],
+  },
+  {
+    title: "Data and Software Basics",
+    nodes: [
+      { glyph: "🔢", label: "Data Representation", desc: "How computers store numbers, text and images." },
+      { glyph: "🔤", label: "Data Encoding", desc: "Base64 and hex — data in another form, not secret." },
+      { glyph: "🐍", label: "Python: Simple Demo", desc: "Your first small Python program, step by step." },
+      { glyph: "🟨", label: "JavaScript: Simple Demo", desc: "How web pages become interactive." },
+      { glyph: "🗄️", label: "Database SQL Basics", desc: "Tables, rows and simple SELECT queries." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision of the full module." },
+    ],
+  },
+  {
+    title: "Network Fundamentals",
+    nodes: [
+      { glyph: "🌐", label: "What is Networking?", desc: "Computers talking to each other — the basic idea." },
+      { glyph: "🏠", label: "Intro to LAN", desc: "Your home and office network, switch and router." },
+      { glyph: "🧅", label: "OSI Model", desc: "7 layers, one simple story from cable to app." },
+      { glyph: "📦", label: "Packets & Frames", desc: "Data travels in small pieces with addresses." },
+      { glyph: "📡", label: "Extending Your Network", desc: "Wi-Fi, repeaters and connecting two networks." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision of the full module." },
+    ],
+  },
+  {
+    title: "How The Web Works",
+    nodes: [
+      { glyph: "📖", label: "DNS in Detail", desc: "Name to IP address — the internet phone book." },
+      { glyph: "✉️", label: "HTTP in Detail", desc: "Request and response, methods and status codes." },
+      { glyph: "🌍", label: "How Websites Work", desc: "HTML, CSS, JavaScript and the server behind." },
+      { glyph: "🧩", label: "Putting It All Together", desc: "One click, full journey: DNS to page on screen." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision of the full module." },
+    ],
+  },
+  {
+    title: "Attacks and Defenses",
+    nodes: [
+      { glyph: "🔺", label: "The CIA Triad", desc: "Confidentiality, integrity, availability — security goals." },
+      { glyph: "🔐", label: "Cryptography Concepts", desc: "Encryption and hashing in simple words." },
+      { glyph: "⚔️", label: "Become a Hacker", desc: "Attacker mindset, practised legally in labs." },
+      { glyph: "🛡️", label: "Become a Defender", desc: "Defender mindset: watch, detect, respond." },
+      { glyph: "📝", label: "Recap", desc: "Quick revision — Pre Security complete." },
+    ],
+  },
+];
+
 const MAP_NODES = [
   { glyph: "💻", label: "Computer Basics" },
   { glyph: "🌐", label: "Pre Security" },
@@ -149,6 +226,10 @@ export function CyberRoadmap(props: {
   onOpenHackathon: () => void;
   onOpenCertificates: () => void;
   onResume: () => void;
+  badgesEarned: number;
+  badgesTotal: number;
+  upNextLabel: string;
+  onOpenBadges: () => void;
 }) {
   const totalDone = props.soc.lessonsDone + props.bugBounty.lessonsDone;
   const totalLessons = props.soc.lessonsTotal + props.bugBounty.lessonsTotal;
@@ -195,7 +276,36 @@ export function CyberRoadmap(props: {
           <p className="mt-1.5 text-center text-xs text-[var(--dim)]">{resumeLabel.replace("Resume learning — ", "Next: ")}</p>
         </article>
 
-        <div className="relative overflow-hidden rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]" aria-label="Roadmap map">
+        <div className="grid content-start gap-4">
+          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+            <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">Next Achievement</p>
+            <div className="mt-2 flex items-center gap-3">
+              <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-2xl ring-2 ring-[var(--amber)]">🏅</span>
+              <div>
+                <p className="font-bold">{props.badgesEarned}/{props.badgesTotal} badges earned</p>
+                <p className="text-sm text-[var(--dim)]">Complete Network Fundamentals in Pre Security to earn its badge — then finish your next week and pass its Knowledge Check for more.</p>
+              </div>
+            </div>
+            <button type="button" onClick={props.onOpenBadges} aria-label="See all badges"
+              className="mt-3 min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+              See all badges →
+            </button>
+          </article>
+          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+            <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">Up Next</p>
+            <p className="mt-2 font-bold">{props.upNextLabel}</p>
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+              <div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: `${overallPct}%` }} />
+            </div>
+            <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{overallPct}% of your full path done</p>
+            <button type="button" onClick={props.onResume} aria-label="Continue with up next lesson"
+              className="mt-3 min-h-11 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)]">
+              Continue →
+            </button>
+          </article>
+        </div>
+
+        <div className="relative overflow-hidden rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)] md:col-span-2" aria-label="Roadmap map">
           <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">Your learning map</p>
           <ol className="relative mt-4 grid grid-cols-3 gap-x-2 gap-y-6">
             {MAP_NODES.map((node, i) => (
@@ -238,14 +348,7 @@ export function CyberRoadmap(props: {
           points={["Networking", "IP, DNS, ports", "How the web works", "Linux basics"]}
           actionLabel="Learn Pre Security"
           onAction={props.onOpenSoc}
-          module={{
-            title: "Introduction to Cyber Security",
-            nodes: [
-              { glyph: "🛡️", label: "Defensive Security Intro", desc: "How defenders watch, detect and stop attacks." },
-              { glyph: "⚔️", label: "Offensive Security Intro", desc: "How attackers think — learned legally, in labs only." },
-              { glyph: "💼", label: "Careers in Cyber", desc: "SOC, bug bounty and other roles. Pick your direction." },
-            ],
-          }}
+          modules={PRE_SECURITY_MODULES}
         />
         <Arrow />
         <StageCard
