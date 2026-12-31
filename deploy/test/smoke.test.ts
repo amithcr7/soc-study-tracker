@@ -18,6 +18,7 @@ import { PRO_CHALLENGES, proChallengeFactor, runChecks } from "../client/src/pro
 import { PRACTICE_QUIZ, TRIAGE } from "../client/src/practice-data";
 import { questForDate } from "../client/src/quests";
 import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, bbQuestionBank } from "../client/src/bugbounty-data";
+import { BB_ADV_MODULES } from "../client/src/bugbounty-advanced-data";
 import { askGemini } from "../server/src/tutor";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
@@ -700,6 +701,34 @@ check("Bug Bounty final + SOC certificates stay locked (branch isolation)",
 const verifyBb = await call("verifyCertificate", { certId: bbWeek1Cert.certId });
 check("Bug Bounty certificate verifies publicly", verifyBb.body.valid === true && /Bug Bounty Week 1/.test(verifyBb.body.title ?? ""));
 const stateBb = await call("getState", { token: tokenBb });
+// Advanced Real-Time Bug Bounty track (added 2026-12-31)
+check("advanced track has 6 modules, each lesson + 4-step lab + report note",
+  BB_ADV_MODULES.length === 6 && BB_ADV_MODULES.every((m) =>
+    m.lesson.simple.length > 20 && m.lesson.example.length > 20 && m.lesson.hardWords.length >= 2
+    && m.lab.steps.length === 4 && m.lab.steps.every((st) => st.options.length >= 3 && st.why.length > 10)
+    && m.reportPrompt.length > 10 && m.reportExample.length > 10));
+const advLocked = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv-m2", done: true });
+check("advanced Module 2 lesson locked before Module 1 done", advLocked.status === 400 && /locked/.test(advLocked.body.error ?? ""));
+const advLabLocked = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-adv-2", answers: BB_ADV_MODULES[1]?.lab.steps.map((st) => st.correct) });
+check("advanced Module 2 lab locked before Module 1 done", advLabLocked.status === 400 && /locked/.test(advLabLocked.body.error ?? ""));
+const advWrong = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-adv-1", answers: [0, 0, 0, 0] });
+check("advanced lab wrong answers fail, no XP", advWrong.body.passed === false && advWrong.body.xpAwarded === 0);
+const advRight = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-adv-1", answers: BB_ADV_MODULES[0]?.lab.steps.map((st) => st.correct) });
+check("advanced lab correct answers pass with XP + badge",
+  advRight.body.passed === true && advRight.body.xpAwarded >= 65
+  && advRight.body.badgesAwarded?.includes("bb-adv-start"), JSON.stringify(advRight.body));
+const advAgain = await call("submitBugLab", { token: tokenBb, labId: "bb-lab-adv-1", answers: BB_ADV_MODULES[0]?.lab.steps.map((st) => st.correct) });
+check("advanced lab XP paid once only", advAgain.body.passed === true && advAgain.body.xpAwarded === 0);
+const advLesson1 = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv-m1", done: true });
+check("advanced Module 1 lesson done pays lesson XP", advLesson1.status === 200 && advLesson1.body.xpAwarded === 50);
+const advLesson2 = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv-m2", done: true });
+check("advanced Module 2 unlocks after Module 1 lesson + lab", advLesson2.status === 200);
+const stateAdv = await call("getState", { token: tokenBb });
+check("advanced progress does not inflate base Bug Bounty branch counts",
+  stateAdv.body.branches?.bugBounty?.lessonsDone === 6 && stateAdv.body.branches?.bugBounty?.lessonsTotal === 40
+  && stateAdv.body.branches?.bugBounty?.labsDone === 1 && stateAdv.body.branches?.bugBounty?.labsTotal === 8,
+  JSON.stringify(stateAdv.body.branches));
+
 check("branch progress isolation: SOC 0 lessons, Bug Bounty 6 lessons / 1 KC / 1 lab",
   stateBb.body.branches?.soc?.lessonsDone === 0 && stateBb.body.branches?.soc?.kcPassed === 0
   && stateBb.body.branches?.bugBounty?.lessonsDone === 6 && stateBb.body.branches?.bugBounty?.kcPassed === 1

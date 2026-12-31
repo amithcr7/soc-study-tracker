@@ -500,6 +500,9 @@ export const BB_BADGES: BbBadge[] = [
   { id: "bb-week-4", title: "Auth Hunter", glyph: "🔐", desc: "Pass Bug Bounty Week 4 Knowledge Check" },
   { id: "bb-week-8", title: "Bug Bounty Graduate", glyph: "🎓", desc: "Pass Bug Bounty Week 8 Knowledge Check" },
   { id: "bb-all-labs", title: "All Labs Done", glyph: "🏆", desc: "Complete all 8 Bug Bounty simulator labs" },
+  { id: "bb-adv-start", title: "Advanced Real-Time Start", glyph: "🔥", desc: "Pass Advanced Real-Time Module 1 lab" },
+  { id: "bb-adv-3", title: "Advanced Hunter x3", glyph: "🎯", desc: "Pass 3 Advanced Real-Time labs" },
+  { id: "bb-adv-all", title: "Advanced Real-Time Graduate", glyph: "👑", desc: "Pass all 6 Advanced Real-Time labs" },
 ];
 
 /** Badge IDs earned from Bug Bounty progress (shared client/server logic). */
@@ -512,6 +515,10 @@ export function bbEarnedBadgeIds(done: Set<string>, kcPassed: Set<number>, labsD
   if (kcPassed.has(4)) out.push("bb-week-4");
   if (kcPassed.has(8)) out.push("bb-week-8");
   if (BB_LABS.every((l) => labsDone.has(l.id))) out.push("bb-all-labs");
+  const advDone = [1, 2, 3, 4, 5, 6].filter((n) => labsDone.has(`bb-lab-adv-${n}`)).length;
+  if (labsDone.has("bb-lab-adv-1")) out.push("bb-adv-start");
+  if (advDone >= 3) out.push("bb-adv-3");
+  if (advDone === 6) out.push("bb-adv-all");
   return out;
 }
 

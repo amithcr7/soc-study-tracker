@@ -15,6 +15,7 @@ import { computeBadges } from "../../client/src/badge-logic";
 import { questForDate, questProgress } from "../../client/src/quests";
 import { FLASHCARDS, MATCH_PAIRS, PRACTICE_QUIZ, TRIAGE } from "../../client/src/practice-data";
 import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, BB_WEEK_OFFSET, bbEarnedBadgeIds, bbQuestionBank } from "../../client/src/bugbounty-data";
+import { BB_ADV_LABS, BB_ADV_MODULES } from "../../client/src/bugbounty-advanced-data";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -300,10 +301,19 @@ function weekUnlocked(week: number, done: Set<string>, bossPassed: Set<number>):
    SOC rows (wXtY, weeks 1-14) are never touched by branch code. */
 const BB_TOPIC_IDS = new Set(BB_ALL_LESSONS.map((l) => l.id));
 const BB_TOPIC_WEEK = new Map(BB_ALL_LESSONS.map((l) => [l.id, Number(l.id.match(/bb-w(\d+)t/)?.[1] ?? 0)]));
-const BB_LAB_IDS = new Set(BB_LABS.map((l) => l.id));
+const BB_BASE_LAB_IDS = new Set(BB_LABS.map((l) => l.id));
+const BB_LAB_IDS = new Set([...BB_LABS, ...BB_ADV_LABS].map((l) => l.id));
+const BB_ADV_TOPIC_NUM = new Map(BB_ADV_MODULES.map((m) => [m.lesson.id, m.num]));
+function bbAdvUnlocked(num: number, done: Set<string>, labs: Set<string>): boolean {
+  if (num <= 1) return true;
+  const prev = BB_ADV_MODULES.find((m) => m.num === num - 1);
+  const self = BB_ADV_MODULES.find((m) => m.num === num);
+  if (self && (done.has(self.lesson.id) || labs.has(self.lab.id))) return true;
+  return !!prev && done.has(prev.lesson.id) && labs.has(prev.lab.id);
+}
 async function bbDoneTopicIdsOf(db: Db, userId: number): Promise<Set<string>> {
   const rows = await db.select().from(schema.topicProgress).where(eq(schema.topicProgress.userId, userId));
-  return new Set(rows.filter((r) => r.done === 1 && BB_TOPIC_IDS.has(r.topicId)).map((r) => r.topicId));
+  return new Set(rows.filter((r) => r.done === 1 && (BB_TOPIC_IDS.has(r.topicId) || BB_ADV_TOPIC_NUM.has(r.topicId))).map((r) => r.topicId));
 }
 async function bbBossPassedWeeksOf(db: Db, userId: number): Promise<Set<number>> {
   const rows = await db.select().from(schema.bossResults).where(eq(schema.bossResults.userId, userId));
@@ -360,7 +370,7 @@ async function xpEventIsReal(db: Db, userId: number, eventKey: string, kind: str
   const yesterday = addDays(today, -1);
   if (kind === "lesson") {
     const topicId = eventKey.replace(/^lesson:/, "");
-    if (BB_TOPIC_IDS.has(topicId)) return (await bbDoneTopicIdsOf(db, userId)).has(topicId);
+    if (BB_TOPIC_IDS.has(topicId) || BB_ADV_TOPIC_NUM.has(topicId)) return (await bbDoneTopicIdsOf(db, userId)).has(topicId);
     return VALID_TOPIC_IDS.has(topicId) && (await doneTopicIdsOf(db, userId)).has(topicId);
   }
   if (kind === "mission") {
@@ -925,7 +935,7 @@ export const Actions = {
             lessonsTotal: BB_ALL_LESSONS.length,
             kcPassed: bossRows.filter((r) => r.week > BB_WEEK_OFFSET && r.passedAt && r.bestScore >= 16).length,
             kcTotal: BB_WEEKS.length,
-            labsDone: terminalProgress.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).length,
+            labsDone: terminalProgress.filter((r) => r.done === 1 && BB_BASE_LAB_IDS.has(r.missionId)).length,
             labsTotal: BB_LABS.length,
           },
         },
@@ -964,8 +974,14 @@ export const Actions = {
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
       const isBb = BB_TOPIC_IDS.has(args.topicId);
-      if (!VALID_TOPIC_IDS.has(args.topicId) && !isBb) throw new Error("That lesson does not exist.");
-      if (args.done && isBb) {
+      const advNum = BB_ADV_TOPIC_NUM.get(args.topicId);
+      if (!VALID_TOPIC_IDS.has(args.topicId) && !isBb && advNum === undefined) throw new Error("That lesson does not exist.");
+      if (args.done && advNum !== undefined) {
+        const [done, labs] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbLabsDoneOf(db, user.id)]);
+        if (!done.has(args.topicId) && !bbAdvUnlocked(advNum, done, labs)) {
+          throw new Error(`Advanced Real-Time Module ${advNum} is locked. Finish Module ${advNum - 1} lesson and lab first.`);
+        }
+      } else if (args.done && isBb) {
         const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
         const week = BB_TOPIC_WEEK.get(args.topicId) ?? 1;
         if (!done.has(args.topicId) && !bbWeekUnlocked(week, done, kcPassed)) {
@@ -1185,11 +1201,19 @@ export const Actions = {
     response: z.object({ passed: z.boolean(), correct: z.number(), total: z.number(), xpAwarded: z.number(), badgesAwarded: z.array(z.string()) }),
     async handler(db: Db, args) {
       const { user } = await requireUser(db, args.token);
-      const lab = BB_LABS.find((l) => l.id === args.labId);
+      const lab = [...BB_LABS, ...BB_ADV_LABS].find((l) => l.id === args.labId);
       if (!lab) throw new Error("That lab does not exist.");
-      const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
-      if (!bbWeekUnlocked(lab.week, done, kcPassed)) {
-        throw new Error(`Bug Bounty Week ${lab.week} is locked. Finish the previous week first.`);
+      const advModule = BB_ADV_MODULES.find((m) => m.lab.id === lab.id);
+      if (advModule) {
+        const [done, labs] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbLabsDoneOf(db, user.id)]);
+        if (!bbAdvUnlocked(advModule.num, done, labs)) {
+          throw new Error(`Advanced Real-Time Module ${advModule.num} is locked. Finish Module ${advModule.num - 1} lesson and lab first.`);
+        }
+      } else {
+        const [done, kcPassed] = await Promise.all([bbDoneTopicIdsOf(db, user.id), bbBossPassedWeeksOf(db, user.id)]);
+        if (!bbWeekUnlocked(lab.week, done, kcPassed)) {
+          throw new Error(`Bug Bounty Week ${lab.week} is locked. Finish the previous week first.`);
+        }
       }
       if (args.answers.length !== lab.steps.length) throw new Error("Answer every lab step, then finish.");
       const correct = lab.steps.filter((st, i) => args.answers[i] === st.correct).length;

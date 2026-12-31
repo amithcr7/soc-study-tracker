@@ -1216,6 +1216,7 @@ export function App() {
             onSubmitLab={submitBbLab}
             onOpenCertificates={() => goTab("certificates")}
             onNotice={setNotice}
+            onSaveNote={async (text) => { await addNote.mutateAsync(text); }}
           />
         )}
 

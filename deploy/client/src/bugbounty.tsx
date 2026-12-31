@@ -4,6 +4,7 @@ import {
   BB_WEEK_OFFSET, bbDrawQuestions, bbEarnedBadgeIds,
   type BbLab, type BbLesson, type BbWeek,
 } from "./bugbounty-data";
+import { BB_ADV_DAILY_SHAPE, BB_ADV_MODULES, type BbAdvModule } from "./bugbounty-advanced-data";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -75,7 +76,7 @@ export function BranchesHome(props: {
   );
 }
 
-type BbView = { kind: "home" } | { kind: "lesson"; lesson: BbLesson } | { kind: "lab"; lab: BbLab } | { kind: "kc"; week: BbWeek };
+type BbView = { kind: "home" } | { kind: "lesson"; lesson: BbLesson } | { kind: "lab"; lab: BbLab } | { kind: "kc"; week: BbWeek } | { kind: "adv"; module: BbAdvModule };
 
 export function BugBountyTab(props: {
   doneSet: Set<string>;
@@ -88,6 +89,7 @@ export function BugBountyTab(props: {
   onSubmitLab: (labId: string, answers: number[]) => Promise<{ passed: boolean; correct: number; total: number; xpAwarded: number; badgesAwarded: string[] }>;
   onOpenCertificates: () => void;
   onNotice: (msg: string) => void;
+  onSaveNote: (text: string) => Promise<void>;
 }) {
   const [view, setView] = useState<BbView>({ kind: "home" });
   const kcPassed = useMemo(
@@ -108,6 +110,15 @@ export function BugBountyTab(props: {
     return <BbLabView lab={view.lab} alreadyDone={props.labDoneIds.has(view.lab.id)}
       onBack={() => setView({ kind: "home" })} onSubmit={props.onSubmitLab} onNotice={props.onNotice} />;
   }
+  if (view.kind === "adv") {
+    const m = view.module;
+    return <BbAdvModuleView module={m} lessonDone={props.doneSet.has(m.lesson.id)}
+      labDone={props.labDoneIds.has(m.lab.id)}
+      onBack={() => setView({ kind: "home" })}
+      onToggleLesson={(done) => props.onToggleDone(m.lesson.id, done)}
+      onOpenLab={() => setView({ kind: "lab", lab: m.lab })}
+      onSaveNote={props.onSaveNote} onNotice={props.onNotice} />;
+  }
   if (view.kind === "kc") {
     const w = view.week;
     return <BbKcView week={w} seenAt={props.bossSeenByWeek.get(BB_WEEK_OFFSET + w.week) ?? new Map()}
@@ -121,7 +132,7 @@ export function BugBountyTab(props: {
     <section className="mt-6">
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Branch 2 · Bug Bounty · Apprentice → Practitioner → Expert</p>
       <h2 className="mt-1 text-2xl font-bold">🐞 Bug Bounty</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length} lessons · {BB_WEEKS.length} weeks · {BB_LABS.length} simulator labs · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
+      <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length} lessons · {BB_WEEKS.length} weeks · {BB_LABS.length} simulator labs · 🔥 {BB_ADV_MODULES.length} Advanced Real-Time modules · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
       <ProgressBar pct={Math.round((doneCount / BB_ALL_LESSONS.length) * 100)} />
       <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{doneCount}/{BB_ALL_LESSONS.length} lessons done · Knowledge Checks {kcPassed.size}/{BB_WEEKS.length} passed · labs {props.labDoneIds.size}/{BB_LABS.length}</p>
 
@@ -140,6 +151,32 @@ export function BugBountyTab(props: {
             ▶ Next lesson: {nextLesson.title}
           </button>
         )}
+      </div>
+
+
+      <div className="mt-4 rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--red)]">
+        <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">New · Advanced level · Real-time experience</p>
+        <h3 className="mt-1 text-xl font-bold">🔥 Advanced Real-Time Track</h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">Work like a real hunter: scope → map → hypothesis → two-account test → minimum proof → report. Fake targets (shop.example) and legal labs only — never test a real site without a program's written permission.</p>
+        <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm">🗓️ {BB_ADV_DAILY_SHAPE}</p>
+        <p className="mt-2 font-mono text-xs text-[var(--dim)]">{BB_ADV_MODULES.filter((m) => props.labDoneIds.has(m.lab.id)).length}/{BB_ADV_MODULES.length} advanced labs passed · modules unlock one by one</p>
+        <div className="mt-3 grid gap-2">
+          {BB_ADV_MODULES.map((m) => {
+            const prev = BB_ADV_MODULES.find((x) => x.num === m.num - 1);
+            const unlocked = m.num <= 1 || props.doneSet.has(m.lesson.id) || props.labDoneIds.has(m.lab.id)
+              || (!!prev && props.doneSet.has(prev.lesson.id) && props.labDoneIds.has(prev.lab.id));
+            const done = props.doneSet.has(m.lesson.id) && props.labDoneIds.has(m.lab.id);
+            return (
+              <button key={m.num} type="button" disabled={!unlocked}
+                onClick={() => setView({ kind: "adv", module: m })}
+                aria-label={unlocked ? `Open Advanced Real-Time Module ${m.num}: ${m.title}` : `Advanced Real-Time Module ${m.num} locked`}
+                className="min-h-11 rounded-2xl px-4 py-3 text-left ring-1 ring-[var(--border)] disabled:opacity-55">
+                <span className="font-bold">{m.glyph} Module {m.num} · {m.title} {done ? "✓ done" : unlocked ? "" : "🔒"}</span>
+                <span className="block text-sm text-[var(--dim)]">{unlocked ? m.focus : `Finish Module ${m.num - 1} lesson + lab to unlock.`}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-4 space-y-3">
@@ -440,6 +477,83 @@ function BbKcView(props: {
         aria-label={index + 1 < total ? "Next question" : "Finish Knowledge Check"}
         className="mt-5 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)] disabled:opacity-40">
         {phase === "saving" ? "Saving…" : index + 1 < total ? "Next question →" : "Finish — server grades my answers"}
+      </button>
+    </section>
+  );
+}
+
+function BbAdvModuleView(props: {
+  module: BbAdvModule; lessonDone: boolean; labDone: boolean;
+  onBack: () => void; onToggleLesson: (done: boolean) => void;
+  onOpenLab: () => void; onSaveNote: (text: string) => Promise<void>;
+  onNotice: (msg: string) => void;
+}) {
+  const m = props.module;
+  const l = m.lesson;
+  const [picked, setPicked] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [noteStatus, setNoteStatus] = useState("");
+  const saveNote = async () => {
+    const text = note.trim();
+    if (text.length < 10) { setNoteStatus("Write at least 10 characters — bug, proof, fix."); return; }
+    try {
+      await props.onSaveNote(`[Advanced Bug Bounty Module ${m.num} report note] ${text}`.slice(0, 1000));
+      setNoteStatus("✅ Report note saved to your notes.");
+      props.onNotice("📝 Report note saved.");
+    } catch (e) {
+      setNoteStatus(e instanceof Error ? e.message : "Could not save note. Try again.");
+    }
+  };
+  return (
+    <section className="mt-6 rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--red)]">
+      <button type="button" onClick={props.onBack} aria-label="Back to Bug Bounty branch" className="text-sm font-semibold text-[var(--accent)]">← Bug Bounty branch</button>
+      <p className="mt-2 font-mono text-xs tracking-widest text-[var(--dim)] uppercase">🔥 Advanced Real-Time · Module {m.num}/{BB_ADV_MODULES.length}</p>
+      <h2 className="mt-1 text-2xl font-bold">{m.glyph} {m.title}</h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">{m.focus}</p>
+      <p className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm">🗓️ {BB_ADV_DAILY_SHAPE} Fake targets and legal labs only.</p>
+      <h3 className="mt-4 font-bold">Explain like I'm new (advanced topic, simple words)</h3>
+      <p className="mt-1 leading-relaxed">{l.simple}</p>
+      <h3 className="mt-4 font-bold">Real-life example</h3>
+      <p className="mt-1 leading-relaxed">{l.example}</p>
+      <h3 className="mt-4 font-bold">Key concepts</h3>
+      <ul className="mt-1 list-disc space-y-1 pl-5">{l.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>
+      <h3 className="mt-4 font-bold">Hard words, simple meanings</h3>
+      <ul className="mt-1 space-y-1">{l.hardWords.map(([w, meaning]) => <li key={w}><b>{w}</b> — {meaning}</li>)}</ul>
+      <h3 className="mt-4 font-bold">Real-time practice steps (legal lab / fake target only)</h3>
+      <ol className="mt-1 list-decimal space-y-1 pl-5">{l.steps.map((st) => <li key={st}>{st}</li>)}</ol>
+      <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm">✅ <b>Expected output:</b> {l.expected}</p>
+      <h3 className="mt-5 font-bold">Quick check</h3>
+      <p className="mt-1">{l.check.q}</p>
+      <div className="mt-2 grid gap-2">
+        {l.check.options.map((opt, i) => (
+          <button key={opt} type="button" onClick={() => setPicked(i)} aria-label={`Answer: ${opt}`}
+            className={`min-h-11 rounded-xl px-4 py-2.5 text-left ring-1 ${picked === i ? (i === l.check.answer ? "ring-2 ring-[var(--green)]" : "ring-2 ring-[var(--red)]") : "ring-[var(--border)]"}`}>
+            {opt}{picked === i ? (i === l.check.answer ? " ✓" : " ✗") : ""}
+          </button>
+        ))}
+      </div>
+      {picked !== null && <p className="mt-2 text-sm" role="status">{picked === l.check.answer ? "🎉 Correct! " : "Not quite. "}{l.check.why}</p>}
+      <button type="button" onClick={() => props.onToggleLesson(!props.lessonDone)}
+        aria-label={props.lessonDone ? `Mark advanced lesson not done: ${m.title}` : `Mark advanced lesson done: ${m.title}`}
+        className="mt-5 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
+        {props.lessonDone ? "✓ Lesson done — tap to undo" : "Mark lesson done (+50 XP)"}
+      </button>
+      <button type="button" onClick={props.onOpenLab}
+        aria-label={`Open real-time simulator lab: ${m.lab.title}`}
+        className="mt-2 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-semibold text-black">
+        {m.lab.glyph} Real-time lab: {m.lab.title} {props.labDone ? "✓ done" : "(+40 XP, server-graded)"}
+      </button>
+      <h3 className="mt-6 font-bold">📝 Report-note step (5 minutes)</h3>
+      <p className="mt-1 text-sm">{m.reportPrompt}</p>
+      <p className="mt-1 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--dim)]">Example: {m.reportExample}</p>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={900}
+        aria-label={`Report note for Advanced Module ${m.num}`}
+        placeholder="Write your report note here — bug, proof with your test accounts, impact, fix."
+        className="mt-2 w-full rounded-xl bg-[var(--surface-2)] px-3 py-2 ring-1 ring-[var(--border)]" />
+      {noteStatus && <p className="mt-1 text-sm" role="status">{noteStatus}</p>}
+      <button type="button" onClick={saveNote} aria-label={`Save report note for Advanced Module ${m.num}`}
+        className="mt-2 min-h-11 w-full rounded-full py-2.5 font-semibold ring-1 ring-[var(--amber)]">
+        Save report note
       </button>
     </section>
   );
