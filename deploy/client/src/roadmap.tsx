@@ -113,13 +113,13 @@ function CourseCard(props: {
   );
 }
 
-const MAP_NODES = [
-  { glyph: "💻", label: "CS Basics" },
-  { glyph: "🌐", label: "Pre Security" },
-  { glyph: "🧱", label: "Foundations" },
-  { glyph: "🎯", label: "Cyber Security 101" },
-  { glyph: "💼", label: "Career Skills" },
-  { glyph: "🏆", label: "Job Ready" },
+const MAP_NODES: { glyph: string; label: string; target: "cs-basics" | "presecurity" | "foundations" | "cyber-101" | "careers" | "soc" }[] = [
+  { glyph: "💻", label: "CS Basics", target: "cs-basics" },
+  { glyph: "🌐", label: "Pre Security", target: "presecurity" },
+  { glyph: "🧱", label: "Foundations", target: "foundations" },
+  { glyph: "🎯", label: "Cyber Security 101", target: "cyber-101" },
+  { glyph: "💼", label: "Career Skills", target: "careers" },
+  { glyph: "🏆", label: "Job Ready", target: "soc" },
 ];
 
 const CAREER_COLUMNS = [
@@ -142,14 +142,14 @@ const CAREER_COLUMNS = [
     ],
   },
   {
-    glyph: "🔧", title: "Security Engineer", target: null,
+    glyph: "🔧", title: "Security Engineer", target: "security-engineer" as const,
     cards: [
       { title: "DevSecOps", desc: "Build security into pipelines: scanning, secrets, safe deploys. Learn after SOC/Bug Bounty basics." },
       { title: "Defending AWS", desc: "IAM least privilege, logging, guardrails in the cloud. Next-step direction after foundations." },
     ],
   },
   {
-    glyph: "🤖", title: "AI Security", target: null,
+    glyph: "🤖", title: "AI Security", target: "ai-security" as const,
     cards: [
       { title: "AI Security", desc: "Protect AI apps: prompt injection, data leaks, model abuse. A growing direction to learn next." },
       { title: "Agentic AI Security", desc: "Guard AI agents that act with tools: permissions, approval, audit logs." },
@@ -168,6 +168,7 @@ export function CyberRoadmap(props: {
   preSecurityDone: Set<string>;
   onOpenPreSecurity: () => void;
   onOpenCareers: () => void;
+  onOpenStage: (stageId: StageId) => void;
   badgesEarned: number;
   badgesTotal: number;
   upNextLabel: string;
@@ -256,13 +257,23 @@ export function CyberRoadmap(props: {
                 {i < MAP_NODES.length - 1 && (
                   <span aria-hidden="true" className="absolute top-7 left-[calc(50%+2rem)] hidden w-[calc(100%-3rem)] border-t-2 border-dashed border-[var(--border)] sm:block" />
                 )}
-                <span
-                  aria-hidden="true"
-                  className="grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ring-[var(--accent)]"
+                <button
+                  type="button"
+                  aria-label={`Open ${node.label} page`}
+                  onClick={() => node.target === "presecurity" ? props.onOpenPreSecurity()
+                    : node.target === "careers" ? props.onOpenCareers()
+                    : node.target === "soc" ? props.onOpenSoc()
+                    : props.onOpenStage(node.target)}
+                  className="flex min-h-11 flex-col items-center"
                 >
-                  <span className="-rotate-45 text-2xl">{node.glyph}</span>
-                </span>
-                <span className="mt-2.5 text-xs font-bold">{node.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className="grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ring-[var(--accent)]"
+                  >
+                    <span className="-rotate-45 text-2xl">{node.glyph}</span>
+                  </span>
+                  <span className="mt-2.5 text-xs font-bold">{node.label} →</span>
+                </button>
               </li>
             ))}
           </ol>
@@ -279,8 +290,8 @@ export function CyberRoadmap(props: {
           title="Computer Science Basics"
           desc="First, understand the machine. How a computer, operating system and files work — in very simple words."
           points={["Computer parts", "Windows + Linux OS", "Files & folders", "How apps run"]}
-          actionLabel="Start with the basics"
-          onAction={props.onOpenSoc}
+          actionLabel="Open Computer Science Basics page"
+          onAction={() => props.onOpenStage("cs-basics")}
         />
         <Arrow />
         <StageCard
@@ -304,8 +315,8 @@ export function CyberRoadmap(props: {
           title="Cyber Security Foundations"
           desc="Now think like security. What attackers do, what defenders watch, and the tools both sides use."
           points={["Threats & attacks", "CIA triad", "Logs & alerts", "Security tools intro"]}
-          actionLabel="Build foundations"
-          onAction={props.onOpenSoc}
+          actionLabel="Open Cyber Security Foundations page"
+          onAction={() => props.onOpenStage("foundations")}
           highlight
         />
         <Arrow />
@@ -315,8 +326,8 @@ export function CyberRoadmap(props: {
           title="Cyber Security 101"
           desc="Core security skills in one path: networking defence, Windows and Linux logs, SIEM thinking, phishing analysis and incident steps."
           points={["SIEM basics", "Phishing analysis", "Incident response", "MITRE thinking"]}
-          actionLabel="Start Cyber Security 101 in SOC Analyst"
-          onAction={props.onOpenSoc}
+          actionLabel="Open Cyber Security 101 page"
+          onAction={() => props.onOpenStage("cyber-101")}
         />
         <Arrow />
 
@@ -386,6 +397,7 @@ export function CareerSkillsPage(props: {
   onOpenSoc: () => void;
   onOpenBugBounty: () => void;
   onOpenRoadmap: () => void;
+  onOpenStage: (stageId: StageId) => void;
 }) {
   return (
     <section aria-label="Career Skills page" className="mt-2">
@@ -407,28 +419,131 @@ export function CareerSkillsPage(props: {
             <p className="text-3xl" aria-hidden="true">{col.glyph}</p>
             <h3 className="mt-1 text-lg font-bold">{col.title}</h3>
             <div className="mt-3 grid gap-2">
-              {col.cards.map((card) =>
-                col.target ? (
-                  <button
-                    key={card.title}
-                    type="button"
-                    onClick={col.target === "soc" ? props.onOpenSoc : props.onOpenBugBounty}
-                    aria-label={`${card.title} — open ${col.target === "soc" ? "SOC Analyst" : "Bug Bounty"} course`}
-                    className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-[var(--border)]"
-                  >
-                    <span className="block text-sm font-bold">{card.title} →</span>
-                    <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
-                  </button>
-                ) : (
-                  <article key={card.title} className="rounded-2xl bg-[var(--surface-2)] p-3 ring-1 ring-[var(--border)]">
-                    <span className="block text-sm font-bold">{card.title}</span>
-                    <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
-                  </article>
-                ),
-              )}
+              {col.cards.map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={col.target === "soc" ? props.onOpenSoc
+                    : col.target === "bugbounty" ? props.onOpenBugBounty
+                    : () => props.onOpenStage(col.target)}
+                  aria-label={`${card.title} — open ${col.title} content page`}
+                  className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-[var(--border)]"
+                >
+                  <span className="block text-sm font-bold">{card.title} →</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
+                </button>
+              ))}
             </div>
           </section>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/* Informational stage pages — every roadmap card opens real content
+   (Amith, 2026-12-31: "same like that make for everything").
+   Original simple-English advanced overview + links into courses. */
+export type StageId = "cs-basics" | "foundations" | "cyber-101" | "security-engineer" | "ai-security";
+
+export const STAGE_PAGES: Record<StageId, {
+  glyph: string; title: string; intro: string;
+  sections: { title: string; points: string[] }[];
+  nextLabel: string; nextTarget: "soc" | "bugbounty" | "presecurity";
+}> = {
+  "cs-basics": {
+    glyph: "💻", title: "Computer Science Basics",
+    intro: "Before security, understand the machine. A SOC analyst who knows how computers, operating systems and networks really work can spot what does not belong.",
+    sections: [
+      { title: "Inside a computer", points: ["CPU does the thinking, RAM is short-term memory, disk is long-term storage.", "When RAM is full, the computer slows down — malware often shows here first.", "Firmware (BIOS/UEFI) starts the machine before the operating system loads."] },
+      { title: "Operating systems", points: ["Windows and Linux manage users, files, processes and permissions.", "Every running program is a process with a parent — strange parent-child pairs are a red flag.", "Logs are the OS diary: logins, errors, new services, new users."] },
+      { title: "How apps run", points: ["Client asks, server answers — browsers, APIs and databases follow this pattern.", "Ports are doors: 443 web, 53 DNS, 3389 remote desktop.", "Virtual machines and containers let you practise safely without breaking your laptop."] },
+    ],
+    nextLabel: "Start Pre Security lessons", nextTarget: "presecurity",
+  },
+  "foundations": {
+    glyph: "🧱", title: "Cyber Security Foundations",
+    intro: "Think like both sides. Attackers look for one weak door; defenders must watch every door and prove what happened with logs.",
+    sections: [
+      { title: "CIA triad", points: ["Confidentiality: only the right people see the data.", "Integrity: data is not changed secretly.", "Availability: systems stay up when users need them. Ransomware attacks availability first."] },
+      { title: "Common attacks", points: ["Phishing tricks people, malware infects machines, brute force guesses passwords.", "Humans and systems are both attack vectors — patch both with training and updates.", "Attackers move in steps: entry, persistence, privilege, lateral movement, impact."] },
+      { title: "Defender tools", points: ["SIEM collects logs, EDR watches endpoints, firewall controls traffic.", "Alerts are not proof — triage means checking evidence before escalating.", "MITRE ATT&CK gives every attacker technique a name and ID."] },
+    ],
+    nextLabel: "Open SOC Analyst course", nextTarget: "soc",
+  },
+  "cyber-101": {
+    glyph: "🎯", title: "Cyber Security 101",
+    intro: "Core skills in one path: read logs, search a SIEM, analyse phishing, and follow incident steps without panic.",
+    sections: [
+      { title: "SIEM thinking", points: ["Start with the alert, then pivot: user, host, IP, hash, time window.", "Splunk SPL and Sentinel KQL both filter, count and join events.", "A good query answers one question: who, what, where, when, how many."] },
+      { title: "Phishing analysis", points: ["Check sender domain, reply-to, links, attachments and SPF/DKIM/DMARC.", "Never open attachments on your main machine — use a safe lab or sandbox report.", "Verdict needs evidence: headers, URL reputation, hash results."] },
+      { title: "Incident steps", points: ["Prepare, detect, analyse, contain, eradicate, recover, learn.", "Contain first when damage is spreading — isolate the host, disable the account.", "Write the timeline as you go; memory fades, notes do not."] },
+    ],
+    nextLabel: "Open SOC Analyst course", nextTarget: "soc",
+  },
+  "security-engineer": {
+    glyph: "🔧", title: "Security Engineer",
+    intro: "Engineers build the defences analysts use. Learn this direction after SOC or Bug Bounty basics: secure pipelines, cloud guardrails and automation.",
+    sections: [
+      { title: "DevSecOps", points: ["Scan code and dependencies in the pipeline before release.", "Secrets never live in code — use a vault and rotate keys.", "Safe deploys: staging, approvals, rollback plan, audit logs."] },
+      { title: "Defending AWS", points: ["IAM least privilege: give only the permission the job needs.", "Turn on CloudTrail logging everywhere; alert on root use and policy changes.", "Guardrails: block public storage, enforce MFA, encrypt by default."] },
+      { title: "Automation", points: ["SOAR playbooks handle repeat steps: enrich, ticket, isolate, notify.", "Detection as code: version rules, test them, tune false positives.", "Measure: alert quality, time to detect, time to respond."] },
+    ],
+    nextLabel: "Open SOC Analyst course", nextTarget: "soc",
+  },
+  "ai-security": {
+    glyph: "🤖", title: "AI Security",
+    intro: "AI apps are new attack surface. Protect prompts, data and agents the same way you protect any system: least privilege, logging and approval for risky actions.",
+    sections: [
+      { title: "Prompt injection", points: ["Attackers hide instructions in web pages, files or user text to hijack the AI.", "Treat AI output as untrusted until checked — especially links, code and commands.", "Separate system instructions from user data; never paste secrets into prompts."] },
+      { title: "Data leaks", points: ["AI tools can memorise or repeat sensitive data if connected carelessly.", "Classify data before connecting it; redact personal and secret values.", "Log AI requests and answers for investigation, like any other system."] },
+      { title: "Agentic AI security", points: ["Agents that act with tools need permission limits and human approval for risky steps.", "Give agents their own identity, small scope, and full audit logs.", "Test agents with fake attacks in a lab before trusting them in production."] },
+    ],
+    nextLabel: "Open Bug Bounty course", nextTarget: "bugbounty",
+  },
+};
+
+export function StagePage(props: {
+  stageId: StageId;
+  onOpenRoadmap: () => void;
+  onOpenSoc: () => void;
+  onOpenBugBounty: () => void;
+  onOpenPreSecurity: () => void;
+}) {
+  const stage = STAGE_PAGES[props.stageId];
+  const next = stage.nextTarget === "soc" ? props.onOpenSoc
+    : stage.nextTarget === "bugbounty" ? props.onOpenBugBounty
+    : props.onOpenPreSecurity;
+  return (
+    <section aria-label={`${stage.title} page`} className="mt-2">
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: stage.title },
+      ]} />
+      <button type="button" onClick={props.onOpenRoadmap} aria-label="Back to Roadmap"
+        className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+        ← Back to Roadmap
+      </button>
+      <div className="mt-4 text-center">
+        <p className="text-5xl" aria-hidden="true">{stage.glyph}</p>
+        <h2 className="mt-1 text-2xl font-bold sm:text-3xl">{stage.title}</h2>
+        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--dim)]">{stage.intro}</p>
+      </div>
+      <div className="mx-auto mt-6 grid max-w-2xl gap-3">
+        {stage.sections.map((section) => (
+          <article key={section.title} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+            <h3 className="text-lg font-bold">{section.title}</h3>
+            <ul className="mt-2 grid gap-2">
+              {section.points.map((point) => (
+                <li key={point} className="rounded-xl bg-[var(--surface-2)] px-3 py-2.5 text-sm leading-6">{point}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
+        <button type="button" onClick={next} aria-label={stage.nextLabel}
+          className="min-h-11 rounded-full bg-[var(--green)] py-3 font-bold text-black">
+          ▶ {stage.nextLabel} →
+        </button>
       </div>
     </section>
   );

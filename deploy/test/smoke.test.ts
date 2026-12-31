@@ -985,6 +985,30 @@ check("soc sections cover all 14 weeks exactly once",
     (appSrc.match(new RegExp("weeks: \\[[0-9, ]*" + w + "(,|\\])", "g")) ?? []).length >= 1)
   && appSrc.includes("weeks: [1, 2]") && appSrc.includes("weeks: [13, 14]"));
 
+check("click opens content: soc, bug bounty, pre security from home/menu/roadmap/careers",
+  appSrc.includes('onOpenSoc={() => goTab("course")}')
+  && appSrc.includes('onOpenBugBounty={() => goTab("bugbounty")}')
+  && appSrc.includes('onOpenPreSecurity={() => goTab("presecurity")}')
+  && roadmapSrc.includes("onAction={props.onOpenSoc}")
+  && roadmapSrc.includes("onAction={props.onOpenBugBounty}")
+  && roadmapSrc.includes("onAction={props.onOpenPreSecurity}")
+  && appSrc.includes("SocOverview") && appSrc.includes("BugBountyTab")
+  && appSrc.includes("PreSecurityPage"));
+check("every stage card and map node opens a content page",
+  roadmapSrc.includes("StagePage") && roadmapSrc.includes("STAGE_PAGES")
+  && roadmapSrc.includes('onOpenStage("cs-basics")')
+  && roadmapSrc.includes('onOpenStage("foundations")')
+  && roadmapSrc.includes('onOpenStage("cyber-101")')
+  && roadmapSrc.includes("Open ${node.label} page")
+  && appSrc.includes("#/stage/") && appSrc.includes("openStage"));
+check("career info columns open content pages, no dead cards",
+  roadmapSrc.includes('"security-engineer"') && roadmapSrc.includes('"ai-security"')
+  && roadmapSrc.includes("props.onOpenStage(col.target)")
+  && !roadmapSrc.includes("<article key={card.title}"));
+check("stage pages have real content and next links",
+  roadmapSrc.includes("Prompt injection") && roadmapSrc.includes("DevSecOps")
+  && roadmapSrc.includes("CIA triad") && roadmapSrc.includes("nextLabel"));
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

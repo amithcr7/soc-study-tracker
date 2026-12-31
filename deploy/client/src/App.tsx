@@ -54,7 +54,7 @@ import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
-import { CareerSkillsPage, CyberRoadmap } from "./roadmap";
+import { CareerSkillsPage, CyberRoadmap, StagePage, type StageId } from "./roadmap";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
@@ -80,7 +80,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
@@ -109,14 +109,14 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
    "give seperate pages for everything"). */
 const TAB_HASH: Record<Tab, string> = {
   branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
-  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills",
+  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", stage: "#/stage",
   today: "#/today", practice: "#/practice", terminal: "#/terminal",
   missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
   badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
   leaderboard: "#/leaderboard", challenge: "#/daily", core: "#/core",
   history: "#/history", profile: "#/profile",
 };
-type Route = { tab: Tab; psModule: number | null; psLessonId: string | null };
+type Route = { tab: Tab; psModule: number | null; psLessonId: string | null; stageId?: StageId | null };
 function parseRoute(hash: string): Route | null {
   const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
   if (!clean) return null;
@@ -132,6 +132,11 @@ function parseRoute(hash: string): Route | null {
     }
     return { tab: "presecurity", psModule: null, psLessonId: null };
   }
+  if (parts[0] === "stage" && parts[1]) {
+    const ids = ["cs-basics", "foundations", "cyber-101", "security-engineer", "ai-security"];
+    return ids.includes(parts[1])
+      ? { tab: "stage", psModule: null, psLessonId: null, stageId: parts[1] as StageId } : null;
+  }
   const entry = (Object.entries(TAB_HASH) as [Tab, string][])
     .find(([, h]) => h === `#/${clean}`);
   return entry ? { tab: entry[0], psModule: null, psLessonId: null } : null;
@@ -139,6 +144,7 @@ function parseRoute(hash: string): Route | null {
 function routeHash(route: Route): string {
   if (route.tab === "presecurity" && route.psLessonId) return `#/pre-security/lesson/${route.psLessonId}`;
   if (route.tab === "presecurity" && route.psModule) return `#/pre-security/module/${route.psModule}`;
+  if (route.tab === "stage" && route.stageId) return `#/stage/${route.stageId}`;
   return TAB_HASH[route.tab];
 }
 
@@ -305,6 +311,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>("branches");
   const [psModule, setPsModule] = useState<number | null>(null);
   const [psLessonId, setPsLessonId] = useState<string | null>(null);
+  const [stageId, setStageId] = useState<StageId | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -376,6 +383,7 @@ export function App() {
     setTab(route.tab);
     setPsModule(route.psModule);
     setPsLessonId(route.psLessonId);
+    setStageId(route.stageId ?? null);
     if (route.tab === "course") {
       setLessonId(null);
       setBossWeek(null);
@@ -390,6 +398,8 @@ export function App() {
     navigate({ tab: "presecurity", psModule: moduleNum, psLessonId: null });
   const openPsLesson = (lessonId: string) =>
     navigate({ tab: "presecurity", psModule: null, psLessonId: lessonId });
+  const openStage = (id: StageId) =>
+    navigate({ tab: "stage", psModule: null, psLessonId: null, stageId: id });
   /* Deep links: open the page named in the hash; logged-out content
      deep links go to login first (content opens after login). */
   useEffect(() => {
@@ -406,6 +416,7 @@ export function App() {
       setTab(route.tab);
       setPsModule(route.psModule);
       setPsLessonId(route.psLessonId);
+      setStageId(route.stageId ?? null);
       setMenuOpen(false);
       window.scrollTo({ top: 0 });
     };
@@ -1433,9 +1444,19 @@ export function App() {
             onOpenSoc={() => goTab("course")}
             onOpenBugBounty={() => goTab("bugbounty")}
             onOpenRoadmap={() => goTab("roadmap")}
+            onOpenStage={openStage}
           />
         )}
 
+        {data && tab === "stage" && stageId !== null && (
+          <StagePage
+            stageId={stageId}
+            onOpenRoadmap={() => goTab("roadmap")}
+            onOpenSoc={() => goTab("course")}
+            onOpenBugBounty={() => goTab("bugbounty")}
+            onOpenPreSecurity={() => goTab("presecurity")}
+          />
+        )}
         {data && tab === "practice" && (
           <PracticeTab onOpenTerminal={openTerminal} onBadge={onPracticeBadge} onXp={onPracticeXp} onPracticeSubmit={onPracticeSubmit} />
         )}
@@ -1530,6 +1551,7 @@ export function App() {
             preSecurityDone={doneSet}
             onOpenPreSecurity={() => goTab("presecurity")}
             onOpenCareers={() => goTab("careers")}
+            onOpenStage={openStage}
             onOpenBadges={() => goTab("badges")}
             onResume={() => goTab(
               data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal
