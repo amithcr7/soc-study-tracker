@@ -24,7 +24,7 @@ import { askGemini } from "../server/src/tutor";
 import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/presecurity-data";
 import { PS_FILE_TASKS, PS_FILE_TASK_COUNT, PS_SAFETY_LINE } from "../client/src/presecurity-file-data";
 import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
-import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
+import { CS101_ADVANCED, CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
 import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
 
@@ -1140,18 +1140,42 @@ check("top5: room header difficulty/minutes/type/checklist",
   ["Easy", "Medium", "Hard"].includes(room.difficulty) && room.minutes > 0
   && ["Guided", "Challenge"].includes(room.type) && room.tasks.length >= 4
   && room.tasks.some((t) => t.includes("flag")));
-check("cs101: 14 sections, 42 lessons, 3 per section",
-  CS101_SECTIONS.length === 14 && CS101_TOTAL === 42
-  && CS101_SECTIONS.every((sec) => CS101_LESSONS.filter((l) => l.section === sec.num).length === 3));
+check("cs101: file rebuild 14 modules, 56 starter lessons, advanced challenges",
+  CS101_SECTIONS.length === 14 && CS101_TOTAL === 56
+  && CS101_SECTIONS[0]?.title === "Start Your Journey"
+  && CS101_SECTIONS[13]?.title === "OWASP Top 10 (2025)"
+  && CS101_LESSONS.every((l) => l.fileTask.idea.length > 10 && l.fileTask.task.length > 5 && l.fileTask.answer.length > 0)
+  && CS101_SECTIONS.every((sec) => (CS101_ADVANCED[sec.num] ?? []).length >= 2)
+  && FLAG_TASKS.filter((t) => t.id.startsWith("flag-cs101-m")).length === 14);
 const csFirst = CS101_LESSONS[0]!;
 const csWrong = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: (csFirst.check.correct + 1) % csFirst.check.options.length });
 check("cs101: wrong check answer fails", csWrong.status === 400);
 const csLocked = await call("completeCs101Lesson", { token: tokenTop5, lessonId: CS101_LESSONS[5]!.id, answer: CS101_LESSONS[5]!.check.correct });
 check("cs101: sequential locking enforced", csLocked.status === 400 && /locked/.test(csLocked.body.error ?? ""));
 const csDone = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: csFirst.check.correct });
-check("cs101: correct answer completes +30 XP once", csDone.body.xpAwarded === 30 && csDone.body.lessonsTotal === 42);
+check("cs101: correct answer completes +30 XP once", csDone.body.xpAwarded === 30 && csDone.body.lessonsTotal === 56);
 const csDone2 = await call("completeCs101Lesson", { token: tokenTop5, lessonId: csFirst.id, answer: csFirst.check.correct });
 check("cs101: XP once only", csDone2.body.xpAwarded === 0);
+const csFlagAnswers: Record<string, string> = {
+  "flag-cs101-m1": "CSA{search_like_a_pro}", "flag-cs101-m2": "CSA{ls_dash_a}",
+  "flag-cs101-m3": "CSA{rogue_admin}", "flag-cs101-m4": "CSA{grep_it}",
+  "flag-cs101-m5": "CSA{plaintext_leak}", "flag-cs101-m6": "CSA{weak_password}",
+  "flag-cs101-m7": "CSA{patch_your_systems}", "flag-cs101-m8": "CSA{never_trust_client}",
+  "flag-cs101-m9": "CSA{hidden_path}", "flag-cs101-m10": "CSA{follow_the_logs}",
+  "flag-cs101-m11": "CSA{deny_by_default}", "flag-cs101-m12": "CSA{peel_the_layers}",
+  "flag-cs101-m13": "CSA{think_before_click}", "flag-cs101-m14": "CSA{access_denied_next_time}",
+};
+for (const [flagId, answer] of Object.entries(csFlagAnswers)) {
+  const wrong = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: "CSA{wrong_flag}" });
+  const ok = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: answer });
+  check(`cs101 flag lab ${flagId}: wrong fails, correct pays XP`,
+    wrong.body.correct === false && ok.body.correct === true && ok.body.xpAwarded === 25);
+}
+const cs101UiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")).text();
+check("cs101 UI: starter task hidden answer + advanced challenges",
+  cs101UiSrc.includes("Starter task — try first, answer after")
+  && cs101UiSrc.includes("Advanced challenges")
+  && cs101UiSrc.includes("starter lessons"));
 check("careers: 20 paths in order, individual sections/lessons",
   CAREER_PATHS.length === 20 && CAREER_TOTAL_LESSONS === 240
   && CAREER_PATHS[0]?.title === "SOC Level 1"
@@ -1176,7 +1200,7 @@ const top5UiSrc = await Bun.file(join(import.meta.dir, "../client/src/top5.tsx")
 check("top5 UI: simulator, room header, flag, profile, cs101, careers markers",
   top5UiSrc.includes("SOC Simulator") && top5UiSrc.includes("Task checklist")
   && top5UiSrc.includes("Flag task") && top5UiSrc.includes("Public learner profile")
-  && top5UiSrc.includes("14 sections") && top5UiSrc.includes("every path free")
+  && top5UiSrc.includes("14 modules") && top5UiSrc.includes("every path free")
   && top5UiSrc.includes("certification preparation"));
 
 /* Advanced level: all 12 modules built (Amith approved everything) */

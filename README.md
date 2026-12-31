@@ -29,10 +29,15 @@ Practice, Compete. Every card opens its own content page.
 - **Cyber Security Learning Roadmap** — Computer Science Basics →
   Pre Security → Foundations → Cyber Security 101 → Career Skills →
   Advanced + Job Ready, with certificate progress and Resume learning.
-- **Cyber Security 101** — 14 sections / 42 lessons (foundations,
-  networking, web, Linux, Windows/AD, crypto, malware, phishing,
-  identity, cloud, SOC/SIEM, incident response, risk/careers, capstone),
-  sequential unlocking, server-graded checks, flag tasks.
+- **Cyber Security 101** — 14 modules / 56 starter lessons
+  (Start Your Journey, Linux Fundamentals, Windows and AD, Command
+  Line, Networking, Cryptography, Exploitation Basics, Web Hacking,
+  Offensive Security Tooling, Defensive Security, Security Solutions,
+  Defensive Security Tooling, Build Your Career, OWASP Top 10 2025),
+  from Amith's uploaded file: idea + task + hidden answer per lesson,
+  advanced challenges per module, 14 flag labs (CSA format, server
+  hash-checked, XP once), simulated/permitted labs only,
+  sequential unlocking, server-graded checks.
 - **Career Skills** — 20 free career paths, each with its own
   4 sections / 12 lessons (240 lessons): Security Analyst (SOC L1, SAL1
   prep, SOC L2, SAL2 prep, Advanced Endpoint, Defending Azure, Windows

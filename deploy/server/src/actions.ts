@@ -344,13 +344,13 @@ async function psDoneIdsOf(db: Db, userId: number): Promise<Set<string>> {
 }
 /* Advanced level unlock (Amith 2026-12-31): unlocks after foundation
    modules. Any one foundation path complete unlocks it: Pre Security
-   (37), Cyber Security 101 (42), or SOC Foundation Weeks 1-5 lessons.
+   (37), Cyber Security 101 (56), or SOC Foundation Weeks 1-5 lessons.
    Master ID bypasses (open access). Progress shows the closest path. */
 const SOC_FOUNDATION_IDS = WEEKS.filter((w) => w.week <= 5).flatMap((w) => w.topics.map((t) => t.id));
 function advancedFoundation(done: Set<string>) {
   const paths = [
     { label: "Pre Security (37 lessons)", ids: [...PS_LESSON_IDS] },
-    { label: "Cyber Security 101 (42 lessons)", ids: [...CS101_LESSON_IDS] },
+    { label: "Cyber Security 101 (56 lessons)", ids: [...CS101_LESSON_IDS] },
     { label: "SOC Foundation Weeks 1-5", ids: SOC_FOUNDATION_IDS },
   ].map((p) => ({ label: p.label, done: p.ids.filter((id) => done.has(id)).length, total: p.ids.length }));
   const complete = paths.find((p) => p.done >= p.total);

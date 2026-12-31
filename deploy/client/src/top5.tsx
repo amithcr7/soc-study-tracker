@@ -1,6 +1,6 @@
 /* Top-5 upgrade UI (Amith, 2026-12-31): room-style lesson headers,
    flag-answer tasks, hint ladder, SOC Simulator, public learner profile,
-   Cyber Security 101 (14 sections) and Career Skills path pages.
+   Cyber Security 101 (14 modules, 56 starter lessons) and Career Skills path pages.
    Original design/text. Flag answers and simulator answers are checked
    on the server only — they are not in this bundle. */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import {
   FLAG_TASK_BY_LESSON, HINT2_COST, SIM_ALERTS, SIM_NEXT_STEPS, SIM_SECONDS,
   SIM_SEVERITIES, SIM_VERDICTS, roomMeta, type FlagCourse, type FlagTask,
 } from "./top5-data";
-import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL, cs101Unlocked, type Cs101Lesson } from "./cs101-data";
+import { CS101_ADVANCED, CS101_LESSONS, CS101_SAFETY_LINE, CS101_SECTIONS, CS101_TOTAL, cs101Unlocked, type Cs101Lesson } from "./cs101-data";
 import { CAREER_COLUMNS, CAREER_PATHS, CAREER_PATH_MAP, type CareerLesson, type CareerPath } from "./career-data";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
 
@@ -410,6 +410,58 @@ export function PublicProfilePage(props: { shareId: string }) {
 }
 
 /* ---------------- Cyber Security 101 ---------------- */
+/* CS101 file task: answer hidden until learner responds. */
+function Cs101TaskCard(props: { lesson: Cs101Lesson }) {
+  const [response, setResponse] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const t = props.lesson.fileTask;
+  return (
+    <section aria-label="Starter lesson task" className="mt-5 rounded-2xl bg-[var(--surface-2)] p-4">
+      <h4 className="font-bold">🧪 Starter task — try first, answer after</h4>
+      <p className="mt-1 text-sm leading-6"><strong>Idea:</strong> {t.idea}</p>
+      <p className="mt-2 text-sm leading-6"><strong>Task:</strong> {t.task}</p>
+      <p className="mt-1 text-xs font-semibold text-[var(--dim)]">⚠️ {CS101_SAFETY_LINE}</p>
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`cs101-response-${props.lesson.id}`}>Your answer</label>
+      <textarea id={`cs101-response-${props.lesson.id}`} value={response}
+        onChange={(e) => setResponse(e.target.value)} rows={2}
+        placeholder="Write your answer here first…"
+        className="mt-1 w-full rounded-xl bg-[var(--surface)] px-3 py-2 text-sm ring-1 ring-[var(--border)]" />
+      <button type="button" disabled={!response.trim() || revealed} onClick={() => setRevealed(true)}
+        aria-label="Reveal starter task answer"
+        className="mt-2 min-h-11 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)] disabled:opacity-40">
+        {revealed ? "Answer shown" : "Reveal answer"}
+      </button>
+      {!response.trim() && <p className="mt-1 text-xs text-[var(--dim)]">Write your answer first — then reveal.</p>}
+      {revealed && <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm leading-6"><strong>Answer:</strong> {t.answer}</p>}
+    </section>
+  );
+}
+
+function Cs101AdvancedChallenges(props: { section: number }) {
+  const challenges = CS101_ADVANCED[props.section] ?? [];
+  const [revealed, setRevealed] = useState<boolean[]>(challenges.map(() => false));
+  if (!challenges.length) return null;
+  return (
+    <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-4">
+      <h4 className="font-bold">🔥 Advanced challenges</h4>
+      <div className="mt-2 grid gap-3">
+        {challenges.map((c, i) => (
+          <div key={c.q} className="rounded-xl bg-[var(--surface)] p-3">
+            <p className="text-sm leading-6">{i + 1}. {c.q}</p>
+            <button type="button" disabled={revealed[i]}
+              onClick={() => setRevealed((prev) => prev.map((r, j) => (j === i ? true : r)))}
+              aria-label={`Reveal advanced challenge ${i + 1} answer`}
+              className="mt-2 min-h-11 rounded-full px-4 py-2 text-sm font-bold text-[var(--accent)] ring-1 ring-[var(--border)] disabled:opacity-40">
+              {revealed[i] ? "Answer shown" : "Think first, then reveal"}
+            </button>
+            {revealed[i] && <p className="mt-2 text-sm leading-6"><strong>Answer:</strong> {c.a}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Cs101LessonView(props: { lesson: Cs101Lesson; done: boolean; flagsDone: string[]; onBack: () => void }) {
   const { lesson } = props;
   const invalidate = useInvalidate();
@@ -436,6 +488,7 @@ function Cs101LessonView(props: { lesson: Cs101Lesson; done: boolean; flagsDone:
       <h4 className="mt-5 font-bold">Hands-on — do it now</h4>
       <p className="mt-1 text-sm leading-6">{lesson.handsOn}</p>
       <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm"><strong>Expected output:</strong> {lesson.expected}</p>
+      <Cs101TaskCard lesson={lesson} />
       <FlagForLesson lessonId={lesson.id} flagsDone={props.flagsDone} />
       <QuickCheck questionKey={lesson.id} q={lesson.check.q} options={lesson.check.options}
         hint={lesson.check.hint} done={props.done}
@@ -464,7 +517,7 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[] }) {
       <div className="rounded-3xl bg-[var(--surface)] p-5">
         <h2 className="text-2xl font-bold">🧭 Cyber Security 101</h2>
         <p className="mt-1 text-sm leading-6">
-          14 sections · {CS101_TOTAL} lessons · advanced level, very simple English. {isMasterOpen() ? MASTER_OPEN_NOTE : "Sections unlock one by one."}
+          14 modules · {CS101_TOTAL} starter lessons · 14 flag labs · advanced challenges per module, very simple English. {isMasterOpen() ? MASTER_OPEN_NOTE : "Sections unlock one by one."}
           Server-graded checks, +30 XP per lesson once, flag tasks inside.
         </p>
         <p className="mt-2 text-sm font-bold">Progress: {doneCount}/{CS101_TOTAL} lessons · {percent}%</p>
@@ -505,6 +558,7 @@ export function Cs101Page(props: { done: Set<string>; flagsDone: string[] }) {
                   })}
                 </ol>
               )}
+              {open && <Cs101AdvancedChallenges section={sec.num} />}
             </article>
           );
         })}

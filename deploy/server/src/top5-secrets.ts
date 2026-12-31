@@ -43,6 +43,20 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-ps-file-packet": "5f140f4e4680f7eb70dadc75f9b926772642f134972e71788554ec401673352b",
   "flag-ps-file-source": "c585fd36c4ad5b4513350372c0760f0d11aeda5b244f60e0ef23a697eb7878e4",
   "flag-ps-file-access": "1096f47f8a7fadef1f33995d5b55b2fd8b272c070fc8087b2451096302001278",
+  "flag-cs101-m1": "e0e52513010a8f20cb6673cda487f8184b4a29e728e8379fdd9cb3de76909821",
+  "flag-cs101-m2": "370646d485aaaf8c55dc337fe88279ab34978a1798468f2bf5cf3c22e6f9ff7d",
+  "flag-cs101-m3": "45f1a0c8e7a12ac8fc65ccb587a8cb15a699cd772329bf3a6a6e271c9148a0b9",
+  "flag-cs101-m4": "237d385e7cdc11fa16a909531d64641678353356ffbca34cfa0430e8061e3856",
+  "flag-cs101-m5": "a826eed2c242c560842671ea29fd59a8400967787d4d6b7e1e5b54335e3576f5",
+  "flag-cs101-m6": "ba298d9d85e311057d1a08e1abdd7360f0505a5d69c59f390c284cf044482d0e",
+  "flag-cs101-m7": "d4c4e8e7dec459987cd8d7ff6c3276fcca65c410efad7fc5cb0d47311d1960d3",
+  "flag-cs101-m8": "daa85b647a7c9c75dd00ffe4525865246302ed3fa55a9527f48c503bdceaebc1",
+  "flag-cs101-m9": "d1a370f05504ebe7ab530e21420f72081524b3e95fdc643671dca1eb629fb3d8",
+  "flag-cs101-m10": "6fdba9c88102802306eb3290fb5e063c9049b5df1f6cdd91803b1bef6bcad6d7",
+  "flag-cs101-m11": "5aeb4ec445201df737b1c5169c78ef2cd3eeb6c018d0b9f8ecc27d76a3f51eca",
+  "flag-cs101-m12": "f0b4d7f16dfe7f5bf4169aa19ecea770d7fa472508765adc0bafc944adeab3b8",
+  "flag-cs101-m13": "b672501b77e701e0d2b8411575a3b0a545d2ded53b019b05212baf200b43e4ce",
+  "flag-cs101-m14": "78f8cbc3764e012230b167c4daeb8fe50ad87ff0c2d0f07acaeacfb887b5662c",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -86,6 +100,20 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-ps-file-packet": "no, underscore, plaintext (one word).",
   "flag-ps-file-source": "view, underscore, source.",
   "flag-ps-file-access": "check, underscore, ownership.",
+  "flag-cs101-m1": "Flag words: search like a pro — join with underscores inside CSA braces.",
+  "flag-cs101-m2": "Flag words: ls dash a — join with underscores inside CSA braces.",
+  "flag-cs101-m3": "Flag words: rogue admin — join with underscores inside CSA braces.",
+  "flag-cs101-m4": "Flag words: grep it — join with underscores inside CSA braces.",
+  "flag-cs101-m5": "Flag words: plaintext leak — join with underscores inside CSA braces.",
+  "flag-cs101-m6": "Flag words: weak password — join with underscores inside CSA braces.",
+  "flag-cs101-m7": "Flag words: patch your systems — join with underscores inside CSA braces.",
+  "flag-cs101-m8": "Flag words: never trust client — join with underscores inside CSA braces.",
+  "flag-cs101-m9": "Flag words: hidden path — join with underscores inside CSA braces.",
+  "flag-cs101-m10": "Flag words: follow the logs — join with underscores inside CSA braces.",
+  "flag-cs101-m11": "Flag words: deny by default — join with underscores inside CSA braces.",
+  "flag-cs101-m12": "Flag words: peel the layers — join with underscores inside CSA braces.",
+  "flag-cs101-m13": "Flag words: think before click — join with underscores inside CSA braces.",
+  "flag-cs101-m14": "Flag words: access denied next time — join with underscores inside CSA braces.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.

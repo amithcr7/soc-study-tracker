@@ -93,7 +93,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "roadmap", label: "Roadmap", desc: "Cyber Security Learning Roadmap — basics to job ready", glyph: "🗺️" },
   { key: "presecurity", label: "Pre Security", desc: "7 modules, 37 advanced lessons in simple English", glyph: "🌐" },
   { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
-  { key: "cs101", label: "Cyber Security 101", desc: "14 sections, 42 lessons, advanced in simple English", glyph: "🧭" },
+  { key: "cs101", label: "Cyber Security 101", desc: "14 modules, 56 starter lessons, advanced in simple English", glyph: "🧭" },
   { key: "simulator", label: "SOC Simulator", desc: "Timed alert triage shift with score report", glyph: "🛡️" },
   { key: "advanced", label: "Advanced", desc: "Advanced SOC + Bug Bounty tracks — SOC Modules 1-2: SIEM + Detection rules", glyph: "🚀" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
