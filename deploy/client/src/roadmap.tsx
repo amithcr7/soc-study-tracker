@@ -268,7 +268,7 @@ export function CyberRoadmap(props: {
               <path d="M100 55 C 220 5, 300 105, 400 55 S 540 80, 520 150 C 500 215, 260 190, 160 165" fill="none" stroke="var(--border)" strokeWidth="3" strokeDasharray="8 8" strokeLinecap="round" />
             </svg>
             {MAP_NODES.map((node, i) => {
-              const colors = ["#22D3EE", "#34D399", "#818CF8", "#FBBF24", "#E879F9", "#F87171"];
+              const colors = ["#34D399", "#38BDF8", "#FB923C", "#F472B6", "#A78BFA", "#FACC15"]; // CS green, PreSec blue, Foundations orange, CS101 pink, Career purple, JobReady yellow
               const color = colors[i % 6]!;
               const pct = node.target === "presecurity" ? Math.round((psDone / 37) * 100)
                 : node.target === "soc" ? Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100)
@@ -292,11 +292,8 @@ export function CyberRoadmap(props: {
                   <span
                     aria-hidden="true"
                     data-node-state={state}
-                    style={{
-                      background: `radial-gradient(circle at 30% 25%, ${color}66, var(--surface-2) 74%)`,
-                      boxShadow: `inset 0 0 0 3px ${color}, 0 8px 24px ${color}33`,
-                    }}
-                    className={`relative grid place-items-center rounded-full ${i % 2 === 0 ? "h-24 w-24" : "h-20 w-20"} ${
+                    style={{ ["--bubble-color" as string]: color, ["--bubble-glow" as string]: `${color}99` }}
+                    className={`glass-bubble relative grid place-items-center rounded-full ${i % 2 === 0 ? "h-24 w-24" : "h-20 w-20"} ${
                       state === "locked" ? "opacity-60" : ""
                     } ${state === "current" ? "glow-current" : ""}`}
                   >

@@ -316,3 +316,22 @@ main section { animation: page-in 280ms ease both; }
   .map-bubble { transition: none; }
   .map-bubble:hover, .map-bubble:focus-visible, .map-bubble-selected { transform: none; }
 }
+
+/* Design B glass bubbles (Amith: "glow sign diffent for everything"):
+   each bubble glows in its own color (--bubble-glow / --bubble-color),
+   glass highlight on top, hover/tap grows with stronger own-color glow. */
+.glass-bubble {
+  background: linear-gradient(145deg, rgba(255,255,255,0.28), rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.02)),
+    radial-gradient(circle at 30% 22%, var(--bubble-glow, rgba(52,211,153,0.5)), transparent 68%),
+    var(--surface-2);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -10px 18px rgba(0,0,0,0.22),
+    0 0 0 2px var(--bubble-color, var(--accent)), 0 8px 26px var(--bubble-glow, rgba(52,211,153,0.45));
+}
+.map-bubble:hover .glass-bubble, .map-bubble:focus-visible .glass-bubble,
+.glass-bubble:hover, .glass-bubble:focus-visible {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -10px 18px rgba(0,0,0,0.22),
+    0 0 0 2px var(--bubble-color, var(--accent)), 0 12px 38px var(--bubble-glow, rgba(52,211,153,0.65)),
+    0 0 30px var(--bubble-glow, rgba(52,211,153,0.65));
+}

@@ -50,11 +50,11 @@ function NodeCard(props: {
       aria-pressed={props.selected}
       aria-label={`${node.courseLabel}: ${node.title}. ${meta.label}. ${progress.done} of ${progress.total} lessons done.${binds ? ` Bound to ${binds} similar modules.` : ""} Tap for links.`}
       style={{
-        ["--bubble-glow" as string]: `${bubbleColor(node.course)}66`,
-        background: `radial-gradient(circle at 22% 18%, ${bubbleColor(node.course)}2e, var(--surface) 62%)`,
+        ["--bubble-glow" as string]: `${bubbleColor(node.course)}99`,
+        ["--bubble-color" as string]: bubbleColor(node.course),
       }}
       title={`${node.title} — ${meta.label}. Tap to see what it unlocks and binds to.`}
-      className={`map-bubble w-full rounded-[2rem] p-4 text-left ring-2 ${
+      className={`map-bubble glass-bubble w-full rounded-[2rem] p-4 text-left ring-2 ${
         props.selected
           ? "map-bubble-selected ring-[var(--accent)]"
           : props.highlighted
