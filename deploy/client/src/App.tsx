@@ -1238,9 +1238,9 @@ export function App() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-7xl px-4 lg:flex lg:items-start lg:gap-8">
+      <div className="mx-auto grid w-full max-w-7xl px-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* Desktop sidebar — course modules, Udemy style */}
-        <aside className="sidebar-scroll sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-80 shrink-0 overflow-y-auto px-2 pt-2 pb-10 lg:block">
+        <aside className="sidebar-scroll sticky top-24 hidden h-[calc(100dvh-7.5rem)] w-80 shrink-0 overflow-y-auto overscroll-contain px-2 pt-2 pb-8 lg:block">
           {tab !== "branches" && (
           <div className="rounded-2xl bg-[var(--surface)] p-4">
             <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
@@ -1944,41 +1944,8 @@ export function App() {
         )}
       </main>
 
-      </div>
-
-      {levelUpQueue[0] && (
-        <LevelUpPopup
-          level={levelUpQueue[0]}
-          xpTotal={xp.total}
-          onClose={() => setLevelUpQueue((q) => q.slice(1))}
-        />
-      )}
-      {!levelUpQueue[0] && popupBadge && (
-        <BadgePopup
-          badge={popupBadge}
-          remaining={badgeQueue.length - 1}
-          onClose={() => setBadgeQueue((q) => q.slice(1))}
-          onSeeAll={() => {
-            setBadgeQueue([]);
-            goTab("badges");
-          }}
-        />
-      )}
-      {!levelUpQueue[0] && !popupBadge && unlockWeek !== null && (
-        <UnlockPopup
-          week={unlockWeek}
-          weekTitle={WEEKS.find((w) => w.week === unlockWeek)?.title ?? ""}
-          onClose={() => setUnlockWeek(null)}
-          onGo={() => {
-            const target = unlockWeek;
-            setUnlockWeek(null);
-            goWeek(target);
-          }}
-        />
-      )}
-
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <footer className="mt-4 w-full min-w-0 rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] lg:col-start-2">
+        <div className="w-full px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div>
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
@@ -2031,6 +1998,40 @@ export function App() {
           </div>
         </div>
       </footer>
+      </div>
+
+      {levelUpQueue[0] && (
+        <LevelUpPopup
+          level={levelUpQueue[0]}
+          xpTotal={xp.total}
+          onClose={() => setLevelUpQueue((q) => q.slice(1))}
+        />
+      )}
+      {!levelUpQueue[0] && popupBadge && (
+        <BadgePopup
+          badge={popupBadge}
+          remaining={badgeQueue.length - 1}
+          onClose={() => setBadgeQueue((q) => q.slice(1))}
+          onSeeAll={() => {
+            setBadgeQueue([]);
+            goTab("badges");
+          }}
+        />
+      )}
+      {!levelUpQueue[0] && !popupBadge && unlockWeek !== null && (
+        <UnlockPopup
+          week={unlockWeek}
+          weekTitle={WEEKS.find((w) => w.week === unlockWeek)?.title ?? ""}
+          onClose={() => setUnlockWeek(null)}
+          onGo={() => {
+            const target = unlockWeek;
+            setUnlockWeek(null);
+            goWeek(target);
+          }}
+        />
+      )}
+
+
       <AiTutor token={token} userName={data?.user.name} />
     </div>
   );

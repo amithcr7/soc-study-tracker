@@ -1115,6 +1115,11 @@ check("tidy dashboard: roadmap under Your progress in right column",
 check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
   themeSrc.includes(".sidebar-scroll") && themeSrc.includes("scrollbar-width: thin")
   && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-4"'));
+check("layout: footer in main column, sidebar full height no clip",
+  appSrc.includes("lg:grid-cols-[20rem_minmax(0,1fr)]")
+  && appSrc.includes("h-[calc(100dvh-7.5rem)]")
+  && appSrc.includes("lg:col-start-2")
+  && appSrc.indexOf("</main>") < appSrc.indexOf("lg:col-start-2"));
 check("tidy dashboard: AI Tutor small round icon",
   tutorSrc.includes("ai-tutor-fab") && tutorSrc.includes("h-12 w-12")
   && tutorSrc.includes('title={open ? "Close AI Tutor" : "AI Tutor"}'));
