@@ -985,29 +985,16 @@ export function App() {
               </form>
               <button
                 type="button"
-                aria-label={`Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP${xp.next ? `, ${xp.toNext} XP to next level` : ""}. Open badges and XP page`}
+                aria-label={`Progress: Level ${xp.current.level} ${xp.current.title}, ${xp.total} XP, ${earnedBadgeCount} of ${totalBadgeCount} badges, ${streak} day streak, course ${roadmapPct} percent done. Open badges and XP page`}
                 onClick={() => goTab("badges")}
-                className="min-h-11 rounded-full bg-[var(--surface-2)] px-2 py-1.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-[var(--amber)] sm:px-3 sm:text-sm"
+                className="glow-current min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-[var(--amber)] sm:text-sm"
               >
                 <span aria-hidden="true">{xp.current.glyph} </span>
                 Lv {xp.current.level}
-                <span className="hidden 2xl:inline"> {xp.current.title}</span>
-                <span className="font-mono"> · ⭐{xp.total.toLocaleString()}</span>
+                <span className="font-mono text-[var(--amber)]"> ⭐{xp.total.toLocaleString()} XP</span>
+                <span className="hidden font-mono sm:inline"> · 🏅{earnedBadgeCount}/{totalBadgeCount}</span>
+                <span className="hidden md:inline"> · <StreakFlame streak={streak} /> {streak}d · {roadmapPct}%</span>
               </button>
-              <button
-                type="button"
-                aria-label={`My badges: ${earnedBadgeCount} of ${totalBadgeCount} earned. Open badges page`}
-                onClick={() => goTab("badges")}
-                className="hidden min-h-11 rounded-full bg-[var(--surface-2)] px-3 py-1.5 font-mono text-sm font-semibold whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
-              >
-                🏅 {earnedBadgeCount}/{totalBadgeCount}
-              </button>
-              <span
-                className="hidden rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm whitespace-nowrap ring-1 ring-[var(--border)] xl:block"
-                aria-label={`${streak} day streak, course ${roadmapPct} percent done`}
-              >
-                <StreakFlame streak={streak} /> · {roadmapPct}%
-              </span>
               <button
                 type="button"
                 aria-label={`My profile: ${data?.user.name ?? "account"}${data?.user.isMaster ? ", Master ID" : ""}${data?.user.email ? `, ${data.user.email}` : ""}. Open profile and logout`}
@@ -1142,7 +1129,7 @@ export function App() {
 
       <div className="mx-auto w-full max-w-7xl px-4 lg:flex lg:items-start lg:gap-8">
         {/* Desktop sidebar — course modules, Udemy style */}
-        <aside className="sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-72 shrink-0 overflow-y-auto pt-6 pb-8 lg:block">
+        <aside className="sticky top-24 hidden max-h-[calc(100vh-7.5rem)] w-80 shrink-0 overflow-y-auto px-2 pt-8 pb-10 lg:block">
           <div className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
             <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">
               {new Date().toLocaleDateString(undefined, {

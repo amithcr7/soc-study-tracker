@@ -71,7 +71,7 @@ export function AiTutor(props: {
         aria-label={open ? "Close AI Tutor chat" : "Open AI Tutor chat — ask SOC doubts in simple English"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="fixed right-4 bottom-5 z-[60] flex min-h-14 items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)] shadow-[0_8px_28px_rgba(8,145,178,0.45)] ring-1 ring-black/10 transition-transform hover:scale-105"
+        className="fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-[60] flex min-h-14 items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)] shadow-[0_0_18px_rgba(34,211,238,0.35)] ring-1 ring-black/10 transition-transform hover:scale-105"
       >
         <span aria-hidden="true" className="text-2xl leading-none">{open ? "✕" : "🤖"}</span>
         <span className="hidden min-[430px]:inline">{open ? "Close" : "AI Tutor"}</span>

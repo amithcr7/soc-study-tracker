@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 /* Safe-area utilities (were provided by the tailwindcss-safe-area plugin
    in the Muse Space build; plain CSS here so the build is standalone). */
@@ -24,23 +24,25 @@
   --text-4xl--line-height: 40px;
   --text-5xl: 48px;
   --text-5xl--line-height: 52px;
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* SOC command center theme (Amith, 2026-12-31): calm dark, cyan
+   actions, amber only XP/level/streak, green completed, red Bug Bounty. */
 :root {
-  color-scheme: light dark;
-  --bg: #eef1f6;
-  --surface: #ffffff;
-  --surface-2: #e3e9f2;
-  --text: #0e1626;
-  --dim: #55637a;
-  --border: #d3dbe8;
-  --accent: #0891b2;
-  --on-accent: #ffffff;
-  --amber: #b45309;
-  --green: #15803d;
-  --red: #dc2626;
+  color-scheme: dark;
+  --bg: #0A0F1C;
+  --surface: #121A2B;
+  --surface-2: #182238;
+  --text: #E6EDF7;
+  --dim: #95A3BC;
+  --border: #243049;
+  --accent: #22D3EE;
+  --on-accent: #06222B;
+  --amber: #FBBF24;
+  --green: #34D399;
+  --red: #F87171;
   --radius: 14px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-2);
@@ -49,24 +51,20 @@
   --space-accent: var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1220;
-    --surface: #121c2e;
-    --surface-2: #1a2740;
-    --text: #e8eef8;
-    --dim: #93a3bd;
-    --border: #26344f;
-    --accent: #22d3ee;
-    --on-accent: #06222b;
-    --amber: #f59e0b;
-    --green: #4ade80;
-    --red: #f87171;
-  }
-}
-
 body {
   font-family: var(--font-sans);
+  background-color: var(--bg);
+  /* Faint command-center grid, calm for long study sessions */
+  background-image:
+    linear-gradient(rgba(36, 48, 73, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(36, 48, 73, 0.35) 1px, transparent 1px);
+  background-size: 32px 32px;
+  /* Room so the floating AI Tutor button never covers content */
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+/* Soft cyan glow: current lesson / main button only */
+.glow-current {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(34, 211, 238, 0.35);
 }
 
 @layer base {

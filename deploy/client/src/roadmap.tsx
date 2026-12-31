@@ -77,7 +77,7 @@ function CourseCard(props: {
   const pct = pctOf(props.progress);
   return (
     <article
-      className={`rounded-3xl bg-[var(--surface)] p-5 ring-2 ${props.green ? "ring-[var(--green)]" : "ring-[var(--accent)]"}`}
+      className={`rounded-3xl bg-[var(--surface)] p-5 ring-2 ${props.green ? "ring-[var(--red)]" : "ring-[var(--accent)]"}`}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-4xl" aria-hidden="true">{props.glyph}</p>
@@ -92,7 +92,7 @@ function CourseCard(props: {
       <p className="mt-1 text-sm text-[var(--dim)]">{props.desc}</p>
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
         <div
-          className={`h-full rounded-full transition-all ${props.green ? "bg-[var(--green)]" : "bg-[var(--accent)]"}`}
+          className={`h-full rounded-full transition-all ${props.green ? "bg-[var(--red)]" : "bg-[var(--accent)]"}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -268,7 +268,14 @@ export function CyberRoadmap(props: {
                 >
                   <span
                     aria-hidden="true"
-                    className="grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ring-[var(--accent)]"
+                    data-node-state={i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed" : i <= 2 ? "current" : "locked"}
+                    className={`grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ${
+                      i === 0 || (node.target === "presecurity" && psDone >= 37)
+                        ? "ring-[var(--green)]"
+                        : i <= 2
+                          ? "glow-current ring-[var(--accent)]"
+                          : "opacity-60 ring-[var(--border)]"
+                    }`}
                   >
                     <span className="-rotate-45 text-2xl">{node.glyph}</span>
                   </span>

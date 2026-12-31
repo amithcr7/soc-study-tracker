@@ -809,6 +809,8 @@ check("branches home shows SOC Analyst + Bug Bounty unnumbered",
    page after login only; logged-out page stays branches-only. */
 const roadmapSrc = await Bun.file(join(import.meta.dir, "../client/src/roadmap.tsx")).text();
 const psDataSrc = await Bun.file(join(import.meta.dir, "../client/src/presecurity-data.ts")).text();
+const themeSrc = await Bun.file(join(import.meta.dir, "../client/src/theme.css")).text();
+const tutorSrc = await Bun.file(join(import.meta.dir, "../client/src/tutor.tsx")).text();
 const psUiSrc = await Bun.file(join(import.meta.dir, "../client/src/presecurity.tsx")).text();
 check("roadmap page has all stages in simple English",
   roadmapSrc.includes("Cyber Security Learning Roadmap")
@@ -1008,6 +1010,21 @@ check("career info columns open content pages, no dead cards",
 check("stage pages have real content and next links",
   roadmapSrc.includes("Prompt injection") && roadmapSrc.includes("DevSecOps")
   && roadmapSrc.includes("CIA triad") && roadmapSrc.includes("nextLabel"));
+
+check("soc command center theme colors and fonts",
+  themeSrc.includes("#0A0F1C") && themeSrc.includes("#121A2B")
+  && themeSrc.includes("#243049") && themeSrc.includes("#E6EDF7")
+  && themeSrc.includes("#95A3BC") && themeSrc.includes("#22D3EE")
+  && themeSrc.includes("#FBBF24") && themeSrc.includes("#34D399")
+  && themeSrc.includes("#F87171") && themeSrc.includes("Inter")
+  && themeSrc.includes("JetBrains Mono") && themeSrc.includes("background-size: 32px 32px")
+  && themeSrc.includes("glow-current"));
+check("single progress chip and tutor safe spacing",
+  appSrc.includes("Progress: Level") && tutorSrc.includes("safe-area-inset-bottom")
+  && themeSrc.includes("padding-bottom: calc(5.5rem"));
+check("roadmap nodes completed current locked states",
+  roadmapSrc.includes("data-node-state") && roadmapSrc.includes('"completed"')
+  && roadmapSrc.includes('"current"') && roadmapSrc.includes('"locked"'));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
