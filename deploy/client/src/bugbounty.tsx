@@ -81,20 +81,20 @@ export function BranchesHome(props: {
 
           <h3 className="text-lg font-bold">Learning paths</h3>
           <DifficultyLegend />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
             {paths.map((path) => (
-              <article key={path.name} className="dashboard-card rounded-3xl bg-[var(--surface)] p-5">
-                <div className="flex items-start justify-between gap-3">
+              <article key={path.name} className="path-card dashboard-card flex h-full flex-col rounded-3xl bg-[var(--surface)] p-5">
+                <div className="flex min-h-14 items-start justify-between gap-3">
                   <p className="text-4xl" aria-hidden="true">{path.icon}</p>
                   <DifficultyBadge label={path.difficulty} />
                 </div>
                 <h4 className="mt-2 text-xl font-bold">{path.name}</h4>
-                <p className="mt-1 text-sm text-[var(--dim)]">{path.desc}</p>
+                <p className="mt-1 min-h-15 text-sm text-[var(--dim)]">{path.desc}</p>
                 <p className="mt-3 font-mono text-xs text-[var(--dim)]">{path.total} lessons · {path.done} done · {path.pct}%</p>
                 <ProgressBar pct={path.pct} />
-                <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{path.meta}</p>
+                <p className="mt-1.5 mb-4 min-h-8 font-mono text-xs text-[var(--dim)]">{path.meta}</p>
                 <button type="button" onClick={path.onOpen} aria-label={`Open ${path.name} learning path`}
-                  className="mt-4 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
+                  className="path-card-cta mt-auto min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
                   {path.cta}
                 </button>
               </article>

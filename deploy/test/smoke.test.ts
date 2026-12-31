@@ -1115,6 +1115,12 @@ check("redesign: green main accent",
 check("tidy dashboard: roadmap under Your progress in right column",
   bbSrc.indexOf("Your progress") < bbSrc.indexOf("Cyber Security Learning Roadmap")
   && bbSrc.includes("dashboard-grid") && bbSrc.includes("dashboard-card glow-current"));
+check("path cards: equal height, CTA buttons pinned to bottom aligned",
+  bbSrc.includes("grid items-stretch gap-4 sm:grid-cols-2")
+  && bbSrc.includes("path-card dashboard-card flex h-full flex-col")
+  && bbSrc.includes("path-card-cta mt-auto min-h-11 w-full")
+  && roadmapSrc.includes("path-card flex h-full flex-col")
+  && roadmapSrc.includes("path-card-cta mt-auto min-h-11 w-full"));
 check("tidy dashboard: slim sidebar scrollbar, no empty space above tabs",
   themeSrc.includes(".sidebar-scroll") && themeSrc.includes("scrollbar-width: thin")
   && appSrc.includes("sidebar-scroll sticky") && appSrc.includes('tab !== "branches" ? "mt-4"'));

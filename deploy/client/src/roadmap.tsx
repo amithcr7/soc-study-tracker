@@ -79,7 +79,7 @@ function CourseCard(props: {
   const pct = pctOf(props.progress);
   return (
     <article
-      className={`rounded-3xl bg-[var(--surface)] p-5 ring-2 ${props.green ? "ring-[var(--red)]" : "ring-[var(--accent)]"}`}
+      className={`path-card flex h-full flex-col rounded-3xl bg-[var(--surface)] p-5 ring-2 ${props.green ? "ring-[var(--red)]" : "ring-[var(--accent)]"}`}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-4xl" aria-hidden="true">{props.glyph}</p>
@@ -91,21 +91,21 @@ function CourseCard(props: {
         </p>
       </div>
       <h3 className="mt-2 text-xl font-bold">{props.title}</h3>
-      <p className="mt-1 text-sm text-[var(--dim)]">{props.desc}</p>
+      <p className="mt-1 min-h-15 text-sm text-[var(--dim)]">{props.desc}</p>
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
         <div
           className={`h-full rounded-full transition-all ${props.green ? "bg-[var(--red)]" : "bg-[var(--accent)]"}`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">
+      <p className="mt-1.5 mb-4 font-mono text-xs text-[var(--dim)]">
         {props.progress.lessonsDone}/{props.progress.lessonsTotal} lessons done · {props.extra}
       </p>
       <button
         type="button"
         onClick={props.onAction}
         aria-label={props.actionLabel}
-        className={`mt-4 min-h-11 w-full rounded-full py-2.5 font-semibold ${
+        className={`path-card-cta mt-auto min-h-11 w-full rounded-full py-2.5 font-semibold ${
           props.green ? "bg-[var(--green)] text-black" : "bg-[var(--accent)] text-[var(--on-accent)]"
         }`}
       >
@@ -371,7 +371,7 @@ export function CyberRoadmap(props: {
         <p className="text-center font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
           Step 5 · Cyber Security Career Skills — choose your direction
         </p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid items-stretch gap-4 sm:grid-cols-2">
           <CourseCard
             glyph="🛡️"
             title="SOC Analyst"
