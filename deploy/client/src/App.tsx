@@ -55,6 +55,7 @@ import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
 import { CyberRoadmap, StagePage, type StageId } from "./roadmap";
+import { LearningMapPage } from "./learning-map";
 import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePage, RoomHeader, ShareProfileCard, SocSimulatorPage } from "./top5";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
@@ -86,7 +87,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "advanced" | "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "map" | "advanced" | "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Home", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🏠" },
@@ -94,6 +95,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "bugbounty", label: "Bug Bounty", desc: "70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "Cyber Security Learning Roadmap — basics to job ready", glyph: "🗺️" },
+  { key: "map", label: "Learning Map", desc: "Complete this module → it unlocks and binds to so and so", glyph: "🧭" },
   { key: "presecurity", label: "Pre Security", desc: "7 modules, 37 advanced lessons in simple English", glyph: "🌐" },
   { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
   { key: "cs101", label: "Cyber Security 101", desc: "14 modules, 56 starter lessons, advanced in simple English", glyph: "🧭" },
@@ -118,7 +120,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
    "give seperate pages for everything"). */
 const TAB_HASH: Record<Tab, string> = {
   branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
-  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", advanced: "#/advanced", learner: "#/learner", stage: "#/stage",
+  roadmap: "#/roadmap", map: "#/map", presecurity: "#/pre-security", careers: "#/career-skills", careerpath: "#/careers", cs101: "#/cyber-security-101", simulator: "#/soc-simulator", advanced: "#/advanced", learner: "#/learner", stage: "#/stage",
   today: "#/today", practice: "#/practice", terminal: "#/terminal",
   missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
   badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
@@ -649,6 +651,9 @@ export function App() {
     () => new Set((data?.doneTopicIds ?? []).filter((id) => /^w\d+t\d+$/.test(id))),
     [data],
   );
+  /* Full done set across every course (Pre Security / CS101 / Career /
+     Advanced / Learning Map read their own lesson ids from it). */
+  const allDoneSet = useMemo(() => new Set(data?.doneTopicIds ?? []), [data]);
   const bbDoneSet = useMemo(
     () => new Set((data?.doneTopicIds ?? []).filter((id) => id.startsWith("bb-"))),
     [data],
@@ -1016,7 +1021,7 @@ export function App() {
             <nav aria-label="Top menu" className="ml-2 hidden items-center gap-1 md:flex">
               {([
                 { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
+                { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
                 { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
                 { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
               ]).map((item) => (
@@ -1076,7 +1081,7 @@ export function App() {
           <nav aria-label="Top menu mobile" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
             {([
               { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
-              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
+              { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
               { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
               { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
             ]).map((item) => (
@@ -1367,6 +1372,7 @@ export function App() {
             onOpenSoc={() => goTab("course")}
             onOpenBugBounty={() => goTab("bugbounty")}
             onOpenRoadmap={() => goTab("roadmap")}
+            onOpenMap={() => goTab("map")}
             onOpenBadges={() => goTab("badges")}
           />
         )}
@@ -1467,7 +1473,7 @@ export function App() {
         {data && tab === "presecurity" && psLessonId !== null && (
           <PreSecurityLessonPage
             lessonId={psLessonId}
-            doneSet={doneSet}
+            doneSet={allDoneSet}
             flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
@@ -1482,7 +1488,7 @@ export function App() {
         {data && tab === "presecurity" && psLessonId === null && psModule !== null && (
           <PreSecurityModulePage
             moduleNum={psModule}
-            doneSet={doneSet}
+            doneSet={allDoneSet}
             flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
@@ -1496,7 +1502,7 @@ export function App() {
         )}
         {data && tab === "presecurity" && psLessonId === null && psModule === null && (
           <PreSecurityPage
-            doneSet={doneSet}
+            doneSet={allDoneSet}
             flagsDone={data.flagsDone}
             busy={completePreSecurity.isPending}
             onComplete={async (lessonId, answers) => {
@@ -1509,14 +1515,14 @@ export function App() {
           />
         )}
         {data && tab === "careers" && (
-          <CareersPage done={doneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
+          <CareersPage done={allDoneSet} onOpen={(pathId) => navigate({ tab: "careerpath", psModule: null, psLessonId: null, careerPathId: pathId })} />
         )}
         {data && tab === "careerpath" && careerPathId && (
-          <CareerPathPage pathId={careerPathId} done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} onBack={() => goTab("careers")} />
+          <CareerPathPage pathId={careerPathId} done={allDoneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} onBack={() => goTab("careers")} />
         )}
-        {data && tab === "cs101" && <Cs101Page done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />}
+        {data && tab === "cs101" && <Cs101Page done={allDoneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />}
         {data && tab === "advanced" && (
-          <AdvancedLevelPage done={doneSet} flagsDone={data.flagsDone} advanced={data.advanced} initialLessonId={deepLessonId} />
+          <AdvancedLevelPage done={allDoneSet} flagsDone={data.flagsDone} advanced={data.advanced} initialLessonId={deepLessonId} />
         )}
         {data && tab === "simulator" && (
           <SocSimulatorPage bestScore={data.socSimulator.bestScore} attempts={data.socSimulator.attempts} />
@@ -1524,7 +1530,7 @@ export function App() {
         {tab === "learner" && shareId && <PublicProfilePage shareId={shareId} />}
 
         {data && tab === "stage" && stageId === "cyber-101" && (
-          <Cs101Page done={doneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />
+          <Cs101Page done={allDoneSet} flagsDone={data.flagsDone} initialLessonId={deepLessonId} />
         )}
         {data && tab === "stage" && stageId !== null && stageId !== "cyber-101" && (
           <StagePage
@@ -1610,6 +1616,21 @@ export function App() {
           />
         )}
 
+        {data && tab === "map" && (
+          <>
+          <PageBreadcrumb trail={[
+            { label: "Roadmap", onClick: () => goTab("roadmap") },
+            { label: "Learning Map" },
+          ]} />
+          <LearningMapPage
+            done={allDoneSet}
+            socKcPassed={bossPassedWeeks}
+            bbKcPassed={new Set([...bbBossByWeek.entries()].filter(([, b]) => b.passedAt).map(([w]) => w))}
+            advancedUnlocked={data.advanced.unlocked}
+            isMaster={data.user.isMaster}
+          />
+          </>
+        )}
         {data && tab === "roadmap" && (
           <>
           <CyberRoadmap
@@ -1626,10 +1647,11 @@ export function App() {
               : data.branches.bugBounty.lessonsDone < data.branches.bugBounty.lessonsTotal
                 ? "Bug Bounty · your next lesson"
                 : "Hackathon · timed challenge"}
-            preSecurityDone={doneSet}
+            preSecurityDone={allDoneSet}
             onOpenPreSecurity={() => goTab("presecurity")}
             onOpenCareers={() => goTab("careers")}
             onOpenStage={openStage}
+            onOpenMap={() => goTab("map")}
             onOpenBadges={() => goTab("badges")}
             onResume={() => goTab(
               data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal
@@ -1934,7 +1956,7 @@ export function App() {
               )}
             </div>
             {[
-              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "presecurity", "cs101", "careers", "simulator", "advanced"] as Tab[] },
+              { title: "Courses", keys: ["branches", "course", "bugbounty", "roadmap", "map", "presecurity", "cs101", "careers", "simulator", "advanced"] as Tab[] },
               { title: "Study", keys: ["today", "practice", "terminal", "missions", "hackathon", "videos", "challenge", "core"] as Tab[] },
               { title: "Progress", keys: ["badges", "certificates", "verify", "leaderboard", "history"] as Tab[] },
             ].map((group) => (

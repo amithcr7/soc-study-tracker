@@ -287,3 +287,32 @@ main section { animation: page-in 280ms ease both; }
 .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
 /* AI Tutor: small round icon, never covers content */
 .ai-tutor-fab { box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+
+/* Learning Map bubbles (Amith, 2026-12-31: bubble map, "when cursor
+   moves the bubble should be big"). Original CSS bubbles: big course
+   bubbles connected to smaller module bubbles; hover / keyboard focus
+   / tap smoothly grows the bubble with a glow, layout does not move
+   (transform only). */
+.map-bubble {
+  position: relative;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+.map-bubble:hover,
+.map-bubble:focus-visible {
+  transform: scale(1.09);
+  z-index: 20;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 22px var(--bubble-glow, rgba(52, 211, 153, 0.45));
+}
+.map-bubble:active { transform: scale(1.05); }
+.map-bubble-selected {
+  transform: scale(1.05);
+  z-index: 10;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 18px var(--bubble-glow, rgba(52, 211, 153, 0.4));
+}
+.map-bubble-big:hover,
+.map-bubble-big:focus-visible { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .map-bubble { transition: none; }
+  .map-bubble:hover, .map-bubble:focus-visible, .map-bubble-selected { transform: none; }
+}

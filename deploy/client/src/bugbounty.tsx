@@ -40,6 +40,7 @@ export function BranchesHome(props: {
   onOpenSoc: () => void;
   onOpenBugBounty: () => void;
   onOpenRoadmap: () => void;
+  onOpenMap?: () => void;
   onOpenBadges: () => void;
 }) {
   const socPct = Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100);
@@ -132,6 +133,13 @@ export function BranchesHome(props: {
           <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
           <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
         </button>
+        {props.onOpenMap && (
+          <button type="button" onClick={props.onOpenMap} aria-label="Open the Learning Map: complete this module, it links to so and so"
+            className="dashboard-card min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left">
+            <span className="font-bold">🧭 Learning Map</span>
+            <span className="mt-0.5 block text-sm text-[var(--dim)]">Complete this module → it unlocks and binds to so and so. See every link.</span>
+          </button>
+        )}
         </div>
       </div>
     </section>

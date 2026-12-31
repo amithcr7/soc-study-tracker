@@ -71,6 +71,19 @@ Practice, Compete. Every card opens its own content page.
   unlocking respects it, existing progress binds retroactively on
   load), with XP paid once total for the group. Deeper related
   lessons are links only and never share completion.
+- **Learning Map** (`#/map`, menu + dashboard + roadmap links) —
+  colorful connected bubbles for all 81 modules / 660 lessons in
+  4 stages (Foundation → Core → Advanced → Career). Arrows show
+  "complete this module → it unlocks so and so" (56 sequential unlock
+  links, Knowledge Check gate for SOC/Bug Bounty weeks, Advanced
+  foundation gate, roadmap next-step links), and 🔗 bound similar
+  modules (50 module-level binding links from the 32 bound groups).
+  Bubbles grow bigger with a glow on cursor hover / keyboard focus /
+  tap; tap a module for its detail panel (what it unlocks, bound
+  similar modules and lessons, open-module link). "If I complete
+  this, what next?" strip shows the current module per course.
+  States (complete/current/open/locked) come from real progress;
+  Master ID sees everything open.
 - **SOC Simulator** — timed 10-alert triage shift (verdict, severity,
   next step), server-graded score/report, best score kept, XP once/day.
 - **Advanced level** (`#/advanced`) — SOC Analyst + Bug Bounty tracks,

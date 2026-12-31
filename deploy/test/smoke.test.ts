@@ -30,6 +30,7 @@ import { JR_PENTESTER_BADGE, JR_PENTESTER_SECTIONS, JR_PENTESTER_TOTAL } from ".
 import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
 import { BOUND_GROUPS, CATALOG_BY_ID, LESSON_CATALOG, boundEquivalents, relatedLessons, searchCatalog, topicIndex } from "../client/src/related-data";
 import { CAREER_LESSON_MAP } from "../client/src/career-data";
+import { MAP_CHAINS, MAP_EDGES, MAP_NODES, MAP_NODE_BY_ID, MAP_TOTAL_LESSONS, boundMapNodes, mapEdgesFrom, mapNodeStatus, mapWhatNext } from "../client/src/map-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
 function bossAnswers(week: number, correctCount: number, offset = 0) {
@@ -1520,6 +1521,75 @@ check("bound completion: retroactive group XP paid once total",
 const masterBindState = await call("getState", { token: regMaster.body.token });
 check("bound completion: Master unaffected, still master with progress intact",
   masterBindState.body.user?.isMaster === true && masterBindState.body.advanced?.lessonsDone === 72);
+
+
+/* Learning Map (Amith: "if i complete this module it will link to so
+   and so" + bubble hover-grow): nodes/edges/states/bubbles. */
+{
+  const nodeIds = new Set(MAP_NODES.map((n) => n.id));
+  check("learning map: 81 module nodes cover all 660 lessons exactly once",
+    MAP_NODES.length === 81 && MAP_TOTAL_LESSONS === 660
+    && new Set(MAP_NODES.flatMap((n) => n.lessonIds)).size === 660
+    && MAP_NODES.every((n) => n.lessonIds.length > 0 && n.hash.startsWith("#/")));
+  check("learning map: every edge resolves to a real node (no dead links)",
+    MAP_EDGES.length === 114
+    && MAP_EDGES.every((e) => nodeIds.has(e.from) && nodeIds.has(e.to) && e.from !== e.to)
+    && MAP_EDGES.filter((e) => e.kind === "unlock").length === 56
+    && MAP_EDGES.filter((e) => e.kind === "foundation").length === 3
+    && MAP_EDGES.filter((e) => e.kind === "bind").length === 50);
+  check("learning map: chains are sequential study order per course",
+    MAP_CHAINS.length === 25
+    && MAP_CHAINS.find((c) => c.id === "soc")?.nodeIds.length === 14
+    && MAP_CHAINS.find((c) => c.id === "bugbounty")?.nodeIds.length === 14
+    && MAP_CHAINS.find((c) => c.id === "advanced")?.nodeIds.length === 12
+    && MAP_CHAINS.find((c) => c.id === "presecurity")?.nodeIds.length === 7
+    && MAP_CHAINS.find((c) => c.id === "cs101")?.nodeIds.length === 14);
+  const ctx = { master: false, socKcPassed: new Set<number>(), bbKcPassed: new Set<number>(), advancedUnlocked: false };
+  const empty = new Set<string>();
+  const status = (id: string, done: Set<string>, c = ctx) => mapNodeStatus(MAP_NODE_BY_ID.get(id)!, done, c);
+  check("learning map: fresh student states — first modules current, next locked, Advanced locked",
+    status("map-ps-m1", empty) === "current"
+    && status("map-ps-m2", empty) === "locked"
+    && status("map-soc-w1", empty) === "current"
+    && status("map-soc-w2", empty) === "locked"
+    && status("map-adv-soc-m1", empty) === "locked"
+    && status("map-career-jr-pentester", empty) === "current");
+  const psM1Done = new Set(MAP_NODE_BY_ID.get("map-ps-m1")!.lessonIds);
+  check("learning map: completing a module completes it and currents the next",
+    status("map-ps-m1", psM1Done) === "complete" && status("map-ps-m2", psM1Done) === "current");
+  const socW1Done = new Set(MAP_NODE_BY_ID.get("map-soc-w1")!.lessonIds);
+  check("learning map: SOC week needs Knowledge Check too before next unlocks",
+    status("map-soc-w2", socW1Done) === "locked"
+    && status("map-soc-w2", socW1Done, { ...ctx, socKcPassed: new Set([1]) }) === "current");
+  check("learning map: Master sees everything open, states still shown",
+    status("map-adv-bb-m6", empty, { ...ctx, master: true }) === "open"
+    && status("map-adv-soc-m1", empty, { ...ctx, master: true }) === "current");
+  check("learning map: bound similar modules link across courses",
+    boundMapNodes("map-ps-m1").map((b) => b.node.id).sort().join(",")
+      === "map-career-jr-pentester,map-cs101-m1,map-cs101-m13"
+    && boundMapNodes("map-bb-w3").some((b) => b.node.id === "map-career-jr-pentester")
+    && mapEdgesFrom("map-ps-m7").some((e) => e.kind === "foundation" && e.to === "map-adv-soc-m1"));
+  const next = mapWhatNext(empty, ctx);
+  check("learning map: what-next shows current module per chain with unlocks",
+    next.length === 24
+    && next.find((x) => x.node.id === "map-ps-m1")?.unlocks.some((e) => e.to === "map-ps-m2")
+    && !next.some((x) => x.node.chain === "advanced"));
+  const { readFileSync } = await import("node:fs");
+  const mapSrc = readFileSync(new URL("../client/src/learning-map.tsx", import.meta.url), "utf8");
+  const appSrc = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
+  const themeSrc = readFileSync(new URL("../client/src/theme.css", import.meta.url), "utf8");
+  const roadmapSrc = readFileSync(new URL("../client/src/roadmap.tsx", import.meta.url), "utf8");
+  check("learning map: page, route, menu and bubble hover-grow wired",
+    mapSrc.includes("Complete this module → it links to so and so")
+    && mapSrc.includes("If I complete this, what next?")
+    && mapSrc.includes("Bound similar modules")
+    && mapSrc.includes("map-bubble")
+    && appSrc.includes('map: "#/map"')
+    && appSrc.includes("LearningMapPage")
+    && themeSrc.includes(".map-bubble:hover")
+    && themeSrc.includes("transform: scale(1.09)")
+    && roadmapSrc.includes("map-bubble"));
+}
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

@@ -174,6 +174,7 @@ export function CyberRoadmap(props: {
   badgesTotal: number;
   upNextLabel: string;
   onOpenBadges: () => void;
+  onOpenMap?: () => void;
 }) {
   const psDone = [...props.preSecurityDone].filter((id) => id.startsWith("ps-")).length;
   const totalDone = props.soc.lessonsDone + props.bugBounty.lessonsDone + psDone;
@@ -193,6 +194,13 @@ export function CyberRoadmap(props: {
           Start from computer basics. Learn step by step in simple English.
           Then choose your path — defend systems, or find bugs legally.
         </p>
+        {props.onOpenMap && (
+          <button type="button" onClick={props.onOpenMap}
+            aria-label="Open the Learning Map: complete this module, it links to so and so"
+            className="mt-3 min-h-11 rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">
+            🧭 Learning Map — complete this → unlocks so and so
+          </button>
+        )}
       </div>
 
       {/* Certificate progress card + gamified node map (original design) */}
@@ -265,12 +273,16 @@ export function CyberRoadmap(props: {
                     : node.target === "careers" ? props.onOpenCareers()
                     : node.target === "soc" ? props.onOpenSoc()
                     : props.onOpenStage(node.target)}
-                  className="flex min-h-11 flex-col items-center"
+                  className="map-bubble flex min-h-11 flex-col items-center rounded-full"
+                  title={`${node.label} — tap to open`}
                 >
                   <span
                     aria-hidden="true"
                     data-node-state={i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed" : isMasterOpen() || i <= 2 ? "current" : "locked"}
-                    className={`grid h-14 w-14 rotate-45 place-items-center rounded-2xl bg-[var(--surface-2)] ring-2 ${
+                    style={{
+                      background: `radial-gradient(circle at 30% 25%, ${["#22D3EE", "#34D399", "#818CF8", "#FBBF24", "#E879F9", "#F87171"][i % 6]}45, var(--surface-2) 72%)`,
+                    }}
+                    className={`grid h-16 w-16 place-items-center rounded-full ring-2 ${
                       i === 0 || (node.target === "presecurity" && psDone >= 37)
                         ? "ring-[var(--green)]"
                         : isMasterOpen() || i <= 2
@@ -278,7 +290,7 @@ export function CyberRoadmap(props: {
                           : "opacity-60 ring-[var(--border)]"
                     }`}
                   >
-                    <span className="-rotate-45 text-2xl">{node.glyph}</span>
+                    <span className="text-2xl">{node.glyph}</span>
                   </span>
                   <span className="mt-2.5 text-xs font-bold">{node.label} →</span>
                 </button>
