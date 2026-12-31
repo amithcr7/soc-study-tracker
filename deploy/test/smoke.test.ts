@@ -771,8 +771,8 @@ const appSrc = await Bun.file(join(import.meta.dir, "../client/src/App.tsx")).te
 const loggedOutSrc = appSrc.slice(appSrc.indexOf("function LoggedOutShell"));
 const loggedInSrc = appSrc.slice(0, appSrc.indexOf("function LoggedOutShell"));
 check("logged-out page shows only the two branches + login/register",
-  loggedOutSrc.includes("Branch 1 · SOC Analyst")
-  && loggedOutSrc.includes("Branch 2 · Bug Bounty")
+  loggedOutSrc.includes("🛡️ SOC Analyst")
+  && loggedOutSrc.includes("🐞 Bug Bounty")
   && loggedOutSrc.includes("Register free")
   && loggedOutSrc.includes("Login — continue"));
 check("logged-out page has no course content lists or preview",
@@ -789,9 +789,20 @@ check("logged-out branch taps go to login, not content",
 check("public certificate verify still works logged out",
   loggedOutSrc.includes("VerifyCertificate") && loggedOutSrc.includes('get("verify")'));
 check("logged-in home still has full branches/content",
-  loggedInSrc.includes("Branch 1 · SOC Analyst")
+  loggedInSrc.includes("🛡️ SOC Analyst")
   && loggedInSrc.includes("WEEKS.map")
   && loggedInSrc.includes("Master ID"));
+
+/* No "Coming soon" branches, no "Branch 1/2" wording (Amith, 2026-12-31):
+   UI shows only SOC Analyst and Bug Bounty, unnumbered. */
+const bbSrc = await Bun.file(join(import.meta.dir, "../client/src/bugbounty.tsx")).text();
+check("no Branch 1/Branch 2 wording in UI copy",
+  !/Branch [12]\b/.test(appSrc) && !/Branch [12]\b/.test(bbSrc));
+check("no Coming soon branch cards in UI",
+  !appSrc.includes("coming soon") && !bbSrc.includes("Coming soon")
+  && !bbSrc.includes("Branch 3") && !bbSrc.includes("Branch 4"));
+check("branches home shows SOC Analyst + Bug Bounty unnumbered",
+  bbSrc.includes(">SOC Analyst</h3>") && bbSrc.includes(">Bug Bounty</h3>"));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;

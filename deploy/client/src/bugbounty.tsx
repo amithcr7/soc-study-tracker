@@ -42,8 +42,8 @@ export function BranchesHome(props: {
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--accent)]">
           <p className="text-4xl" aria-hidden="true">🛡️</p>
-          <h3 className="mt-2 text-xl font-bold">Branch 1 · SOC Analyst</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">Blue Team defence. All {props.soc.lessonsTotal} lessons, 14 weeks, terminals, missions, hackathons — everything SOC, in one branch.</p>
+          <h3 className="mt-2 text-xl font-bold">SOC Analyst</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">Blue Team defence. All {props.soc.lessonsTotal} lessons, 14 weeks, terminals, missions, hackathons — everything SOC.</p>
           <ProgressBar pct={socPct} />
           <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{props.soc.lessonsDone}/{props.soc.lessonsTotal} lessons · Knowledge Checks {props.soc.kcPassed}/{props.soc.kcTotal} passed · {socPct}%</p>
           <button type="button" onClick={props.onOpenSoc} aria-label="Open SOC Analyst branch"
@@ -53,7 +53,7 @@ export function BranchesHome(props: {
         </article>
         <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--green)]">
           <p className="text-4xl" aria-hidden="true">🐞</p>
-          <h3 className="mt-2 text-xl font-bold">Branch 2 · Bug Bounty</h3>
+          <h3 className="mt-2 text-xl font-bold">Bug Bounty</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">Legal, scope-only web security. {props.bugBounty.lessonsTotal} lessons (40 core + 30 Advanced Real-Time), 8 weeks + 6 advanced modules, {props.bugBounty.labsTotal} simulator labs, daily 45 minutes. Apprentice → Practitioner → Expert.</p>
           <ProgressBar pct={bbPct} />
           <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{props.bugBounty.lessonsDone}/{props.bugBounty.lessonsTotal} lessons · Knowledge Checks {props.bugBounty.kcPassed}/{props.bugBounty.kcTotal} passed · labs {props.bugBounty.labsDone}/{props.bugBounty.labsTotal} · {bbPct}%</p>
@@ -61,16 +61,6 @@ export function BranchesHome(props: {
             className="mt-4 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-semibold text-black">
             {props.bugBounty.lessonsDone > 0 ? "Continue Bug Bounty →" : "Start Bug Bounty →"}
           </button>
-        </article>
-        <article className="rounded-3xl bg-[var(--surface)] p-5 opacity-70 ring-1 ring-[var(--border)]">
-          <p className="text-4xl" aria-hidden="true">✨</p>
-          <h3 className="mt-2 text-xl font-bold">Branch 3 · Coming soon</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">A future Cyber Security branch will live here, with the same lessons + labs + certificate structure.</p>
-        </article>
-        <article className="rounded-3xl bg-[var(--surface)] p-5 opacity-70 ring-1 ring-[var(--border)]">
-          <p className="text-4xl" aria-hidden="true">🌱</p>
-          <h3 className="mt-2 text-xl font-bold">Branch 4 · Coming soon</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">More branches can be added here later without touching SOC or Bug Bounty progress.</p>
         </article>
       </div>
     </section>
@@ -132,7 +122,7 @@ export function BugBountyTab(props: {
 
   return (
     <section className="mt-6">
-      <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Branch 2 · Bug Bounty · Apprentice → Practitioner → Expert</p>
+      <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Bug Bounty · Apprentice → Practitioner → Expert</p>
       <h2 className="mt-1 text-2xl font-bold">🐞 Bug Bounty</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length + 30} lessons total (40 core + 30 advanced) · {BB_WEEKS.length} weeks · {BB_LABS.length + BB_ADV_MODULES.length} simulator labs · 🔥 {BB_ADV_MODULES.length} Advanced Real-Time modules (5 lessons each) · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
       <ProgressBar pct={Math.round((doneCount / BB_ALL_LESSONS.length) * 100)} />

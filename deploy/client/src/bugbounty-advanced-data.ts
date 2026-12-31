@@ -1,5 +1,5 @@
 /* Advanced Real-Time Bug Bounty track — added 2026-12-31.
-   Six advanced modules inside Branch 2, on top of the 8-week course.
+   Six advanced modules inside Bug Bounty, on top of the 8-week course.
    Existing weeks/lessons/progress/certificates are untouched: advanced
    lessons use bb-adv-mN topic keys, labs use bb-lab-adv-N keys.
    Everything is fake-target simulation (shop.example style) plus legal

@@ -1,4 +1,4 @@
-/* Bug Bounty branch data — Branch 2 of Cyber Sec Academy.
+/* Bug Bounty course data — Cyber Sec Academy.
    Same shape as the SOC branch (weeks -> lessons -> Knowledge Check ->
    certificate) but its own curriculum, progress keys (bb-*) and labs.
    Everything here is safe simulation: fake accounts, fake sites, and

@@ -82,8 +82,8 @@ type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "toda
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
-  { key: "course", label: "SOC Analyst", desc: "Branch 1 — all 99 lessons, week by week", glyph: "🛡️" },
-  { key: "bugbounty", label: "Bug Bounty", desc: "Branch 2 — 70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
+  { key: "course", label: "SOC Analyst", desc: "All 99 lessons, week by week", glyph: "🛡️" },
+  { key: "bugbounty", label: "Bug Bounty", desc: "70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
@@ -972,12 +972,11 @@ export function App() {
                 <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
                   <p className="font-bold">🌿 Cyber Security branches</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => goTab("course")} aria-label="Open Branch 1 SOC Analyst"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
-                    <button type="button" onClick={() => goTab("bugbounty")} aria-label="Open Branch 2 Bug Bounty"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                    <button type="button" onClick={() => goTab("course")} aria-label="Open SOC Analyst"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
+                    <button type="button" onClick={() => goTab("bugbounty")} aria-label="Open Bug Bounty"
+                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Bug Bounty</button>
                   </div>
-                  <p className="mt-2 text-[var(--dim)]">✨ More branches coming soon.</p>
                 </div>
                 <ul className="mt-2 divide-y divide-[var(--border)]">
                   {NAV.map((item) => (
@@ -1074,12 +1073,12 @@ export function App() {
           </div>
 
           <div className="mt-6 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: Branch 1 SOC Analyst"
+            <button type="button" onClick={() => goTab("course")} aria-label="Sidebar: SOC Analyst"
               className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "course" || tab === "roadmap" ? "bg-[var(--accent)] text-[var(--on-accent)] ring-[var(--accent)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🛡️ SOC Analyst</button>
-            <button type="button" onClick={() => goTab("bugbounty")} aria-label="Sidebar: Branch 2 Bug Bounty"
+            <button type="button" onClick={() => goTab("bugbounty")} aria-label="Sidebar: Bug Bounty"
               className={`min-h-11 rounded-xl px-2 py-2 text-sm font-bold ring-1 ${tab === "bugbounty" ? "bg-[var(--green)] text-black ring-[var(--green)]" : "bg-[var(--surface)] ring-[var(--border)]"}`}>🐞 Bug Bounty</button>
           </div>
-          <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">Branch 1 · SOC modules</h2>
+          <h2 className="mt-6 text-sm font-bold tracking-wide uppercase">SOC modules</h2>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
             <div
               className="h-full rounded-full bg-[var(--accent)] transition-all"
@@ -1633,11 +1632,11 @@ export function App() {
         <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-safe">
           <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
           <p className="mt-2 text-sm text-[var(--dim)]">
-            SOC: {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · Bug Bounty: 40 lessons · 8 weeks · daily
+            SOC: {ALL_TOPICS.length} lessons · {WEEKS.length} weeks · Bug Bounty: 70 lessons · 8 weeks + advanced · daily
             quests · XP levels · Foundation → Core → Advanced · study 1, 2 or 3+ hours a day — your choice
           </p>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            🌿 Cyber Security branches: 🛡️ Branch 1 · SOC Analyst (99 lessons) · 🐞 Branch 2 · Bug Bounty (40 lessons + labs) · ✨ more branches coming soon
+            🌿 Cyber Security: 🛡️ SOC Analyst (99 lessons) · 🐞 Bug Bounty (70 lessons + labs)
           </p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             {NAV.map((item) => (
@@ -3221,7 +3220,7 @@ function LessonView(props: {
             />
           </>
         ) : (
-          <p className="mt-4 text-[var(--dim)]">Lesson notes for this topic are coming soon.</p>
+          <p className="mt-4 text-[var(--dim)]">Lesson notes for this topic are not added yet.</p>
         )}
 
         {advanced && (
@@ -3451,10 +3450,10 @@ function LoggedOutShell(props: {
                     🔒 Course content opens after login, so your progress is saved only for you.
                   </p>
                   <div className="mt-3 grid gap-2">
-                    <button type="button" onClick={() => requireLogin("SOC Analyst branch")} aria-label="Branch 1 SOC Analyst. Login to open"
-                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
-                    <button type="button" onClick={() => requireLogin("Bug Bounty branch")} aria-label="Branch 2 Bug Bounty. Login to open"
-                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                    <button type="button" onClick={() => requireLogin("SOC Analyst branch")} aria-label="SOC Analyst. Login to open"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ SOC Analyst</button>
+                    <button type="button" onClick={() => requireLogin("Bug Bounty branch")} aria-label="Bug Bounty. Login to open"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Bug Bounty</button>
                     <button type="button" onClick={openVerify} aria-label="Verify a certificate"
                       className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🏅 Verify certificate</button>
                   </div>
@@ -3496,17 +3495,17 @@ function LoggedOutShell(props: {
               <p className="mt-2 text-[15px] text-[var(--dim)]">Cyber Security in simple English. Pick your branch — content opens after login.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" aria-label="Branch 1 SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst branch")}
+              <button type="button" aria-label="SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst branch")}
                 className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--accent)]">
                 <span className="text-4xl" aria-hidden="true">🛡️</span>
-                <span className="mt-2 block text-xl font-bold">Branch 1 · SOC Analyst</span>
+                <span className="mt-2 block text-xl font-bold">SOC Analyst</span>
                 <span className="mt-1 block text-sm text-[var(--dim)]">Blue Team defence — login to open the course.</span>
                 <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
-              <button type="button" aria-label="Branch 2 Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty branch")}
+              <button type="button" aria-label="Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty branch")}
                 className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--green)]">
                 <span className="text-4xl" aria-hidden="true">🐞</span>
-                <span className="mt-2 block text-xl font-bold">Branch 2 · Bug Bounty</span>
+                <span className="mt-2 block text-xl font-bold">Bug Bounty</span>
                 <span className="mt-1 block text-sm text-[var(--dim)]">Legal scope-only web security — login to open the course.</span>
                 <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
