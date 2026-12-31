@@ -415,6 +415,88 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<steps>_<impact>}",
     hint1: "First part clear_steps; second part business_impact.",
   },
+  {
+    id: "flag-ps-file-login", course: "presecurity", lessonId: "ps-m1t3", glyph: "🎣", xp: 25,
+    title: "Flag lab: suspicious login",
+    task: "Sample log: find the IP that failed many times, then succeeded. Build the flag from that IP.",
+    evidence: [
+      "02:01-02:09 login failed user=priya src=203.0.113.50 count=48",
+      "02:10 login success user=priya src=203.0.113.50",
+      "Normal logins: priya from 10.0.4.21 office network",
+    ],
+    format: "CSA{<attacker_ip>}",
+    hint1: "The IP that appears in failures and then the success.",
+  },
+  {
+    id: "flag-ps-file-cloud", course: "presecurity", lessonId: "ps-m2t6", glyph: "☁️", xp: 25,
+    title: "Flag lab: cloud inventory",
+    task: "Mock cloud console: find the forgotten server and read its label. Build the flag from the label.",
+    evidence: [
+      "web-01 owner=team-a label=production",
+      "db-01 owner=team-a label=production",
+      "old-test-07 owner=none label=forgotten_server last_used=2025-01-15",
+    ],
+    format: "CSA{<label>}",
+    hint1: "One server has no owner and an old label.",
+  },
+  {
+    id: "flag-ps-file-hidden", course: "presecurity", lessonId: "ps-m3t6", glyph: "🐧", xp: 25,
+    title: "Flag lab: hidden file",
+    task: "Simulated Linux terminal: list hidden files and read .secret. Build the flag from its message in snake_case.",
+    evidence: [
+      "$ ls -a",
+      ".  ..  notes.txt  .secret",
+      "$ cat .secret",
+      "hidden in plain sight",
+    ],
+    format: "CSA{<message>}",
+    hint1: "Hidden files start with a dot: ls -a, then cat .secret.",
+  },
+  {
+    id: "flag-ps-file-decoder", course: "presecurity", lessonId: "ps-m4t6", glyph: "🔤", xp: 25,
+    title: "Flag lab: decoder",
+    task: "Decode the Base64 text. Build the flag from the decoded words.",
+    evidence: [
+      "Encoded text: RkxBR3tkZWNvZGVfbWV9",
+      "Hint: it decodes to a FLAG{...} shape; use the words inside",
+    ],
+    format: "CSA{<decoded_words>}",
+    hint1: "Base64 is encoding, not encryption — decode RkxBR3tkZWNvZGVfbWV9.",
+  },
+  {
+    id: "flag-ps-file-packet", course: "presecurity", lessonId: "ps-m5t6", glyph: "📦", xp: 25,
+    title: "Flag lab: packet hunt",
+    task: "Sample capture: a password was sent without encryption. Build the flag from the lesson: never send passwords in plain text.",
+    evidence: [
+      "GET /login?user=priya&password=Sunrise123 HTTP/1.1 (no encryption)",
+      "HTTPS traffic: encrypted, password not readable",
+    ],
+    format: "CSA{<no>_<plain_text>}",
+    hint1: "Look for HTTP (not HTTPS) with a password field.",
+  },
+  {
+    id: "flag-ps-file-source", course: "presecurity", lessonId: "ps-m6t5", glyph: "🌍", xp: 25,
+    title: "Flag lab: page source",
+    task: "Practice page HTML: find the developer comment. Build the flag from what the comment tells you to do.",
+    evidence: [
+      "<!-- TODO: remove test login before launch -->",
+      "<!-- note: anyone can view_source, never hide secrets here -->",
+    ],
+    format: "CSA{<action>_<source>}",
+    hint1: "Comments look like <!-- ... --> in HTML.",
+  },
+  {
+    id: "flag-ps-file-access", course: "presecurity", lessonId: "ps-m7t5", glyph: "🔑", xp: 25,
+    title: "Flag lab: broken access",
+    task: "Practice shop: your test account opens another test user's order by changing the order number. Build the flag from the server fix.",
+    evidence: [
+      "Your order: /orders/5001 (yours)",
+      "Changed to /orders/5002 — another test user's order opened",
+      "Fix: server checks ownership on every request",
+    ],
+    format: "CSA{<check>_<what>}",
+    hint1: "The server must check who owns the order.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));

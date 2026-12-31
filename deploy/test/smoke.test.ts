@@ -22,6 +22,7 @@ import { BB_ADV_MODULES } from "../client/src/bugbounty-advanced-data";
 import { BB_ADV_EXTRA_LESSONS } from "../client/src/bugbounty-advanced-lessons";
 import { askGemini } from "../server/src/tutor";
 import { PS_LESSONS, PS_MODULES, PS_INTERVIEW, PS_TOTAL } from "../client/src/presecurity-data";
+import { PS_FILE_TASKS, PS_FILE_TASK_COUNT, PS_SAFETY_LINE } from "../client/src/presecurity-file-data";
 import { FLAG_TASKS, SIM_ALERTS, roomMeta } from "../client/src/top5-data";
 import { CS101_LESSONS, CS101_SECTIONS, CS101_TOTAL } from "../client/src/cs101-data";
 import { CAREER_PATHS, CAREER_TOTAL_LESSONS } from "../client/src/career-data";
@@ -1311,6 +1312,37 @@ for (const [moduleId, badgeId, flagId] of advRest) {
 const advAllState = await call("getState", { token: regMaster.body.token });
 check("advanced: Master progress 72/72 after all modules",
   advAllState.body.advanced?.lessonsDone === 72 && advAllState.body.advanced?.lessonsTotal === 72);
+/* Pre Security merged file: 31 tasks/quizzes + 7 flag labs */
+check("presecurity file: 31 tasks mapped to real lessons, safety line",
+  PS_FILE_TASK_COUNT === 31
+  && Object.keys(PS_FILE_TASKS).every((id) => PS_LESSONS.some((l) => l.id === id))
+  && Object.values(PS_FILE_TASKS).every((t) => t.idea.length > 20 && t.task.length > 10
+    && t.answer.length > 0 && t.quizQ.includes("?") && t.quizA.length > 0)
+  && PS_SAFETY_LINE.includes("your own computer")
+  && PS_TOTAL === 37);
+const psFileUiSrc = await Bun.file(join(import.meta.dir, "../client/src/presecurity.tsx")).text();
+check("presecurity file UI: answer hidden until response, reveal + self-check + quiz",
+  psFileUiSrc.includes("File task — try first, answer after")
+  && psFileUiSrc.includes("Reveal answer") && psFileUiSrc.includes("File quiz question")
+  && psFileUiSrc.includes("disabled={!response.trim()")
+  && psUiSrc.includes("PS_SAFETY_LINE"));
+const psFlagAnswers: Record<string, string> = {
+  "flag-ps-file-login": "CSA{203.0.113.50}",
+  "flag-ps-file-cloud": "CSA{forgotten_server}",
+  "flag-ps-file-hidden": "CSA{hidden_in_plain_sight}",
+  "flag-ps-file-decoder": "CSA{decode_me}",
+  "flag-ps-file-packet": "CSA{no_plaintext}",
+  "flag-ps-file-source": "CSA{view_source}",
+  "flag-ps-file-access": "CSA{check_ownership}",
+};
+for (const [flagId, answer] of Object.entries(psFlagAnswers)) {
+  const wrong = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: "CSA{wrong_flag}" });
+  const ok = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: answer });
+  const again = await call("submitFlag", { token: regMaster.body.token, taskId: flagId, flag: answer });
+  check(`presecurity flag lab ${flagId}: wrong fails, correct pays XP once`,
+    wrong.body.correct === false && ok.body.correct === true && ok.body.xpAwarded === 25
+    && again.body.xpAwarded === 0);
+}
 const advUiSrc = await Bun.file(join(import.meta.dir, "../client/src/advanced-level.tsx")).text();
 check("advanced UI: tracks, unlock rule, all built, golden rule, no coming-soon",
   advUiSrc.includes("Advanced level") && advUiSrc.includes("all 12 modules fully built") && advUiSrc.includes("Threat Hunter")

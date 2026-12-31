@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { PS_INTERVIEW, PS_LESSONS, PS_MODULES, PS_TOTAL, psUnlocked, type PsLesson } from "./presecurity-data";
 import { FlagForLesson, RoomHeader } from "./top5";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
+import { PS_FILE_TASKS, PS_SAFETY_LINE } from "./presecurity-file-data";
 
 export function PageBreadcrumb(props: {
   trail: { label: string; onClick?: () => void }[];
@@ -27,6 +28,87 @@ export function PageBreadcrumb(props: {
         </span>
       ))}
     </nav>
+  );
+}
+
+/* Merged file task + quiz (Amith's uploaded Pre Security file):
+   answer hidden until the learner writes a response, then reveal
+   + self-check. Existing advanced lesson content stays untouched. */
+function FileTaskCard(props: { lessonId: string }) {
+  const fileTask = PS_FILE_TASKS[props.lessonId];
+  const [response, setResponse] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const [quizResponse, setQuizResponse] = useState("");
+  const [quizRevealed, setQuizRevealed] = useState(false);
+  const [selfCheck, setSelfCheck] = useState<"" | "got" | "retry">("");
+  if (!fileTask) return null;
+  return (
+    <section aria-label="Hands-on file task" className="mt-5 rounded-2xl bg-[var(--surface-2)] p-4">
+      <h4 className="font-bold">🧪 File task — try first, answer after</h4>
+      <p className="mt-1 text-sm leading-6"><strong>Idea:</strong> {fileTask.idea}</p>
+      <p className="mt-2 text-sm leading-6"><strong>Task:</strong> {fileTask.task}</p>
+      <p className="mt-1 text-xs font-semibold text-[var(--dim)]">⚠️ {PS_SAFETY_LINE}</p>
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`ps-file-response-${props.lessonId}`}>
+        Your answer
+      </label>
+      <textarea
+        id={`ps-file-response-${props.lessonId}`}
+        value={response}
+        onChange={(e) => setResponse(e.target.value)}
+        rows={3}
+        placeholder="Write your answer here first…"
+        className="mt-1 w-full rounded-xl bg-[var(--surface)] px-3 py-2 text-sm ring-1 ring-[var(--border)]"
+      />
+      <button type="button" disabled={!response.trim() || revealed}
+        onClick={() => setRevealed(true)}
+        aria-label="Reveal file task answer"
+        className="mt-2 min-h-11 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)] disabled:opacity-40">
+        {revealed ? "Answer shown" : "Reveal answer"}
+      </button>
+      {!response.trim() && <p className="mt-1 text-xs text-[var(--dim)]">Write your answer first — then reveal.</p>}
+      {revealed && (
+        <>
+          <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm leading-6">
+            <strong>Answer:</strong> {fileTask.answer}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setSelfCheck("got")} aria-pressed={selfCheck === "got"}
+              className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+              ✅ I got it
+            </button>
+            <button type="button" onClick={() => setSelfCheck("retry")} aria-pressed={selfCheck === "retry"}
+              className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-[var(--border)]">
+              🔁 Not yet — read again
+            </button>
+          </div>
+          {selfCheck === "got" && <p className="mt-1 text-sm font-semibold text-[var(--green)]">Good. Now the quiz question below.</p>}
+          {selfCheck === "retry" && <p className="mt-1 text-sm font-semibold">No problem — read the lesson again, then retry the task in your own words.</p>}
+        </>
+      )}
+      <h5 className="mt-5 font-bold">File quiz question</h5>
+      <p className="mt-1 text-sm leading-6">{fileTask.quizQ}</p>
+      <label className="mt-2 block text-sm font-semibold" htmlFor={`ps-file-quiz-${props.lessonId}`}>
+        Your quiz answer
+      </label>
+      <input
+        id={`ps-file-quiz-${props.lessonId}`}
+        value={quizResponse}
+        onChange={(e) => setQuizResponse(e.target.value)}
+        placeholder="Write your quiz answer first…"
+        className="mt-1 w-full rounded-xl bg-[var(--surface)] px-3 py-2 text-sm ring-1 ring-[var(--border)]"
+      />
+      <button type="button" disabled={!quizResponse.trim() || quizRevealed}
+        onClick={() => setQuizRevealed(true)}
+        aria-label="Reveal file quiz answer"
+        className="mt-2 min-h-11 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)] disabled:opacity-40">
+        {quizRevealed ? "Quiz answer shown" : "Reveal quiz answer"}
+      </button>
+      {quizRevealed && (
+        <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm leading-6">
+          <strong>Quiz answer:</strong> {fileTask.quizA}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -108,6 +190,8 @@ function LessonView(props: {
       <p className="mt-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
         <strong>Expected output:</strong> {lesson.expected}
       </p>
+
+      <FileTaskCard lessonId={lesson.id} />
 
       <h4 className="mt-6 font-bold">Quick check — answer to complete</h4>
       <div className="mt-3 grid gap-4">

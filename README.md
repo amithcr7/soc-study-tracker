@@ -21,7 +21,11 @@ Practice, Compete. Every card opens its own content page.
   targets and legal labs only.
 - **Pre Security** — 37 advanced lessons / 7 modules (Introduction,
   Computer Fundamentals, Operating Systems, Data & Software, Network
-  Fundamentals, How The Web Works, Attacks and Defenses).
+  Fundamentals, How The Web Works, Attacks and Defenses), enriched
+  with Amith's uploaded file: 31 hands-on file tasks + quiz questions
+  (answer hidden until the learner responds, reveal + self-check,
+  own-computer/practice-lab safety line) and 7 flag labs
+  (server hash-checked, XP once).
 - **Cyber Security Learning Roadmap** — Computer Science Basics →
   Pre Security → Foundations → Cyber Security 101 → Career Skills →
   Advanced + Job Ready, with certificate progress and Resume learning.

@@ -36,6 +36,13 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-adv-api-capstone": "f316563db6b2508452cdd74e68f2823da43f6a85cb30a1f084ff2951f8cac49b",
   "flag-adv-logic-capstone": "6052de7743713084b155e26610c49ea134c9dc43b68013adca3b953ae1da1849",
   "flag-adv-report-capstone": "dcc7cff6a51a193b7066ff148b6715d2455c1d33d7fc409b2ba075d2754d5cd1",
+  "flag-ps-file-login": "210af5a73f2debfd57afcd73737deed6557f61971a79f5a52dce79c6cbc90e1f",
+  "flag-ps-file-cloud": "e527af17ccc15f77823b8a28d851d43cdf4b1a8c41683ca01d10adb8b19fd3b3",
+  "flag-ps-file-hidden": "62a5b16e775427870582ecb767dcfb1e1180199467799861329ce97d82791382",
+  "flag-ps-file-decoder": "e753bcf907c124e1f117523d9745f3df9769a5e890019571817af1750159b7ba",
+  "flag-ps-file-packet": "5f140f4e4680f7eb70dadc75f9b926772642f134972e71788554ec401673352b",
+  "flag-ps-file-source": "c585fd36c4ad5b4513350372c0760f0d11aeda5b244f60e0ef23a697eb7878e4",
+  "flag-ps-file-access": "1096f47f8a7fadef1f33995d5b55b2fd8b272c070fc8087b2451096302001278",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -72,6 +79,13 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-adv-api-capstone": "allowlist, then egress_control.",
   "flag-adv-logic-capstone": "server_side, then state_checks.",
   "flag-adv-report-capstone": "clear_steps, then business_impact.",
+  "flag-ps-file-login": "The outside IP ending in .50, full address inside braces.",
+  "flag-ps-file-cloud": "The label on old-test-07, exactly as shown.",
+  "flag-ps-file-hidden": "Four words joined by underscores.",
+  "flag-ps-file-decoder": "Two words: decode, then me.",
+  "flag-ps-file-packet": "no, underscore, plaintext (one word).",
+  "flag-ps-file-source": "view, underscore, source.",
+  "flag-ps-file-access": "check, underscore, ownership.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.
