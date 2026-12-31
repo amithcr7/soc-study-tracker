@@ -57,6 +57,7 @@ import { BranchesHome, BugBountyTab } from "./bugbounty";
 import { CyberRoadmap, StagePage, type StageId } from "./roadmap";
 import { LearningMapPage } from "./learning-map";
 import { CareerPathPage, CareersPage, Cs101Page, FlagForLesson, PublicProfilePage, RoomHeader, ShareProfileCard, SocSimulatorPage } from "./top5";
+import { BurpSimulatorPage, WiresharkSimulatorPage } from "./simulators";
 import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { AdvancedLevelPage } from "./advanced-level";
@@ -88,7 +89,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "map" | "advanced" | "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "map" | "advanced" | "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "careerpath" | "cs101" | "simulator" | "burp" | "wireshark" | "learner" | "stage" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Home", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🏠" },
@@ -101,6 +102,8 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "careers", label: "Career Skills", desc: "20 free career paths — Analyst, Pentester, Engineer, AI Security", glyph: "💼" },
   { key: "cs101", label: "Cyber Security 101", desc: "14 modules, 56 starter lessons, advanced in simple English", glyph: "🧭" },
   { key: "simulator", label: "SOC Simulator", desc: "Timed alert triage shift with score report", glyph: "🛡️" },
+  { key: "burp", label: "Burp Simulator", desc: "Intercept, edit and resend fake requests — no install", glyph: "🕷️" },
+  { key: "wireshark", label: "Wireshark Simulator", desc: "Filter fake packets, find plaintext login and scans", glyph: "🦈" },
   { key: "advanced", label: "Advanced", desc: "Advanced SOC + Bug Bounty tracks — SOC Modules 1-2: SIEM + Detection rules", glyph: "🚀" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
@@ -121,7 +124,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
    clean URL maadi"). Old hash links (#/map) are converted on load. */
 const TAB_PATH: Record<Tab, string> = {
   branches: "/", course: "/soc-analyst", bugbounty: "/bug-bounty",
-  roadmap: "/roadmap", map: "/map", presecurity: "/pre-security", careers: "/career-skills", careerpath: "/careers", cs101: "/cyber-security-101", simulator: "/soc-simulator", advanced: "/advanced", learner: "/learner", stage: "/stage",
+  roadmap: "/roadmap", map: "/map", presecurity: "/pre-security", careers: "/career-skills", careerpath: "/careers", cs101: "/cyber-security-101", simulator: "/soc-simulator", burp: "/practice/burp-simulator", wireshark: "/practice/wireshark-simulator", advanced: "/advanced", learner: "/learner", stage: "/stage",
   today: "/today", practice: "/practice", terminal: "/terminal",
   missions: "/missions", hackathon: "/hackathon", videos: "/videos",
   badges: "/badges", certificates: "/certificates", verify: "/verify",
@@ -1060,7 +1063,7 @@ export function App() {
               {([
                 { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
                 { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
-                { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
+                { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
                 { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
               ]).map((item) => (
                 <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
@@ -1120,7 +1123,7 @@ export function App() {
             {([
               { label: "Dashboard", tab: "branches" as Tab, active: tab === "branches" },
               { label: "Learn", tab: "roadmap" as Tab, active: ["roadmap", "map", "presecurity", "course", "bugbounty", "careers", "careerpath", "cs101", "stage"].includes(tab) },
-              { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions"].includes(tab) },
+              { label: "Practice", tab: "practice" as Tab, active: ["practice", "terminal", "missions", "simulator", "burp", "wireshark"].includes(tab) },
               { label: "Compete", tab: "hackathon" as Tab, active: ["hackathon", "leaderboard", "challenge", "simulator"].includes(tab) },
             ]).map((item) => (
               <button key={item.label} type="button" aria-label={`Top menu: ${item.label}`}
@@ -1185,7 +1188,7 @@ export function App() {
                   ))}
                   {([
                     { label: "Learn", glyph: "📚", keys: ["roadmap", "map", "presecurity", "cs101", "course", "bugbounty", "advanced", "careers"] as Tab[] },
-                    { label: "Practice", glyph: "🧪", keys: ["practice", "simulator", "terminal", "missions", "videos", "core"] as Tab[] },
+                    { label: "Practice", glyph: "🧪", keys: ["practice", "simulator", "burp", "wireshark", "terminal", "missions", "videos", "core"] as Tab[] },
                     { label: "Compete", glyph: "🏁", keys: ["hackathon", "leaderboard", "challenge"] as Tab[] },
                     { label: "Progress", glyph: "🏅", keys: ["badges", "certificates", "verify", "history"] as Tab[] },
                   ]).map((group) => {
@@ -1567,6 +1570,8 @@ export function App() {
         {data && tab === "simulator" && (
           <SocSimulatorPage bestScore={data.socSimulator.bestScore} attempts={data.socSimulator.attempts} />
         )}
+        {data && tab === "burp" && <BurpSimulatorPage flagsDone={data.flagsDone} />}
+        {data && tab === "wireshark" && <WiresharkSimulatorPage flagsDone={data.flagsDone} />}
         {tab === "learner" && shareId && <PublicProfilePage shareId={shareId} />}
 
         {data && tab === "stage" && stageId === "cyber-101" && (

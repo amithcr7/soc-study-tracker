@@ -75,6 +75,8 @@ export const FLAG_HASHES: Record<string, string> = {
   "flag-jr-s16": "14fedbb1d169e528c84d6fd09cbfca0114ddefe493f093dedd0fb501ab22ed48",
   "flag-jr-s17": "1fb19e8ef2f0c0889d31c7c9a7bcb8bb4c57ea000a31c5b0a595d8c7ead5dab8",
   "flag-jr-s18": "ee091eb67ec0ac9a24547b62ca17d1753c987c5ecbb3b9d9d9c97a3e97ec5d0a",
+  "flag-burp-simulator": "67b73c3b2749e25e02cb9994bf8b7b3d36050a227f59784cd7c8648464cbefcd",
+  "flag-wireshark-simulator": "f0fba414c8283429712404b719adb3c4b43345f755e910583ad9a700fcce70b7",
 };
 
 /** Hint 2 (costs XP) per flag task — exact step, still not the flag. */
@@ -150,6 +152,8 @@ export const FLAG_HINT2: Record<string, string> = {
   "flag-jr-s16": "Flag words: automated — join with underscores inside CSA braces.",
   "flag-jr-s17": "Flag words: stay in scope — join with underscores inside CSA braces.",
   "flag-jr-s18": "Flag words: junior pentester — join with underscores inside CSA braces.",
+  "flag-burp-simulator": "CSA{server_must_check_price} — the server takes price from its database, never from the browser.",
+  "flag-wireshark-simulator": "CSA{plaintext_login_found} — HTTP login with readable password.",
 };
 
 /** SOC Simulator correct answers: verdict index, severity index, next-step index.

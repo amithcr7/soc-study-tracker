@@ -913,6 +913,22 @@ export const FLAG_TASKS: FlagTask[] = [
     format: "CSA{<found_words>}",
     hint1: "Do the lab step in the evidence, then write the found words in snake_case.",
   },
+  {
+    id: "flag-burp-simulator", course: "bugbounty", lessonId: "simulator-burp", glyph: "🕷️", xp: 40,
+    title: "Burp Simulator: price tampering",
+    task: "In the Burp Simulator, change checkout price=499 to price=1 and send. Read the finding and build the flag from its pieces.",
+    evidence: ["POST /checkout  item=shoes&price=1&qty=1", "Response: total 1 — server trusted the browser price."],
+    format: "CSA{server_must_check_<what>}",
+    hint1: "The finding line gives four pieces. The last piece is what the server must check itself.",
+  },
+  {
+    id: "flag-wireshark-simulator", course: "soc", lessonId: "simulator-wireshark", glyph: "🦈", xp: 40,
+    title: "Wireshark Simulator: plaintext login",
+    task: "In the Wireshark Simulator, filter http and open the POST /login packet. Build the flag from what you found.",
+    evidence: ["POST /login  username=learner&password=labpass123", "Sent over plain HTTP, readable by anyone on the network."],
+    format: "CSA{<kind>_login_found}",
+    hint1: "Not encrypted = plain____. One word, then login_found.",
+  },
 ];
 
 export const FLAG_TASK_BY_LESSON = new Map(FLAG_TASKS.map((t) => [t.lessonId, t]));

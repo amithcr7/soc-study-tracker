@@ -30,6 +30,7 @@ import { JR_PENTESTER_BADGE, JR_PENTESTER_SECTIONS, JR_PENTESTER_TOTAL } from ".
 import { ADV_ALL_LESSONS, ADV_MODULES, ADV_MODULE_BADGES, ADV_MODULE_LESSONS, ADV_SOC_M1_LESSONS, ADV_SOC_M2_LESSONS, ADV_SOC_M3_LESSONS } from "../client/src/advanced-level-data";
 import { BOUND_GROUPS, CATALOG_BY_ID, LESSON_CATALOG, boundEquivalents, relatedLessons, searchCatalog, topicIndex } from "../client/src/related-data";
 import { CAREER_LESSON_MAP } from "../client/src/career-data";
+import { BURP_REQUESTS, PACKETS, burpRespond, filterPackets } from "../client/src/simulators";
 import { MAP_CHAINS, MAP_EDGES, MAP_NODES, MAP_NODE_BY_ID, MAP_TOTAL_LESSONS, boundMapNodes, mapEdgesFrom, mapNodeStatus, mapWhatNext } from "../client/src/map-data";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
@@ -1644,6 +1645,30 @@ check("bound completion: Master unaffected, still master with progress intact",
     && themeSrc.includes(".map-bubble:hover")
     && themeSrc.includes("transform: scale(1.09)")
     && roadmapSrc.includes("map-bubble"));
+}
+
+/* Burp + Wireshark simulators */
+{
+  const checkout = BURP_REQUESTS[0]!;
+  check("burp simulator: normal price ok, tampered price finding",
+    burpRespond(checkout).finding.includes("Normal order")
+    && burpRespond({ ...checkout, body: "item=shoes&price=1&qty=1" }).finding.includes("server trusted"));
+  check("burp simulator: IDOR + role findings, unknown 404",
+    burpRespond({ ...BURP_REQUESTS[1]!, path: "/profile?id=1002" }).finding.includes("IDOR")
+    && burpRespond({ ...BURP_REQUESTS[2]!, body: "name=Learner&role=admin" }).finding.includes("role change")
+    && burpRespond({ ...checkout, path: "/nope" }).status === 404);
+  check("wireshark simulator: filters http/dns/port/ip/all",
+    filterPackets("http").length === 2 && filterPackets("dns").length === 4
+    && filterPackets("tcp.port == 443").length === 2
+    && filterPackets("ip.addr == 203.0.113.77").length === 4
+    && filterPackets("").length === PACKETS.length && filterPackets("zzz").length === 0);
+  const { readFileSync } = await import("node:fs");
+  const appSrc = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
+  check("simulators: clean routes + practice menu wired, flag tasks exist",
+    appSrc.includes('burp: "/practice/burp-simulator"')
+    && appSrc.includes('wireshark: "/practice/wireshark-simulator"')
+    && FLAG_TASKS.some((t) => t.id === "flag-burp-simulator")
+    && FLAG_TASKS.some((t) => t.id === "flag-wireshark-simulator"));
 }
 
 globalThis.fetch = realFetch;
