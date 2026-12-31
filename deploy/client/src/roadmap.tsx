@@ -5,6 +5,7 @@
 
 import { PageBreadcrumb } from "./presecurity";
 import { isMasterOpen, MASTER_OPEN_NOTE } from "./master-open";
+import { DifficultyLegend, DifficultySignal } from "./difficulty";
 
 type CourseProgress = { lessonsDone: number; lessonsTotal: number };
 
@@ -258,47 +259,66 @@ export function CyberRoadmap(props: {
           </article>
         </div>
 
-        <div className="relative overflow-hidden rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)] md:col-span-2" aria-label="Roadmap map">
-          <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">Your learning map</p>
-          <ol className="relative mt-4 grid grid-cols-3 gap-x-2 gap-y-6">
-            {MAP_NODES.map((node, i) => (
-              <li key={node.label} className={`relative flex flex-col items-center text-center ${i % 3 === 1 ? "translate-y-3" : ""}`}>
-                {i < MAP_NODES.length - 1 && (
-                  <span aria-hidden="true" className="absolute top-7 left-[calc(50%+2rem)] hidden w-[calc(100%-3rem)] border-t-2 border-dashed border-[var(--border)] sm:block" />
-                )}
+        <div className="roadmap-bubbles relative overflow-hidden rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)] md:col-span-2" aria-label="Roadmap map">
+          <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">🫧 Your learning map</p>
+          <div className="mt-2"><DifficultyLegend /></div>
+          <ol className="relative mt-6 grid grid-cols-2 gap-x-2 gap-y-8 sm:grid-cols-3">
+            {/* winding connecting path behind the bubbles */}
+            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 hidden h-full w-full sm:block" viewBox="0 0 600 220" preserveAspectRatio="none">
+              <path d="M100 55 C 220 5, 300 105, 400 55 S 540 80, 520 150 C 500 215, 260 190, 160 165" fill="none" stroke="var(--border)" strokeWidth="3" strokeDasharray="8 8" strokeLinecap="round" />
+            </svg>
+            {MAP_NODES.map((node, i) => {
+              const colors = ["#22D3EE", "#34D399", "#818CF8", "#FBBF24", "#E879F9", "#F87171"];
+              const color = colors[i % 6]!;
+              const pct = node.target === "presecurity" ? Math.round((psDone / 37) * 100)
+                : node.target === "soc" ? Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100)
+                : null;
+              const state = i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed"
+                : isMasterOpen() || i <= 2 ? "current" : "locked";
+              const difficulty = i <= 1 ? "Beginner" : i <= 3 ? "Intermediate" : "Advanced";
+              return (
+              <li key={node.label} className={`relative flex flex-col items-center text-center ${i % 3 === 1 ? "sm:translate-y-5" : ""} ${i % 2 === 1 ? "translate-y-3 sm:translate-y-5" : ""}`}>
                 <button
                   type="button"
-                  aria-label={`Open ${node.label} page`}
+                  aria-label={`Open ${node.label} page. ${state}. Difficulty ${difficulty}.${pct !== null ? ` ${pct} percent done.` : ""}`}
                   onClick={() => node.target === "presecurity" ? props.onOpenPreSecurity()
                     : node.target === "careers" ? props.onOpenCareers()
                     : node.target === "soc" ? props.onOpenSoc()
                     : props.onOpenStage(node.target)}
                   className="map-bubble flex min-h-11 flex-col items-center rounded-full"
+                  style={{ ["--bubble-glow" as string]: `${color}88` }}
                   title={`${node.label} — tap to open`}
                 >
                   <span
                     aria-hidden="true"
-                    data-node-state={i === 0 || (node.target === "presecurity" && psDone >= 37) ? "completed" : isMasterOpen() || i <= 2 ? "current" : "locked"}
+                    data-node-state={state}
                     style={{
-                      background: `radial-gradient(circle at 30% 25%, ${["#22D3EE", "#34D399", "#818CF8", "#FBBF24", "#E879F9", "#F87171"][i % 6]}45, var(--surface-2) 72%)`,
+                      background: `radial-gradient(circle at 30% 25%, ${color}66, var(--surface-2) 74%)`,
+                      boxShadow: `inset 0 0 0 3px ${color}, 0 8px 24px ${color}33`,
                     }}
-                    className={`grid h-16 w-16 place-items-center rounded-full ring-2 ${
-                      i === 0 || (node.target === "presecurity" && psDone >= 37)
-                        ? "ring-[var(--green)]"
-                        : isMasterOpen() || i <= 2
-                          ? "glow-current ring-[var(--accent)]"
-                          : "opacity-60 ring-[var(--border)]"
-                    }`}
+                    className={`relative grid place-items-center rounded-full ${i % 2 === 0 ? "h-24 w-24" : "h-20 w-20"} ${
+                      state === "locked" ? "opacity-60" : ""
+                    } ${state === "current" ? "glow-current" : ""}`}
                   >
-                    <span className="text-2xl">{node.glyph}</span>
+                    <span className="text-3xl">{node.glyph}</span>
+                    <span className="absolute -top-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-[var(--surface)] text-sm ring-2" style={{ ["--tw-ring-color" as string]: color }}>
+                      {state === "completed" ? "✅" : state === "current" ? "▶️" : "🔒"}
+                    </span>
+                    {pct !== null && (
+                      <span className="absolute -bottom-2 rounded-full bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-bold ring-1 ring-[var(--border)]">{pct}%</span>
+                    )}
                   </span>
-                  <span className="mt-2.5 text-xs font-bold">{node.label} →</span>
+                  <span className="mt-3.5 inline-flex items-center gap-1.5 text-sm font-bold">
+                    <DifficultySignal label={difficulty} />{node.label} →
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--dim)]">{difficulty} · {state}</span>
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ol>
-          <p className="mt-5 text-center text-xs text-[var(--dim)]">
-            {isMasterOpen() ? MASTER_OPEN_NOTE : "Follow the path node by node. Each stage unlocks your next skill."}
+          <p className="mt-7 text-center text-xs text-[var(--dim)]">
+            {isMasterOpen() ? MASTER_OPEN_NOTE : "Follow the bubbles node by node. Each stage unlocks your next skill."}
           </p>
         </div>
       </div>

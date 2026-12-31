@@ -1014,6 +1014,13 @@ check("old hash links convert to clean URLs, verify/share links clean",
     && mapSrc2.includes("DifficultyBadge") && mapSrc2.includes("DifficultyLegend")
     && diffSrc.includes("DifficultyLegend"));
 }
+{
+  const { readFileSync } = await import("node:fs");
+  const roadmapBubbleSrc = readFileSync(new URL("../client/src/roadmap.tsx", import.meta.url), "utf8");
+  check("roadmap Your learning map is colorful bubbles with signal + progress",
+    roadmapBubbleSrc.includes("roadmap-bubbles") && roadmapBubbleSrc.includes("Your learning map")
+    && roadmapBubbleSrc.includes("DifficultySignal") && roadmapBubbleSrc.includes("data-node-state"));
+}
 check("pre security module and lesson are their own pages with breadcrumbs",
   psUiSrc.includes("PreSecurityPage") && psUiSrc.includes("PreSecurityModulePage")
   && psUiSrc.includes("PreSecurityLessonPage") && psUiSrc.includes("PageBreadcrumb")
