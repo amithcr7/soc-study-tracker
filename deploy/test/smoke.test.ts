@@ -762,6 +762,37 @@ check("clearing panel keeps email pre-filled, wipes reset secrets",
 check("Continue failure shows a visible error, not a silent no-op",
   continueFn.includes("catch") && authSrc.includes("{shownCode && error && ("));
 
+/* Logged-out page rule (Amith, 2026-12-31): only the two branches —
+   SOC Analyst + Bug Bounty — plus login/register. No SOC/Bug Bounty
+   course content (lesson/week/module lists) before login; tapping a
+   branch goes to login. Public certificate verify stays. Logged-in
+   home keeps full content. */
+const appSrc = await Bun.file(join(import.meta.dir, "../client/src/App.tsx")).text();
+const loggedOutSrc = appSrc.slice(appSrc.indexOf("function LoggedOutShell"));
+const loggedInSrc = appSrc.slice(0, appSrc.indexOf("function LoggedOutShell"));
+check("logged-out page shows only the two branches + login/register",
+  loggedOutSrc.includes("Branch 1 · SOC Analyst")
+  && loggedOutSrc.includes("Branch 2 · Bug Bounty")
+  && loggedOutSrc.includes("Register free")
+  && loggedOutSrc.includes("Login — continue"));
+check("logged-out page has no course content lists or preview",
+  !loggedOutSrc.includes("modules — preview")
+  && !loggedOutSrc.includes("Lesson preview")
+  && !loggedOutSrc.includes("WEEKS.map")
+  && !loggedOutSrc.includes("NAV.map")
+  && !loggedOutSrc.includes("ALL_TOPICS")
+  && !loggedOutSrc.includes("Boss quiz"));
+check("logged-out branch taps go to login, not content",
+  loggedOutSrc.includes('requireLogin("SOC Analyst branch")')
+  && loggedOutSrc.includes('requireLogin("Bug Bounty branch")')
+  && loggedOutSrc.includes('props.onAuthView("login"'));
+check("public certificate verify still works logged out",
+  loggedOutSrc.includes("VerifyCertificate") && loggedOutSrc.includes('get("verify")'));
+check("logged-in home still has full branches/content",
+  loggedInSrc.includes("Branch 1 · SOC Analyst")
+  && loggedInSrc.includes("WEEKS.map")
+  && loggedInSrc.includes("Master ID"));
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;

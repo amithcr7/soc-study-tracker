@@ -3379,7 +3379,11 @@ function LessonView(props: {
   );
 }
 
-/* ---------- Logged-out landing: course preview, login to learn ---------- */
+/* ---------- Logged-out page: branches only, content after login ----------
+   Amith's rule (2026-12-31): the login page shows ONLY the two branches
+   (SOC Analyst + Bug Bounty) — no SOC/Bug Bounty course content, lesson
+   or week lists. Tapping a branch goes to login/register. Public
+   certificate verification (?verify=) still works without login. */
 function LoggedOutShell(props: {
   authView: "login" | "register" | "forgot" | null;
   authMessage: string;
@@ -3397,21 +3401,25 @@ function LoggedOutShell(props: {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
   }, [menuOpen]);
-  const pickSection = (key: Tab) => {
+  const requireLogin = (what: string) => {
     setMenuOpen(false);
-    if (key === "course") { setShowVerify(false); props.onAuthView(null); }
-    else if (key === "verify") { setShowVerify(true); props.onAuthView(null); setTimeout(() => document.getElementById("verify-certificate")?.scrollIntoView({ behavior: "smooth" }), 50); }
-    else requireLogin(NAV.find((n) => n.key === key)?.label ?? "This section");
+    setShowVerify(false);
+    props.onAuthView("login", `🔒 Login to start learning — ${what} opens after login, so your progress is saved only for you.`);
   };
-  const requireLogin = (what: string) =>
-    props.onAuthView("login", `🔒 Login to start learning — ${what} needs your free account, so your progress is saved only for you.`);
+  const openVerify = () => {
+    setMenuOpen(false);
+    props.onAuthView(null);
+    setShowVerify(true);
+    setTimeout(() => document.getElementById("verify-certificate")?.scrollIntoView({ behavior: "smooth" }), 50);
+  };
+  const goHome = () => { setMenuOpen(false); setShowVerify(false); props.onAuthView(null); };
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_12px_rgba(11,18,32,0.08)]">
         <div className="pt-safe">
           <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-3">
-            <button type="button" aria-label="Cyber Sec Academy — course preview home"
-              onClick={() => props.onAuthView(null)} className="flex min-w-0 items-center gap-2.5 text-left">
+            <button type="button" aria-label="Cyber Sec Academy — branches home"
+              onClick={goHome} className="flex min-w-0 items-center gap-2.5 text-left">
               <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -3419,7 +3427,7 @@ function LoggedOutShell(props: {
                 className="min-h-11 rounded-full px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)] sm:px-4 sm:text-base">Login</button>
               <button type="button" aria-label="Register a free account" onClick={() => props.onAuthView("register")}
                 className="hidden min-h-11 rounded-full bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] min-[430px]:block sm:px-4 sm:text-base">Register</button>
-              <button type="button" aria-label={menuOpen ? "Close menu" : "Open menu — all sections"}
+              <button type="button" aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen} aria-haspopup="dialog" aria-controls="main-menu-panel"
                 onClick={() => setMenuOpen((o) => !o)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-2xl ring-1 ring-[var(--border)] hover:ring-2 hover:ring-[var(--accent)]">
@@ -3434,51 +3442,22 @@ function LoggedOutShell(props: {
               <nav id="main-menu-panel" aria-label="Main menu"
                 className="menu-drawer absolute top-0 right-0 flex h-full w-[min(24rem,92vw)] flex-col overflow-y-auto bg-[var(--surface)] shadow-2xl">
                 <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-                  <BrandLockup subtitle="Menu — pick a section" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
+                  <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" logoClassName="h-9 w-9" nameClassName="text-[15px]" />
                   <button type="button" aria-label="Close menu" autoFocus onClick={() => setMenuOpen(false)}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ring-1 ring-[var(--border)]">✕</button>
                 </div>
                 <div className="px-4 py-3 pb-safe">
                   <p className="rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
-                    🔒 Lessons need a free account, so your progress is saved only for you.
+                    🔒 Course content opens after login, so your progress is saved only for you.
                   </p>
-                  <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-sm">
-                  <p className="font-bold">🌿 Cyber Security branches</p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => pickSection("course")} aria-label="Open Branch 1 SOC Analyst"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
-                    <button type="button" onClick={() => pickSection("bugbounty")} aria-label="Open Branch 2 Bug Bounty"
-                      className="min-h-11 rounded-xl bg-[var(--surface)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                  <div className="mt-3 grid gap-2">
+                    <button type="button" onClick={() => requireLogin("SOC Analyst branch")} aria-label="Branch 1 SOC Analyst. Login to open"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🛡️ Branch 1 · SOC Analyst</button>
+                    <button type="button" onClick={() => requireLogin("Bug Bounty branch")} aria-label="Branch 2 Bug Bounty. Login to open"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🐞 Branch 2 · Bug Bounty</button>
+                    <button type="button" onClick={openVerify} aria-label="Verify a certificate"
+                      className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-left font-semibold ring-1 ring-[var(--border)]">🏅 Verify certificate</button>
                   </div>
-                  <p className="mt-2 text-[var(--dim)]">✨ More branches coming soon.</p>
-                </div>
-                <ul className="mt-2 divide-y divide-[var(--border)]">
-                    {NAV.map((item) => {
-                      const current = item.key === "course" && !props.authView;
-                      return (
-                        <li key={item.key}>
-                          <button type="button"
-                            aria-label={`${item.label}: ${item.desc}${item.key === "course" || item.key === "verify" ? "" : ". Login to open"}`}
-                            aria-current={current ? "page" : undefined}
-                            onClick={() => pickSection(item.key)}
-                            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left ${current ? "bg-[var(--surface-2)]" : ""}`}>
-                            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-lg">{item.glyph}</span>
-                            <span className="min-w-0 flex-1">
-                              <span className={`block text-base font-bold ${current ? "text-[var(--accent)]" : ""}`}>{item.label}</span>
-                              <span className="block text-sm text-[var(--dim)]">{item.desc}</span>
-                            </span>
-                            {current ? (
-                              <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)]">You are here</span>
-                            ) : item.key !== "course" && item.key !== "verify" ? (
-                              <LockIcon className="h-4 w-4 shrink-0 text-[var(--dim)]" />
-                            ) : (
-                              <span aria-hidden="true" className="shrink-0 text-lg text-[var(--dim)]">›</span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button type="button" aria-label="Login to your account" aria-current={props.authView === "login" ? "page" : undefined}
                       onClick={() => { setMenuOpen(false); props.onAuthView("login"); }}
@@ -3504,122 +3483,39 @@ function LoggedOutShell(props: {
             message={props.authMessage || undefined}
             onModeChange={(mode, message) => props.onAuthView(mode, message)}
             onAuthed={props.onAuthed}
-            onBack={() => props.onAuthView(null)}
+            onBack={goHome}
           />
         ) : (
-          <section className="mt-6 space-y-5 pb-14">
+          <section className="mt-10 space-y-5 pb-14">
             {props.authMessage && (
               <p role="status" className="rounded-xl bg-[var(--surface)] px-4 py-3 text-sm font-semibold ring-1 ring-[var(--border)]">{props.authMessage}</p>
             )}
             {showVerify && <div id="verify-certificate"><VerifyCertificate initialId={verifyId} /></div>}
-            <div className="relative overflow-hidden rounded-3xl ring-1 ring-[var(--border)]">
-              <img src={heroSoc} alt="Illustration of a SOC analyst watching security dashboards next to a glowing shield protecting connected devices"
-                className="h-[24rem] w-full object-cover sm:h-96" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/70 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
-                <p className="font-mono text-[11px] font-semibold tracking-widest text-cyan-200 uppercase [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
-                  Cyber Security branches · simple English · free account
-                </p>
-                <h2 className="mt-1 text-3xl leading-tight font-bold [text-shadow:0_1px_8px_rgba(0,0,0,0.9)] sm:text-5xl">SOC Analyst + Bug Bounty</h2>
-                <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
-                  Two Cyber Security branches, one academy. Branch 1 SOC Analyst: {ALL_TOPICS.length} lessons, {WEEKS.length} weeks.
-                  Branch 2 Bug Bounty: 40 lessons, 8 weeks, simulator labs, daily 45 minutes. Simple English, step by step.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button type="button" aria-label="Register free and start Week 1" onClick={() => props.onAuthView("register")}
-                    className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Register free — start Week 1 🚀</button>
-                  <button type="button" aria-label="Login and continue learning" onClick={() => props.onAuthView("login")}
-                    className="min-h-12 rounded-full bg-white/15 px-6 py-3 font-bold text-white ring-1 ring-white/60 backdrop-blur">Login — continue ▶</button>
-                </div>
-              </div>
+            <div className="text-center">
+              <h1 className="text-3xl font-bold sm:text-5xl">Cyber Sec Academy</h1>
+              <p className="mt-2 text-[15px] text-[var(--dim)]">Cyber Security in simple English. Pick your branch — content opens after login.</p>
             </div>
-
             <div className="grid gap-3 sm:grid-cols-2">
               <button type="button" aria-label="Branch 1 SOC Analyst. Login to start" onClick={() => requireLogin("SOC Analyst branch")}
-                className="rounded-3xl bg-[var(--surface)] p-5 text-left ring-2 ring-[var(--accent)]">
-                <span className="text-3xl" aria-hidden="true">🛡️</span>
-                <span className="mt-1 block text-lg font-bold">Branch 1 · SOC Analyst</span>
-                <span className="block text-sm text-[var(--dim)]">Blue Team defence — {ALL_TOPICS.length} lessons, terminals, missions, hackathons, certificates.</span>
+                className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--accent)]">
+                <span className="text-4xl" aria-hidden="true">🛡️</span>
+                <span className="mt-2 block text-xl font-bold">Branch 1 · SOC Analyst</span>
+                <span className="mt-1 block text-sm text-[var(--dim)]">Blue Team defence — login to open the course.</span>
+                <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
               <button type="button" aria-label="Branch 2 Bug Bounty. Login to start" onClick={() => requireLogin("Bug Bounty branch")}
-                className="rounded-3xl bg-[var(--surface)] p-5 text-left ring-2 ring-[var(--green)]">
-                <span className="text-3xl" aria-hidden="true">🐞</span>
-                <span className="mt-1 block text-lg font-bold">Branch 2 · Bug Bounty</span>
-                <span className="block text-sm text-[var(--dim)]">Legal scope-only web security — 40 lessons, simulator labs, weekly Knowledge Checks, certificates.</span>
+                className="rounded-3xl bg-[var(--surface)] p-6 text-left ring-2 ring-[var(--green)]">
+                <span className="text-4xl" aria-hidden="true">🐞</span>
+                <span className="mt-2 block text-xl font-bold">Branch 2 · Bug Bounty</span>
+                <span className="mt-1 block text-sm text-[var(--dim)]">Legal scope-only web security — login to open the course.</span>
+                <span className="mt-4 inline-block rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">Login to start ▶</span>
               </button>
             </div>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {[
-                ["📚", `${ALL_TOPICS.length} lessons`, "Simple English, step-by-step labs"],
-                ["⚔️", "Boss quiz every week", "Score 80% to unlock the next week"],
-                ["⭐", "XP, levels & badges", "Daily quest and streak flame"],
-                ["💻", "Built-in terminals", "Linux, Windows & SIEM practice"],
-              ].map(([glyph, title, desc]) => (
-                <button key={title} type="button" aria-label={`${title}. ${desc}. Login to start`}
-                  onClick={() => requireLogin(title ?? "This")}
-                  className="rounded-2xl bg-[var(--surface)] p-4 text-left ring-1 ring-[var(--border)]">
-                  <span aria-hidden="true" className="text-2xl">{glyph}</span>
-                  <span className="mt-1 block font-bold">{title}</span>
-                  <span className="block text-sm text-[var(--dim)]">{desc}</span>
-                </button>
-              ))}
-            </div>
-
-            <div>
-              <h3 className="text-xl font-bold">Branch 1 · SOC Analyst modules — preview</h3>
-              <p className="mt-1 text-sm text-[var(--dim)]">
-                See everything you will learn. Lessons open after free registration — Week 1 first, each next week unlocks when you finish the one before and beat its boss.
-              </p>
-              <div className="mt-4 grid items-start gap-3 md:grid-cols-2">
-                {WEEKS.map((w) => (
-                  <article key={w.week} className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-                    <button type="button" aria-label={`Week ${w.week}: ${w.title}. Login to start learning`}
-                      onClick={() => requireLogin(`Week ${w.week}`)} className="block w-full px-4 py-3.5 text-left">
-                      <WeekBanner week={w.week} title={w.title} pct={0} compact />
-                      <span className="mt-3 flex items-start justify-between gap-3">
-                        <span className="min-w-0">
-                          <span className="block font-mono text-xs text-[var(--dim)]">WEEK {w.week} · {w.phase.toUpperCase()} · {w.level.toUpperCase()}</span>
-                          <span className="block font-semibold">{w.title}</span>
-                          <span className="block text-sm text-[var(--dim)]">{w.focus}</span>
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-xs font-semibold text-[var(--dim)] ring-1 ring-[var(--border)]">
-                          <LockIcon className="h-4 w-4" /> Login
-                        </span>
-                      </span>
-                    </button>
-                    <ul className="space-y-0.5 px-3 pb-3" aria-label={`Week ${w.week} lesson preview`}>
-                      {w.topics.map((t, i) => (
-                        <li key={t.id}>
-                          <button type="button" aria-label={`Lesson preview: ${t.title}. Login to start learning`}
-                            onClick={() => requireLogin("Lessons")}
-                            className="flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-[var(--surface-2)]">
-                            <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ring-1 ring-[var(--border)]">{i + 1}</span>
-                            <span className="min-w-0 flex-1">
-                              <span className="font-medium">{t.title}</span>
-                              <span className="block text-sm text-[var(--dim)]">{t.detail}</span>
-                            </span>
-                            <LockIcon className="mt-1 h-4 w-4 shrink-0 text-[var(--dim)]" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-[var(--surface)] p-6 text-center ring-1 ring-[var(--border)]">
-              <p className="text-xl font-bold">Your progress, only yours 🔒</p>
-              <p className="mx-auto mt-1 max-w-lg text-sm leading-relaxed text-[var(--dim)]">
-                Every learner gets their own account — own lessons, XP, badges, streak, module locks and Knowledge Check questions. Nobody can see or change your progress.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-                <button type="button" aria-label="Register a free account now" onClick={() => props.onAuthView("register")}
-                  className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Register free</button>
-                <button type="button" aria-label="Login to your account now" onClick={() => props.onAuthView("login")}
-                  className="min-h-12 rounded-full px-6 py-3 font-bold ring-1 ring-[var(--border)]">Login</button>
-              </div>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <button type="button" aria-label="Register a free account" onClick={() => props.onAuthView("register")}
+                className="min-h-12 rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Register free 🚀</button>
+              <button type="button" aria-label="Login and continue learning" onClick={() => props.onAuthView("login")}
+                className="min-h-12 rounded-full px-6 py-3 font-bold ring-1 ring-[var(--border)]">Login — continue ▶</button>
             </div>
           </section>
         )}
@@ -3628,17 +3524,14 @@ function LoggedOutShell(props: {
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto w-full max-w-5xl px-4 py-8 pb-safe">
           <BrandLockup subtitle="Cyber Security · SOC + Bug Bounty" />
-          <p className="mt-2 text-sm text-[var(--dim)]">{ALL_TOPICS.length} lessons · {WEEKS.length} weeks · boss fights · daily quests · XP levels · Foundation → Core → Advanced</p>
           <nav aria-label="Footer menu" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" aria-label="Footer: login" onClick={() => props.onAuthView("login")} className="py-1 text-sm font-semibold text-[var(--dim)]">Login</button>
             <button type="button" aria-label="Footer: register" onClick={() => props.onAuthView("register")} className="py-1 text-sm font-semibold text-[var(--dim)]">Register</button>
             <button type="button" aria-label="Footer: forgot password" onClick={() => props.onAuthView("forgot")} className="py-1 text-sm font-semibold text-[var(--dim)]">Forgot password?</button>
-            <button type="button" aria-label="Footer: course preview" onClick={() => props.onAuthView(null)} className="py-1 text-sm font-semibold text-[var(--dim)]">Course preview</button>
+            <button type="button" aria-label="Footer: verify certificate" onClick={openVerify} className="py-1 text-sm font-semibold text-[var(--dim)]">Verify certificate</button>
           </nav>
-          <AiTutor token={null} onLogin={() => props.onAuthView("login", "🤖 Login to ask the AI Tutor your SOC doubts in simple English.")} />
-    </div>
+        </div>
       </footer>
-      <AiTutor token={null} onLogin={() => props.onAuthView("login", "🤖 Login to ask the AI Tutor your SOC doubts in simple English.")} />
     </div>
   );
 }
