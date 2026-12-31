@@ -54,6 +54,7 @@ import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
+import { CyberRoadmap } from "./roadmap";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
@@ -85,7 +86,7 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "course", label: "SOC Analyst", desc: "All 99 lessons, week by week", glyph: "🛡️" },
   { key: "bugbounty", label: "Bug Bounty", desc: "70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
-  { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
+  { key: "roadmap", label: "Roadmap", desc: "Cyber Security Learning Roadmap — basics to job ready", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
@@ -1201,6 +1202,7 @@ export function App() {
             bugBounty={data.branches.bugBounty}
             onOpenSoc={() => goTab("course")}
             onOpenBugBounty={() => goTab("bugbounty")}
+            onOpenRoadmap={() => goTab("roadmap")}
           />
         )}
         {data && tab === "bugbounty" && (
@@ -1351,9 +1353,25 @@ export function App() {
         )}
 
         {data && tab === "roadmap" && (
-          <section className="mt-6">
+          <>
+          <CyberRoadmap
+            soc={data.branches.soc}
+            bugBounty={data.branches.bugBounty}
+            onOpenSoc={() => goTab("course")}
+            onOpenBugBounty={() => goTab("bugbounty")}
+            onOpenHackathon={() => goTab("hackathon")}
+            onOpenCertificates={() => goTab("certificates")}
+            onResume={() => goTab(
+              data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal
+                ? "course"
+                : data.branches.bugBounty.lessonsDone < data.branches.bugBounty.lessonsTotal
+                  ? "bugbounty"
+                  : "hackathon",
+            )}
+          />
+          <section className="mt-10">
             <div className="flex items-end justify-between gap-3">
-              <h2 className="text-xl font-bold">{WEEKS.length}-week roadmap</h2>
+              <h2 className="text-xl font-bold">SOC Analyst · {WEEKS.length}-week roadmap</h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
               Finish a week&apos;s lessons, then defeat its Knowledge Check — Boss Quiz (need 80%, 16/20) to unlock the next week
               and earn the module badge. ⭐ Lv {xp.current.level} {xp.current.title} · {xp.total.toLocaleString()} XP
@@ -1488,6 +1506,7 @@ export function App() {
               })}
             </div>
           </section>
+          </>
         )}
 
         {data && tab === "core" && (
@@ -2550,7 +2569,7 @@ function CourseTab(props: {
               ["today", "Today's plan", `Your ${pacePlan(props.pace).label} day: ${paceSplitText(pacePlan(props.pace))} — with a focus timer.`],
               ["practice", "Practice games", "Triage simulator, quiz, flashcards and match-the-port."],
               ["terminal", "Practice terminals", "Linux, Windows and SIEM missions on a real attack story."],
-              ["roadmap", "14-week roadmap", "See the full plan and tick topics off as you finish them."],
+              ["roadmap", "Learning Roadmap", "Basics to job ready — see the full path and tick topics off."],
             ] as [Tab, string, string][]
           ).map(([key, title, desc]) => (
             <button

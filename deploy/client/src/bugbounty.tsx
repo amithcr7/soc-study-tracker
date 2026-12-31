@@ -31,6 +31,7 @@ export function BranchesHome(props: {
   bugBounty: { lessonsDone: number; lessonsTotal: number; kcPassed: number; kcTotal: number; labsDone: number; labsTotal: number };
   onOpenSoc: () => void;
   onOpenBugBounty: () => void;
+  onOpenRoadmap: () => void;
 }) {
   const socPct = Math.round((props.soc.lessonsDone / Math.max(1, props.soc.lessonsTotal)) * 100);
   const bbPct = Math.round((props.bugBounty.lessonsDone / Math.max(1, props.bugBounty.lessonsTotal)) * 100);
@@ -63,6 +64,11 @@ export function BranchesHome(props: {
           </button>
         </article>
       </div>
+      <button type="button" onClick={props.onOpenRoadmap} aria-label="Open the Cyber Security Learning Roadmap"
+        className="mt-4 min-h-11 w-full rounded-3xl bg-[var(--surface)] px-5 py-4 text-left ring-1 ring-[var(--border)]">
+        <span className="font-bold">🗺️ Cyber Security Learning Roadmap</span>
+        <span className="mt-0.5 block text-sm text-[var(--dim)]">Computer basics → Pre Security → Foundations → SOC Analyst / Bug Bounty → Job Ready. See the full path.</span>
+      </button>
     </section>
   );
 }

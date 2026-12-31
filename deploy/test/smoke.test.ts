@@ -804,6 +804,38 @@ check("no Coming soon branch cards in UI",
 check("branches home shows SOC Analyst + Bug Bounty unnumbered",
   bbSrc.includes(">SOC Analyst</h3>") && bbSrc.includes(">Bug Bounty</h3>"));
 
+/* Cyber Security Learning Roadmap (Amith, 2026-12-31): vertical path
+   page after login only; logged-out page stays branches-only. */
+const roadmapSrc = await Bun.file(join(import.meta.dir, "../client/src/roadmap.tsx")).text();
+check("roadmap page has all stages in simple English",
+  roadmapSrc.includes("Cyber Security Learning Roadmap")
+  && roadmapSrc.includes("Computer Science Basics")
+  && roadmapSrc.includes("Pre Security")
+  && roadmapSrc.includes("Cyber Security Foundations")
+  && roadmapSrc.includes("Advanced + Job Ready"));
+check("roadmap links to both courses with progress",
+  roadmapSrc.includes("onOpenSoc") && roadmapSrc.includes("onOpenBugBounty")
+  && roadmapSrc.includes("lessons done") && roadmapSrc.includes("percent done"));
+check("roadmap is logged-in only, linked from home and menu",
+  loggedInSrc.includes("CyberRoadmap") && !loggedOutSrc.includes("CyberRoadmap")
+  && !loggedOutSrc.includes("Learning Roadmap")
+  && bbSrc.includes("onOpenRoadmap")
+  && appSrc.includes("Cyber Security Learning Roadmap — basics to job ready"));
+check("roadmap has certificate card, resume button and node map",
+  roadmapSrc.includes("Certificate of Completion")
+  && roadmapSrc.includes("Resume learning")
+  && roadmapSrc.includes("Your learning map")
+  && roadmapSrc.includes("overallPct")
+  && loggedInSrc.includes("onResume"));
+check("intro module nodes are nested under Pre Security",
+  roadmapSrc.indexOf("Pre Security") < roadmapSrc.indexOf("Introduction to Cyber Security")
+  && roadmapSrc.indexOf("Introduction to Cyber Security") < roadmapSrc.indexOf("Cyber Security Foundations")
+  && roadmapSrc.includes("Defensive Security Intro")
+  && roadmapSrc.includes("Offensive Security Intro")
+  && roadmapSrc.includes("Careers in Cyber"));
+check("roadmap has no Branch 1/2 or Coming soon wording",
+  !/Branch [12]\b/.test(roadmapSrc) && !roadmapSrc.toLowerCase().includes("coming soon"));
+
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
 delete process.env.BREVO_SENDER_EMAIL;
