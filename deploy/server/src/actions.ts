@@ -16,6 +16,7 @@ import { questForDate, questProgress } from "../../client/src/quests";
 import { FLASHCARDS, MATCH_PAIRS, PRACTICE_QUIZ, TRIAGE } from "../../client/src/practice-data";
 import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, BB_WEEK_OFFSET, bbEarnedBadgeIds, bbQuestionBank } from "../../client/src/bugbounty-data";
 import { BB_ADV_LABS, BB_ADV_MODULES } from "../../client/src/bugbounty-advanced-data";
+import { BB_ADV_EXTRA_LESSONS } from "../../client/src/bugbounty-advanced-lessons";
 
 /* Plain-HTTP port of the original Muse Space actions: same zod request
    schemas, same handler logic, same friendly error messages. Each action is
@@ -301,9 +302,12 @@ function weekUnlocked(week: number, done: Set<string>, bossPassed: Set<number>):
    SOC rows (wXtY, weeks 1-14) are never touched by branch code. */
 const BB_TOPIC_IDS = new Set(BB_ALL_LESSONS.map((l) => l.id));
 const BB_TOPIC_WEEK = new Map(BB_ALL_LESSONS.map((l) => [l.id, Number(l.id.match(/bb-w(\d+)t/)?.[1] ?? 0)]));
-const BB_BASE_LAB_IDS = new Set(BB_LABS.map((l) => l.id));
 const BB_LAB_IDS = new Set([...BB_LABS, ...BB_ADV_LABS].map((l) => l.id));
-const BB_ADV_TOPIC_NUM = new Map(BB_ADV_MODULES.map((m) => [m.lesson.id, m.num]));
+const BB_ADV_TOPIC_NUM = new Map<string, number>([
+  ...BB_ADV_MODULES.map((m) => [m.lesson.id, m.num] as [string, number]),
+  ...Object.entries(BB_ADV_EXTRA_LESSONS).flatMap(([num, lessons]) => lessons.map((l) => [l.id, Number(num)] as [string, number])),
+]);
+export const BB_ADV_LESSON_TOTAL = BB_ADV_TOPIC_NUM.size;
 function bbAdvUnlocked(num: number, done: Set<string>, labs: Set<string>): boolean {
   if (num <= 1) return true;
   const prev = BB_ADV_MODULES.find((m) => m.num === num - 1);
@@ -931,12 +935,12 @@ export const Actions = {
             kcTotal: 14,
           },
           bugBounty: {
-            lessonsDone: progress.filter((r) => r.done === 1 && BB_TOPIC_IDS.has(r.topicId)).length,
-            lessonsTotal: BB_ALL_LESSONS.length,
+            lessonsDone: progress.filter((r) => r.done === 1 && (BB_TOPIC_IDS.has(r.topicId) || BB_ADV_TOPIC_NUM.has(r.topicId))).length,
+            lessonsTotal: BB_ALL_LESSONS.length + BB_ADV_TOPIC_NUM.size,
             kcPassed: bossRows.filter((r) => r.week > BB_WEEK_OFFSET && r.passedAt && r.bestScore >= 16).length,
             kcTotal: BB_WEEKS.length,
-            labsDone: terminalProgress.filter((r) => r.done === 1 && BB_BASE_LAB_IDS.has(r.missionId)).length,
-            labsTotal: BB_LABS.length,
+            labsDone: terminalProgress.filter((r) => r.done === 1 && BB_LAB_IDS.has(r.missionId)).length,
+            labsTotal: BB_LABS.length + BB_ADV_LABS.length,
           },
         },
       };

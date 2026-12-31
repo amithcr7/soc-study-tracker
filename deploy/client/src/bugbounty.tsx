@@ -5,6 +5,7 @@ import {
   type BbLab, type BbLesson, type BbWeek,
 } from "./bugbounty-data";
 import { BB_ADV_DAILY_SHAPE, BB_ADV_MODULES, type BbAdvModule } from "./bugbounty-advanced-data";
+import { BB_ADV_EXTRA_LESSONS } from "./bugbounty-advanced-lessons";
 
 export interface BbBossRow { week: number; bestScore: number; attempts: number; passedAt: string | null }
 
@@ -53,7 +54,7 @@ export function BranchesHome(props: {
         <article className="rounded-3xl bg-[var(--surface)] p-5 ring-2 ring-[var(--green)]">
           <p className="text-4xl" aria-hidden="true">🐞</p>
           <h3 className="mt-2 text-xl font-bold">Branch 2 · Bug Bounty</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">Legal, scope-only web security. {props.bugBounty.lessonsTotal} lessons, 8 weeks, simulator labs, daily 45 minutes. Apprentice → Practitioner → Expert.</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">Legal, scope-only web security. {props.bugBounty.lessonsTotal} lessons (40 core + 30 Advanced Real-Time), 8 weeks + 6 advanced modules, {props.bugBounty.labsTotal} simulator labs, daily 45 minutes. Apprentice → Practitioner → Expert.</p>
           <ProgressBar pct={bbPct} />
           <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{props.bugBounty.lessonsDone}/{props.bugBounty.lessonsTotal} lessons · Knowledge Checks {props.bugBounty.kcPassed}/{props.bugBounty.kcTotal} passed · labs {props.bugBounty.labsDone}/{props.bugBounty.labsTotal} · {bbPct}%</p>
           <button type="button" onClick={props.onOpenBugBounty} aria-label="Open Bug Bounty branch"
@@ -112,7 +113,8 @@ export function BugBountyTab(props: {
   }
   if (view.kind === "adv") {
     const m = view.module;
-    return <BbAdvModuleView module={m} lessonDone={props.doneSet.has(m.lesson.id)}
+    return <BbAdvModuleView module={m} lessonDone={props.doneSet.has(m.lesson.id)} extraDone={props.doneSet}
+      onToggleExtra={(id, done) => props.onToggleDone(id, done)}
       labDone={props.labDoneIds.has(m.lab.id)}
       onBack={() => setView({ kind: "home" })}
       onToggleLesson={(done) => props.onToggleDone(m.lesson.id, done)}
@@ -132,7 +134,7 @@ export function BugBountyTab(props: {
     <section className="mt-6">
       <p className="font-mono text-xs tracking-widest text-[var(--dim)] uppercase">Branch 2 · Bug Bounty · Apprentice → Practitioner → Expert</p>
       <h2 className="mt-1 text-2xl font-bold">🐞 Bug Bounty</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length} lessons · {BB_WEEKS.length} weeks · {BB_LABS.length} simulator labs · 🔥 {BB_ADV_MODULES.length} Advanced Real-Time modules · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
+      <p className="mt-1 text-sm text-[var(--dim)]">{BB_ALL_LESSONS.length + 30} lessons total (40 core + 30 advanced) · {BB_WEEKS.length} weeks · {BB_LABS.length + BB_ADV_MODULES.length} simulator labs · 🔥 {BB_ADV_MODULES.length} Advanced Real-Time modules (5 lessons each) · Knowledge Check every week (need 80%, 16/20) · weekly + final certificates.</p>
       <ProgressBar pct={Math.round((doneCount / BB_ALL_LESSONS.length) * 100)} />
       <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">{doneCount}/{BB_ALL_LESSONS.length} lessons done · Knowledge Checks {kcPassed.size}/{BB_WEEKS.length} passed · labs {props.labDoneIds.size}/{BB_LABS.length}</p>
 
@@ -484,6 +486,7 @@ function BbKcView(props: {
 
 function BbAdvModuleView(props: {
   module: BbAdvModule; lessonDone: boolean; labDone: boolean;
+  extraDone: Set<string>; onToggleExtra: (id: string, done: boolean) => void;
   onBack: () => void; onToggleLesson: (done: boolean) => void;
   onOpenLab: () => void; onSaveNote: (text: string) => Promise<void>;
   onNotice: (msg: string) => void;
@@ -543,6 +546,28 @@ function BbAdvModuleView(props: {
         className="mt-2 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-semibold text-black">
         {m.lab.glyph} Real-time lab: {m.lab.title} {props.labDone ? "✓ done" : "(+40 XP, server-graded)"}
       </button>
+      <h3 className="mt-6 font-bold">📚 Module lessons 2–5 (advanced, simple English)</h3>
+      <div className="mt-2 grid gap-2">
+        {(BB_ADV_EXTRA_LESSONS[m.num] ?? []).map((extra, idx) => (
+          <details key={extra.id} className="rounded-2xl bg-[var(--surface-2)] px-4 py-3 ring-1 ring-[var(--border)]">
+            <summary className="cursor-pointer font-semibold" aria-label={`Advanced lesson ${idx + 2}: ${extra.title}`}>
+              Lesson {idx + 2} · {extra.title} {props.extraDone.has(extra.id) ? "✓" : ""}
+            </summary>
+            <p className="mt-2 leading-relaxed">{extra.simple}</p>
+            <p className="mt-1 text-sm"><b>Example:</b> {extra.example}</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{extra.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>
+            <p className="mt-2 text-sm">{extra.hardWords.map(([w, meaning]) => `${w} = ${meaning}`).join(" · ")}</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{extra.steps.map((st) => <li key={st}>{st}</li>)}</ol>
+            <p className="mt-2 text-sm">✅ <b>Expected:</b> {extra.expected}</p>
+            <p className="mt-2 text-sm"><b>Quick check:</b> {extra.check.q} <span className="text-[var(--dim)]">Answer: {extra.check.options[extra.check.answer]} — {extra.check.why}</span></p>
+            <button type="button" onClick={() => props.onToggleExtra(extra.id, !props.extraDone.has(extra.id))}
+              aria-label={props.extraDone.has(extra.id) ? `Mark lesson not done: ${extra.title}` : `Mark lesson done: ${extra.title}`}
+              className="mt-3 min-h-11 w-full rounded-full bg-[var(--accent)] py-2.5 font-semibold text-[var(--on-accent)]">
+              {props.extraDone.has(extra.id) ? "✓ Lesson done — tap to undo" : "Mark lesson done (+50 XP)"}
+            </button>
+          </details>
+        ))}
+      </div>
       <h3 className="mt-6 font-bold">📝 Report-note step (5 minutes)</h3>
       <p className="mt-1 text-sm">{m.reportPrompt}</p>
       <p className="mt-1 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--dim)]">Example: {m.reportExample}</p>

@@ -83,7 +83,7 @@ type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "toda
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
   { key: "course", label: "SOC Analyst", desc: "Branch 1 — all 99 lessons, week by week", glyph: "🛡️" },
-  { key: "bugbounty", label: "Bug Bounty", desc: "Branch 2 — 40 lessons, labs, certificates", glyph: "🐞" },
+  { key: "bugbounty", label: "Bug Bounty", desc: "Branch 2 — 70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "The 14-week plan — tick topics off", glyph: "🗺️" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },

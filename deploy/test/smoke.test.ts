@@ -19,6 +19,7 @@ import { PRACTICE_QUIZ, TRIAGE } from "../client/src/practice-data";
 import { questForDate } from "../client/src/quests";
 import { BB_ALL_LESSONS, BB_LABS, BB_WEEKS, bbQuestionBank } from "../client/src/bugbounty-data";
 import { BB_ADV_MODULES } from "../client/src/bugbounty-advanced-data";
+import { BB_ADV_EXTRA_LESSONS } from "../client/src/bugbounty-advanced-lessons";
 import { askGemini } from "../server/src/tutor";
 
 /** Real Knowledge Check answers: first `correctCount` right, rest wrong. */
@@ -660,8 +661,8 @@ const tokenBb: string = regBb.body.token;
 const stateBb0 = await call("getState", { token: tokenBb });
 check("branches summary starts at zero for both branches",
   stateBb0.body.branches?.soc?.lessonsDone === 0 && stateBb0.body.branches?.soc?.lessonsTotal === 99
-  && stateBb0.body.branches?.bugBounty?.lessonsDone === 0 && stateBb0.body.branches?.bugBounty?.lessonsTotal === 40
-  && stateBb0.body.branches?.bugBounty?.labsTotal === 8, JSON.stringify(stateBb0.body.branches));
+  && stateBb0.body.branches?.bugBounty?.lessonsDone === 0 && stateBb0.body.branches?.bugBounty?.lessonsTotal === 70
+  && stateBb0.body.branches?.bugBounty?.labsTotal === 14, JSON.stringify(stateBb0.body.branches));
 const bbLocked = await call("setTopicDone", { token: tokenBb, topicId: "bb-w2t1", done: true });
 check("locked Bug Bounty week lesson rejected", bbLocked.status === 400 && /locked/.test(bbLocked.body.error ?? ""));
 const bbForgedXp = await call("awardXp", { token: tokenBb, events: [
@@ -702,8 +703,13 @@ const verifyBb = await call("verifyCertificate", { certId: bbWeek1Cert.certId })
 check("Bug Bounty certificate verifies publicly", verifyBb.body.valid === true && /Bug Bounty Week 1/.test(verifyBb.body.title ?? ""));
 const stateBb = await call("getState", { token: tokenBb });
 // Advanced Real-Time Bug Bounty track (added 2026-12-31)
-check("advanced track has 6 modules, each lesson + 4-step lab + report note",
-  BB_ADV_MODULES.length === 6 && BB_ADV_MODULES.every((m) =>
+check("advanced track has 6 modules x 5 lessons = 30 advanced lessons (70 Bug Bounty total)",
+  BB_ADV_MODULES.length === 6
+  && Object.values(BB_ADV_EXTRA_LESSONS).flat().length === 24
+  && BB_ALL_LESSONS.length + 6 + 24 === 70
+  && Object.values(BB_ADV_EXTRA_LESSONS).flat().every((l) => l.simple.length > 20 && l.points.length >= 3 && l.check.options.length >= 3));
+check("advanced track modules each have lesson + 4-step lab + report note",
+  BB_ADV_MODULES.every((m) =>
     m.lesson.simple.length > 20 && m.lesson.example.length > 20 && m.lesson.hardWords.length >= 2
     && m.lab.steps.length === 4 && m.lab.steps.every((st) => st.options.length >= 3 && st.why.length > 10)
     && m.reportPrompt.length > 10 && m.reportExample.length > 10));
@@ -723,16 +729,18 @@ const advLesson1 = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv
 check("advanced Module 1 lesson done pays lesson XP", advLesson1.status === 200 && advLesson1.body.xpAwarded === 50);
 const advLesson2 = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv-m2", done: true });
 check("advanced Module 2 unlocks after Module 1 lesson + lab", advLesson2.status === 200);
+const advExtraLocked = await call("setTopicDone", { token: tokenBb, topicId: "bb-adv-m3t2", done: true });
+check("advanced extra lesson locked with its module", advExtraLocked.status === 400 && /locked/.test(advExtraLocked.body.error ?? ""));
 const stateAdv = await call("getState", { token: tokenBb });
-check("advanced progress does not inflate base Bug Bounty branch counts",
-  stateAdv.body.branches?.bugBounty?.lessonsDone === 6 && stateAdv.body.branches?.bugBounty?.lessonsTotal === 40
-  && stateAdv.body.branches?.bugBounty?.labsDone === 1 && stateAdv.body.branches?.bugBounty?.labsTotal === 8,
+check("branch counts show 70 lessons / 14 labs including advanced track",
+  stateAdv.body.branches?.bugBounty?.lessonsDone === 8 && stateAdv.body.branches?.bugBounty?.lessonsTotal === 70
+  && stateAdv.body.branches?.bugBounty?.labsDone === 2 && stateAdv.body.branches?.bugBounty?.labsTotal === 14,
   JSON.stringify(stateAdv.body.branches));
 
-check("branch progress isolation: SOC 0 lessons, Bug Bounty 6 lessons / 1 KC / 1 lab",
+check("branch progress isolation: SOC 0 lessons, Bug Bounty 8 lessons / 1 KC / 2 labs",
   stateBb.body.branches?.soc?.lessonsDone === 0 && stateBb.body.branches?.soc?.kcPassed === 0
-  && stateBb.body.branches?.bugBounty?.lessonsDone === 6 && stateBb.body.branches?.bugBounty?.kcPassed === 1
-  && stateBb.body.branches?.bugBounty?.labsDone === 1, JSON.stringify(stateBb.body.branches));
+  && stateAdv.body.branches?.bugBounty?.lessonsDone === 8 && stateAdv.body.branches?.bugBounty?.kcPassed === 1
+  && stateAdv.body.branches?.bugBounty?.labsDone === 2, JSON.stringify(stateAdv.body.branches));
 
 /* Regression: after a password reset, "Continue — login with new
    password" switched the mode to login but left the recovery-code panel
