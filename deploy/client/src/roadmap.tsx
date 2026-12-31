@@ -3,7 +3,7 @@
    all wording/design here is our own). Logged-in only: the logged-out
    page stays SOC Analyst + Bug Bounty + Login/Register. */
 
-import { PreSecurityCourse } from "./presecurity";
+import { PageBreadcrumb } from "./presecurity";
 
 type CourseProgress = { lessonsDone: number; lessonsTotal: number };
 
@@ -166,8 +166,8 @@ export function CyberRoadmap(props: {
   onOpenCertificates: () => void;
   onResume: () => void;
   preSecurityDone: Set<string>;
-  preSecurityBusy: boolean;
-  onCompletePreSecurity: (lessonId: string, answers: number[]) => Promise<void>;
+  onOpenPreSecurity: () => void;
+  onOpenCareers: () => void;
   badgesEarned: number;
   badgesTotal: number;
   upNextLabel: string;
@@ -289,15 +289,13 @@ export function CyberRoadmap(props: {
           title="Pre Security"
           desc="Full course: 7 modules, 37 advanced lessons in simple English. Tap a lesson, do the hands-on, pass the quick check."
           points={["37 lessons", "7 modules", "Hands-on steps", "Interview questions"]}
-          actionLabel="Continue in SOC Analyst"
-          onAction={props.onOpenSoc}
+          actionLabel="Open Pre Security page"
+          onAction={props.onOpenPreSecurity}
           wide
         >
-          <PreSecurityCourse
-            doneSet={props.preSecurityDone}
-            busy={props.preSecurityBusy}
-            onComplete={props.onCompletePreSecurity}
-          />
+          <p className="mx-auto mt-3 max-w-md font-mono text-xs text-[var(--dim)]">
+            Pre Security progress: {psDone}/37 lessons · {Math.round((psDone / 37) * 100)}%
+          </p>
         </StageCard>
         <Arrow />
         <StageCard
@@ -347,35 +345,16 @@ export function CyberRoadmap(props: {
           />
         </div>
 
-        <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Cyber Security Career Skills">
-          {CAREER_COLUMNS.map((col) => (
-            <section key={col.title} className="rounded-3xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
-              <p className="text-3xl" aria-hidden="true">{col.glyph}</p>
-              <h3 className="mt-1 text-lg font-bold">{col.title}</h3>
-              <div className="mt-3 grid gap-2">
-                {col.cards.map((card) =>
-                  col.target ? (
-                    <button
-                      key={card.title}
-                      type="button"
-                      onClick={col.target === "soc" ? props.onOpenSoc : props.onOpenBugBounty}
-                      aria-label={`${card.title} — open ${col.target === "soc" ? "SOC Analyst" : "Bug Bounty"} course`}
-                      className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-[var(--border)]"
-                    >
-                      <span className="block text-sm font-bold">{card.title} →</span>
-                      <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
-                    </button>
-                  ) : (
-                    <article key={card.title} className="rounded-2xl bg-[var(--surface-2)] p-3 ring-1 ring-[var(--border)]">
-                      <span className="block text-sm font-bold">{card.title}</span>
-                      <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
-                    </article>
-                  ),
-                )}
-              </div>
-            </section>
-          ))}
-        </div>
+        <p className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={props.onOpenCareers}
+            aria-label="Open Career Skills page"
+            className="min-h-11 rounded-full bg-[var(--accent)] px-5 py-2.5 font-semibold text-[var(--on-accent)]"
+          >
+            💼 Open Career Skills page →
+          </button>
+        </p>
 
         <Arrow />
         <StageCard
@@ -397,6 +376,59 @@ export function CyberRoadmap(props: {
             🎓 See my certificates
           </button>
         </p>
+      </div>
+    </section>
+  );
+}
+
+/* Career Skills page — 4 career columns (own page). */
+export function CareerSkillsPage(props: {
+  onOpenSoc: () => void;
+  onOpenBugBounty: () => void;
+  onOpenRoadmap: () => void;
+}) {
+  return (
+    <section aria-label="Career Skills page" className="mt-2">
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: "Career Skills" },
+      ]} />
+      <div className="text-center">
+        <p className="text-4xl" aria-hidden="true">💼</p>
+        <h2 className="mt-1 text-2xl font-bold sm:text-3xl">Cyber Security Career Skills</h2>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--dim)]">
+          Four career directions. Security Analyst and Penetration Tester open our courses.
+          Security Engineer and AI Security show skills to learn next.
+        </p>
+      </div>
+      <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Cyber Security Career Skills">
+        {CAREER_COLUMNS.map((col) => (
+          <section key={col.title} className="rounded-3xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+            <p className="text-3xl" aria-hidden="true">{col.glyph}</p>
+            <h3 className="mt-1 text-lg font-bold">{col.title}</h3>
+            <div className="mt-3 grid gap-2">
+              {col.cards.map((card) =>
+                col.target ? (
+                  <button
+                    key={card.title}
+                    type="button"
+                    onClick={col.target === "soc" ? props.onOpenSoc : props.onOpenBugBounty}
+                    aria-label={`${card.title} — open ${col.target === "soc" ? "SOC Analyst" : "Bug Bounty"} course`}
+                    className="min-h-11 rounded-2xl bg-[var(--surface-2)] p-3 text-left ring-1 ring-[var(--border)]"
+                  >
+                    <span className="block text-sm font-bold">{card.title} →</span>
+                    <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
+                  </button>
+                ) : (
+                  <article key={card.title} className="rounded-2xl bg-[var(--surface-2)] p-3 ring-1 ring-[var(--border)]">
+                    <span className="block text-sm font-bold">{card.title}</span>
+                    <span className="mt-0.5 block text-xs leading-5 text-[var(--dim)]">{card.desc}</span>
+                  </article>
+                ),
+              )}
+            </div>
+          </section>
+        ))}
       </div>
     </section>
   );

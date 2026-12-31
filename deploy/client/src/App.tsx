@@ -54,7 +54,8 @@ import { MissionHomeCard, MissionsTab } from "./missions";
 import { HackathonTab } from "./hackathon";
 import { AiTutor } from "./tutor";
 import { BranchesHome, BugBountyTab } from "./bugbounty";
-import { CyberRoadmap } from "./roadmap";
+import { CareerSkillsPage, CyberRoadmap } from "./roadmap";
+import { PageBreadcrumb, PreSecurityLessonPage, PreSecurityModulePage, PreSecurityPage } from "./presecurity";
 import { BB_BADGES, BB_WEEK_OFFSET, bbEarnedBadgeIds } from "./bugbounty-data";
 import { LessonVideos, VideosHomeCard, VideosTab } from "./videos";
 import heroSoc from "./assets/hero-soc.webp";
@@ -79,7 +80,7 @@ import {
 
 
 type State = ApiResponse<typeof api, "getState">;
-type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
+type Tab = "branches" | "bugbounty" | "course" | "practice" | "terminal" | "today" | "roadmap" | "presecurity" | "careers" | "core" | "history" | "badges" | "profile" | "certificates" | "leaderboard" | "challenge" | "verify" | "missions" | "hackathon" | "videos";
 
 const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "branches", label: "Branches", desc: "Choose SOC Analyst or Bug Bounty", glyph: "🌿" },
@@ -87,6 +88,8 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "bugbounty", label: "Bug Bounty", desc: "70 lessons (40 core + 30 advanced), labs, certificates", glyph: "🐞" },
   { key: "today", label: "Today", desc: "Your daily study plan and timer", glyph: "🗓️" },
   { key: "roadmap", label: "Roadmap", desc: "Cyber Security Learning Roadmap — basics to job ready", glyph: "🗺️" },
+  { key: "presecurity", label: "Pre Security", desc: "7 modules, 37 advanced lessons in simple English", glyph: "🌐" },
+  { key: "careers", label: "Career Skills", desc: "Security Analyst, Penetration Tester, Engineer, AI Security", glyph: "💼" },
   { key: "practice", label: "Practice", desc: "Games, quiz and flashcards", glyph: "🎮" },
   { key: "terminal", label: "Terminal", desc: "Linux, Windows and SIEM practice", glyph: "💻" },
   { key: "missions", label: "Missions", desc: "SOC Mission game — stop real attacks", glyph: "🚨" },
@@ -100,6 +103,44 @@ const NAV: { key: Tab; label: string; desc: string; glyph: string }[] = [
   { key: "core", label: "Core", desc: "Key topics and free resources", glyph: "🎯" },
   { key: "history", label: "History", desc: "Your study record and notes", glyph: "📈" },
 ];
+
+
+/* Separate pages with deep-linkable hash routes (Amith, 2026-12-31:
+   "give seperate pages for everything"). */
+const TAB_HASH: Record<Tab, string> = {
+  branches: "#/branches", course: "#/soc-analyst", bugbounty: "#/bug-bounty",
+  roadmap: "#/roadmap", presecurity: "#/pre-security", careers: "#/career-skills",
+  today: "#/today", practice: "#/practice", terminal: "#/terminal",
+  missions: "#/missions", hackathon: "#/hackathon", videos: "#/videos",
+  badges: "#/badges", certificates: "#/certificates", verify: "#/verify",
+  leaderboard: "#/leaderboard", challenge: "#/daily", core: "#/core",
+  history: "#/history", profile: "#/profile",
+};
+type Route = { tab: Tab; psModule: number | null; psLessonId: string | null };
+function parseRoute(hash: string): Route | null {
+  const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
+  if (!clean) return null;
+  const parts = clean.split("/");
+  if (parts[0] === "pre-security") {
+    if (parts[1] === "module" && parts[2]) {
+      const n = Number(parts[2]);
+      return Number.isInteger(n) && n >= 1 && n <= 7
+        ? { tab: "presecurity", psModule: n, psLessonId: null } : null;
+    }
+    if (parts[1] === "lesson" && parts[2]) {
+      return { tab: "presecurity", psModule: null, psLessonId: parts[2] };
+    }
+    return { tab: "presecurity", psModule: null, psLessonId: null };
+  }
+  const entry = (Object.entries(TAB_HASH) as [Tab, string][])
+    .find(([, h]) => h === `#/${clean}`);
+  return entry ? { tab: entry[0], psModule: null, psLessonId: null } : null;
+}
+function routeHash(route: Route): string {
+  if (route.tab === "presecurity" && route.psLessonId) return `#/pre-security/lesson/${route.psLessonId}`;
+  if (route.tab === "presecurity" && route.psModule) return `#/pre-security/module/${route.psModule}`;
+  return TAB_HASH[route.tab];
+}
 
 const KINDS: Kind[] = ["learn", "lab", "revise"];
 const KIND_COLOR: Record<Kind, string> = {
@@ -262,6 +303,8 @@ export function App() {
     enabled: authToken !== null,
   });
   const [tab, setTab] = useState<Tab>("branches");
+  const [psModule, setPsModule] = useState<number | null>(null);
+  const [psLessonId, setPsLessonId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -329,15 +372,48 @@ export function App() {
     setMenuOpen(false);
     window.scrollTo({ top: 0 });
   };
-  const goTab = (key: Tab) => {
-    setTab(key);
-    if (key === "course") {
+  const navigate = (route: Route) => {
+    setTab(route.tab);
+    setPsModule(route.psModule);
+    setPsLessonId(route.psLessonId);
+    if (route.tab === "course") {
       setLessonId(null);
       setBossWeek(null);
     }
     setMenuOpen(false);
+    const hash = routeHash(route);
+    if (window.location.hash !== hash) window.location.hash = hash;
     window.scrollTo({ top: 0 });
   };
+  const goTab = (key: Tab) => navigate({ tab: key, psModule: null, psLessonId: null });
+  const openPsModule = (moduleNum: number) =>
+    navigate({ tab: "presecurity", psModule: moduleNum, psLessonId: null });
+  const openPsLesson = (lessonId: string) =>
+    navigate({ tab: "presecurity", psModule: null, psLessonId: lessonId });
+  /* Deep links: open the page named in the hash; logged-out content
+     deep links go to login first (content opens after login). */
+  useEffect(() => {
+    const apply = () => {
+      const route = parseRoute(window.location.hash);
+      if (!route) return;
+      if (!authToken) {
+        if (route.tab !== "branches" && route.tab !== "verify") {
+          setAuthView("login");
+          setAuthMessage("Login to open this page. Course content opens after login, so your progress is saved only for you.");
+        }
+        return;
+      }
+      setTab(route.tab);
+      setPsModule(route.psModule);
+      setPsLessonId(route.psLessonId);
+      setMenuOpen(false);
+      window.scrollTo({ top: 0 });
+    };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authToken]);
   const goWeek = (weekNum: number) => {
     const target = WEEKS.find((w) => w.week === weekNum);
     if (target && !isWeekUnlocked(target, doneSet, bossPassedWeeks)) {
@@ -1221,6 +1297,12 @@ export function App() {
           />
         )}
         {data && tab === "bugbounty" && (
+          <>
+          <PageBreadcrumb trail={[
+            { label: "Roadmap", onClick: () => goTab("roadmap") },
+            { label: "Bug Bounty" },
+          ]} />
+          <h2 className="mt-1 text-2xl font-bold sm:text-3xl">🐞 Bug Bounty</h2>
           <BugBountyTab
             doneSet={bbDoneSet}
             bossByWeek={bbBossByWeek}
@@ -1234,6 +1316,7 @@ export function App() {
             onNotice={setNotice}
             onSaveNote={async (text) => { await addNote.mutateAsync(text); }}
           />
+          </>
         )}
 
         {data && tab === "course" && bossWeek !== null && (
@@ -1257,6 +1340,18 @@ export function App() {
 
         {data && tab === "course" && bossWeek === null && lessonId === null && !courseQuery.trim() && (
           <div className="mt-6"><DailyChallenge token={token} onNotice={setNotice} compact /><MissionHomeCard token={token} onOpen={() => goTab("missions")} /><VideosHomeCard onOpen={() => goTab("videos")} /></div>
+        )}
+        {data && tab === "course" && bossWeek === null && lessonId === null && !courseQuery.trim() && (
+          <SocOverview
+            doneSet={doneSet}
+            bossPassedWeeks={bossPassedWeeks}
+            lessonsDone={data.branches.soc.lessonsDone}
+            lessonsTotal={data.branches.soc.lessonsTotal}
+            nextTopicTitle={nextTopic?.title}
+            onStart={() => { if (nextTopic) openLesson(nextTopic.id); }}
+            onOpenLesson={openLesson}
+            onOpenRoadmap={() => goTab("roadmap")}
+          />
         )}
         {data && tab === "course" && bossWeek === null && (
           <CourseTab
@@ -1289,6 +1384,55 @@ export function App() {
             onNavigate={goTab}
             onOpenTerminal={openTerminal}
             badges={badges}
+          />
+        )}
+
+        {data && tab === "presecurity" && psLessonId !== null && (
+          <PreSecurityLessonPage
+            lessonId={psLessonId}
+            doneSet={doneSet}
+            busy={completePreSecurity.isPending}
+            onComplete={async (lessonId, answers) => {
+              await completePreSecurity.mutateAsync({ lessonId, answers });
+            }}
+            onOpenRoadmap={() => goTab("roadmap")}
+            onOpenPreSecurity={() => goTab("presecurity")}
+            onOpenModule={openPsModule}
+            onOpenLesson={openPsLesson}
+          />
+        )}
+        {data && tab === "presecurity" && psLessonId === null && psModule !== null && (
+          <PreSecurityModulePage
+            moduleNum={psModule}
+            doneSet={doneSet}
+            busy={completePreSecurity.isPending}
+            onComplete={async (lessonId, answers) => {
+              await completePreSecurity.mutateAsync({ lessonId, answers });
+            }}
+            onOpenRoadmap={() => goTab("roadmap")}
+            onOpenPreSecurity={() => goTab("presecurity")}
+            onOpenModule={openPsModule}
+            onOpenLesson={openPsLesson}
+          />
+        )}
+        {data && tab === "presecurity" && psLessonId === null && psModule === null && (
+          <PreSecurityPage
+            doneSet={doneSet}
+            busy={completePreSecurity.isPending}
+            onComplete={async (lessonId, answers) => {
+              await completePreSecurity.mutateAsync({ lessonId, answers });
+            }}
+            onOpenRoadmap={() => goTab("roadmap")}
+            onOpenPreSecurity={() => goTab("presecurity")}
+            onOpenModule={openPsModule}
+            onOpenLesson={openPsLesson}
+          />
+        )}
+        {data && tab === "careers" && (
+          <CareerSkillsPage
+            onOpenSoc={() => goTab("course")}
+            onOpenBugBounty={() => goTab("bugbounty")}
+            onOpenRoadmap={() => goTab("roadmap")}
           />
         )}
 
@@ -1384,10 +1528,8 @@ export function App() {
                 ? "Bug Bounty · your next lesson"
                 : "Hackathon · timed challenge"}
             preSecurityDone={doneSet}
-            preSecurityBusy={completePreSecurity.isPending}
-            onCompletePreSecurity={async (lessonId, answers) => {
-              await completePreSecurity.mutateAsync({ lessonId, answers });
-            }}
+            onOpenPreSecurity={() => goTab("presecurity")}
+            onOpenCareers={() => goTab("careers")}
             onOpenBadges={() => goTab("badges")}
             onResume={() => goTab(
               data.branches.soc.lessonsDone < data.branches.soc.lessonsTotal
@@ -2360,6 +2502,155 @@ function LevelPill({ level }: { level: Level }) {
     >
       {level}
     </span>
+  );
+}
+
+/* SOC Analyst page overview (Amith, 2026-12-31, SOC Level 1 path
+   screenshot style; original text): intro card + what-you-learn +
+   certificate progress + Start/Resume, lessons grouped into named
+   sections. Groups existing weeks/topics only — progress keys and
+   locking are untouched. */
+const SOC_SECTIONS: { title: string; desc: string; weeks: number[] }[] = [
+  { title: "Blue Team Introduction", desc: "How data travels, how attacks look in packets, and where defenders watch.", weeks: [1, 2] },
+  { title: "SOC Team Internals", desc: "Linux and Windows logs, Active Directory, and the security words every alert uses.", weeks: [3, 4, 5] },
+  { title: "Core SOC Solutions", desc: "SIEM, EDR thinking, phishing triage, Wazuh home lab and incident response — the daily SOC tools.", weeks: [6, 7, 8, 9, 10] },
+  { title: "Job Ready", desc: "Security+ intensive, resume, applications and interview practice.", weeks: [11, 12] },
+  { title: "Advanced SOC", desc: "Threat hunting, detection engineering, malware, DFIR, AD attacks, EDR and cloud IR.", weeks: [13, 14] },
+];
+
+function SocOverview(props: {
+  doneSet: Set<string>;
+  bossPassedWeeks: Set<number>;
+  lessonsDone: number;
+  lessonsTotal: number;
+  nextTopicTitle?: string;
+  onStart: () => void;
+  onOpenLesson: (id: string) => void;
+  onOpenRoadmap: () => void;
+}) {
+  const pct = Math.round((props.lessonsDone / Math.max(1, props.lessonsTotal)) * 100);
+  return (
+    <section aria-label="SOC Analyst page" className="mt-2">
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: "SOC Analyst" },
+      ]} />
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="grid gap-4">
+          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+            <p className="text-4xl" aria-hidden="true">🛡️</p>
+            <h2 className="mt-2 text-2xl font-bold">SOC Analyst</h2>
+            <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
+              Learn the SOC Level 1 job step by step: watch alerts, check logs,
+              decide what is real, and report with proof. Advanced topics,
+              very simple English.
+            </p>
+            <h3 className="mt-4 font-bold">What you will learn</h3>
+            <ul className="mt-2 grid gap-1.5 text-sm leading-6">
+              <li>✅ Networking and packet analysis with Wireshark</li>
+              <li>✅ Linux, Windows Event Logs and Active Directory</li>
+              <li>✅ SIEM searching — Splunk SPL and Sentinel KQL</li>
+              <li>✅ Phishing analysis and alert triage</li>
+              <li>✅ MITRE ATT&amp;CK, incident response and EDR basics</li>
+              <li>✅ Interview practice and job-ready proof</li>
+            </ul>
+            <button
+              type="button"
+              onClick={props.onStart}
+              aria-label={props.lessonsDone > 0 ? "Resume learning SOC Analyst" : "Start learning SOC Analyst"}
+              className="mt-4 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-bold text-black"
+            >
+              ▶ {props.lessonsDone > 0 ? "Resume learning" : "Start learning"}
+            </button>
+            {props.nextTopicTitle && (
+              <p className="mt-1.5 text-center text-xs text-[var(--dim)]">Next: {props.nextTopicTitle}</p>
+            )}
+          </article>
+          <article className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+            <p className="text-3xl" aria-hidden="true">🎓</p>
+            <h3 className="mt-1 font-bold">Certificate of Completion</h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Finish a week and pass its Knowledge Check (80%) to earn that week&apos;s
+              certificate. Finish all 14 weeks for the final certificate.
+            </p>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-2)]">
+              <div className="h-full rounded-full bg-[var(--green)] transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">
+              {pct}% complete · {props.lessonsDone}/{props.lessonsTotal} lessons
+            </p>
+          </article>
+        </div>
+
+        <div>
+          <h3 className="text-xl font-bold">Introduction</h3>
+          <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
+            A Security Operations Center (SOC) is the team that watches a company&apos;s
+            systems day and night. Level 1 is the first seat: you receive alerts,
+            check if they are real attacks or false alarms, collect proof from logs,
+            and escalate real incidents to senior analysts. This path builds that
+            skill in order — basics first, then tools, then real investigations.
+          </p>
+          <div className="mt-4 grid gap-3">
+            {SOC_SECTIONS.map((section, si) => {
+              const weeks = WEEKS.filter((w) => section.weeks.includes(w.week))
+                .sort((a, b) => a.week - b.week);
+              const topics = weeks.flatMap((w) => w.topics);
+              const done = topics.filter((t) => props.doneSet.has(t.id)).length;
+              return (
+                <details
+                  key={section.title}
+                  open={si === 0}
+                  className="rounded-3xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]"
+                >
+                  <summary
+                    aria-label={`Section ${si + 1}: ${section.title}, ${done} of ${topics.length} lessons done`}
+                    className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+                  >
+                    <span className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
+                      Section {si + 1} · {done}/{topics.length} done
+                    </span>
+                    <span className="mt-0.5 block text-lg font-bold">{section.title}</span>
+                    <span className="mt-0.5 block text-sm text-[var(--dim)]">{section.desc}</span>
+                  </summary>
+                  <ol className="mt-3 grid gap-1.5">
+                    {weeks.map((w) => (
+                      <li key={w.week}>
+                        <p className="mt-2 font-mono text-xs font-bold text-[var(--dim)] uppercase">
+                          Week {w.week} · {w.title}
+                        </p>
+                        <ol className="mt-1 grid gap-1.5">
+                          {w.topics.map((t) => {
+                            const isDone = props.doneSet.has(t.id);
+                            const unlocked = isTopicUnlocked(t.id, props.doneSet, props.bossPassedWeeks);
+                            return (
+                              <li key={t.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => props.onOpenLesson(t.id)}
+                                  aria-label={unlocked ? `Open lesson ${t.title}` : `Locked lesson ${t.title}`}
+                                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2.5 text-left ring-1 ring-[var(--border)] ${unlocked ? "" : "opacity-55"}`}
+                                >
+                                  <span aria-hidden="true">{isDone ? "✅" : unlocked ? "▶️" : "🔒"}</span>
+                                  <span>
+                                    <span className="block text-sm font-bold">{t.title}</span>
+                                    <span className="block text-xs text-[var(--dim)]">{t.detail}</span>
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 

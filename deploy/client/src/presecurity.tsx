@@ -1,14 +1,40 @@
-/* Pre Security course UI — full lessons inside the Roadmap Pre Security
-   card (Amith, 2026-12-31). Sequential unlocking; completion is graded
-   on the server (completePreSecurityLesson), XP paid once there. */
+/* Pre Security course UI — separate pages (Amith, 2026-12-31:
+   "give seperate pages for everything"): Pre Security page → module
+   page → lesson page, each with breadcrumb + back. Sequential
+   unlocking; completion is graded on the server
+   (completePreSecurityLesson), XP paid once there. */
 import { useMemo, useState } from "react";
 import { PS_INTERVIEW, PS_LESSONS, PS_MODULES, PS_TOTAL, psUnlocked, type PsLesson } from "./presecurity-data";
+
+export function PageBreadcrumb(props: {
+  trail: { label: string; onClick?: () => void }[];
+}) {
+  return (
+    <nav aria-label="Breadcrumb" className="mt-6 flex flex-wrap items-center gap-1.5 text-sm text-[var(--dim)]">
+      {props.trail.map((crumb, i) => (
+        <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden="true">›</span>}
+          {crumb.onClick ? (
+            <button type="button" onClick={crumb.onClick} aria-label={`Go to ${crumb.label}`}
+              className="min-h-11 rounded-full px-2 py-1 font-semibold text-[var(--accent)]">
+              {crumb.label}
+            </button>
+          ) : (
+            <span aria-current="page" className="px-2 py-1 font-bold text-[var(--text)]">{crumb.label}</span>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
 
 function LessonView(props: {
   lesson: PsLesson;
   done: boolean;
   busy: boolean;
   onBack: () => void;
+  onOpenPreSecurity: () => void;
+  onOpenRoadmap: () => void;
   onComplete: (lessonId: string, answers: number[]) => Promise<void>;
 }) {
   const { lesson } = props;
@@ -28,9 +54,15 @@ function LessonView(props: {
 
   return (
     <article className="mx-auto mt-4 max-w-2xl rounded-3xl bg-[var(--surface)] p-5 text-left ring-2 ring-[var(--accent)]">
-      <button type="button" onClick={props.onBack} aria-label="Back to Pre Security modules"
-        className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
-        ← All Pre Security lessons
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: "Pre Security", onClick: props.onOpenPreSecurity },
+        { label: `Module ${lesson.module}`, onClick: props.onBack },
+        { label: lesson.title },
+      ]} />
+      <button type="button" onClick={props.onBack} aria-label="Back to module lessons"
+        className="mt-2 min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+        ← Back to Module {lesson.module} lessons
       </button>
       <p className="mt-4 text-4xl" aria-hidden="true">{lesson.glyph}</p>
       <p className="mt-2 font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
@@ -127,104 +159,235 @@ function LessonView(props: {
   );
 }
 
-export function PreSecurityCourse(props: {
+type PsPageProps = {
   doneSet: Set<string>;
   busy: boolean;
   onComplete: (lessonId: string, answers: number[]) => Promise<void>;
-}) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  onOpenRoadmap: () => void;
+  onOpenPreSecurity: () => void;
+  onOpenModule: (moduleNum: number) => void;
+  onOpenLesson: (lessonId: string) => void;
+};
+
+function usePsProgress(doneSet: Set<string>) {
   const doneCount = useMemo(
-    () => PS_LESSONS.filter((l) => props.doneSet.has(l.id)).length,
-    [props.doneSet],
+    () => PS_LESSONS.filter((l) => doneSet.has(l.id)).length,
+    [doneSet],
   );
-  const pct = Math.round((doneCount / PS_TOTAL) * 100);
-  const open = PS_LESSONS.find((l) => l.id === openId) ?? null;
+  return { doneCount, pct: Math.round((doneCount / PS_TOTAL) * 100) };
+}
+
+function ProgressCard(props: PsPageProps) {
+  const { doneCount, pct } = usePsProgress(props.doneSet);
   const nextLesson = PS_LESSONS.find((l) => !props.doneSet.has(l.id)) ?? null;
-
-  if (open) {
-    return (
-      <LessonView
-        key={open.id}
-        lesson={open}
-        done={props.doneSet.has(open.id)}
-        busy={props.busy}
-        onBack={() => setOpenId(null)}
-        onComplete={async (id, answers) => {
-          await props.onComplete(id, answers);
-          setOpenId(null);
-        }}
-      />
-    );
-  }
-
   return (
-    <div className="mx-auto mt-4 max-w-2xl text-left">
-      <div className="rounded-2xl bg-[var(--surface-2)] p-4">
-        <p className="font-bold">Pre Security progress: {doneCount}/{PS_TOTAL} lessons · {pct}%</p>
-        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--surface)]">
-          <div className="h-full rounded-full bg-[var(--green)] transition-all" style={{ width: `${pct}%` }} />
-        </div>
-        {nextLesson ? (
-          <button type="button" onClick={() => setOpenId(nextLesson.id)}
-            aria-label={`Continue Pre Security: ${nextLesson.title}`}
-            className="mt-3 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-bold text-black">
-            ▶ {doneCount > 0 ? "Continue" : "Start"}: {nextLesson.title}
-          </button>
-        ) : (
-          <p className="mt-3 font-bold text-[var(--green)]">🏆 Pre Security complete. Next: Cyber Security Foundations.</p>
-        )}
-        <p className="mt-2 text-xs text-[var(--dim)]">
-          Lessons unlock one by one. Finish a lesson&apos;s quick check to open the next. +30 XP per lesson, once.
+    <div className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--border)]">
+      <p className="font-bold">Pre Security progress: {doneCount}/{PS_TOTAL} lessons · {pct}%</p>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+        <div className="h-full rounded-full bg-[var(--green)] transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      {nextLesson ? (
+        <button type="button" onClick={() => props.onOpenLesson(nextLesson.id)}
+          aria-label={`Continue Pre Security: ${nextLesson.title}`}
+          className="mt-3 min-h-11 w-full rounded-full bg-[var(--green)] py-2.5 font-bold text-black">
+          ▶ {doneCount > 0 ? "Continue" : "Start"}: {nextLesson.title}
+        </button>
+      ) : (
+        <p className="mt-3 font-bold text-[var(--green)]">🏆 Pre Security complete. Next: Cyber Security Foundations.</p>
+      )}
+      <p className="mt-2 text-xs text-[var(--dim)]">
+        Lessons unlock one by one. Finish a lesson&apos;s quick check to open the next. +30 XP per lesson, once.
+      </p>
+    </div>
+  );
+}
+
+/* Pre Security page — 7 modules list + progress (own page). */
+export function PreSecurityPage(props: PsPageProps) {
+  return (
+    <section aria-label="Pre Security page" className="mt-2">
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: "Pre Security" },
+      ]} />
+      <div className="text-center">
+        <p className="text-4xl" aria-hidden="true">🌐</p>
+        <h2 className="mt-1 text-2xl font-bold sm:text-3xl">Pre Security</h2>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--dim)]">
+          7 modules · {PS_TOTAL} advanced lessons in simple English.
+          Open a module, then a lesson. Hands-on steps and a quick check in every lesson.
         </p>
       </div>
+      <div className="mx-auto mt-6 max-w-2xl">
+        <ProgressCard {...props} />
+        <div className="mt-4 grid gap-3">
+          {PS_MODULES.map((mod) => {
+            const lessons = PS_LESSONS.filter((l) => l.module === mod.num);
+            const modDone = lessons.filter((l) => props.doneSet.has(l.id)).length;
+            const first = lessons[0];
+            const unlocked = first ? psUnlocked(first.id, props.doneSet) : false;
+            return (
+              <button
+                key={mod.num}
+                type="button"
+                onClick={() => props.onOpenModule(mod.num)}
+                aria-label={`Open Module ${mod.num}: ${mod.title} page`}
+                className="min-h-11 rounded-3xl bg-[var(--surface)] p-5 text-left ring-1 ring-[var(--border)]"
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <span>
+                    <span className="block font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
+                      Module {mod.num} {unlocked ? "" : "· 🔒 locked"}
+                    </span>
+                    <span className="mt-1 block text-lg font-bold">{mod.title} →</span>
+                    <span className="mt-0.5 block text-sm text-[var(--dim)]">
+                      {lessons.map((l) => l.title).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs font-bold">
+                    {modDone}/{lessons.length} done
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
 
-      {PS_MODULES.map((mod) => {
-        const lessons = PS_LESSONS.filter((l) => l.module === mod.num);
-        const modDone = lessons.filter((l) => props.doneSet.has(l.id)).length;
-        const interview = PS_INTERVIEW[mod.num];
-        return (
-          <div key={mod.num} className="mt-4 rounded-2xl bg-[var(--surface-2)] p-4">
-            <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
-              Module {mod.num} · {mod.title} · {modDone}/{lessons.length} done
-            </p>
-            <ol className="mt-3 grid gap-2">
-              {lessons.map((lesson) => {
-                const done = props.doneSet.has(lesson.id);
-                const unlocked = psUnlocked(lesson.id, props.doneSet);
-                return (
-                  <li key={lesson.id}>
-                    <button
-                      type="button"
-                      disabled={!unlocked}
-                      onClick={() => setOpenId(lesson.id)}
-                      aria-label={unlocked ? `Open lesson ${lesson.title}` : `Locked lesson ${lesson.title}`}
-                      className={`relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-1 ring-[var(--border)] ${
-                        unlocked ? "bg-[var(--surface)]" : "bg-[var(--surface)] opacity-50"
-                      }`}
-                    >
-                      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 rotate-45 place-items-center rounded-lg bg-[var(--surface-2)] ring-1 ring-[var(--accent)]">
-                        <span className="-rotate-45 text-base">{done ? "✅" : unlocked ? lesson.glyph : "🔒"}</span>
-                      </span>
-                      <span>
-                        <span className="block text-sm font-bold">{lesson.title}</span>
-                        <span className="block text-xs text-[var(--dim)]">
-                          {done ? "Complete — tap to revise" : unlocked ? lesson.desc : "Locked — finish the previous lesson first"}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {interview && (
-              <details className="mt-3 rounded-xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
-                <summary className="cursor-pointer text-sm font-bold">🎤 {interview.q}</summary>
-                <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{interview.a}</p>
-              </details>
-            )}
-          </div>
-        );
-      })}
-    </div>
+/* One Pre Security module page — its lessons list (own page). */
+export function PreSecurityModulePage(props: PsPageProps & { moduleNum: number }) {
+  const mod = PS_MODULES.find((m) => m.num === props.moduleNum) ?? PS_MODULES[0];
+  const lessons = PS_LESSONS.filter((l) => l.module === mod.num);
+  const modDone = lessons.filter((l) => props.doneSet.has(l.id)).length;
+  const interview = PS_INTERVIEW[mod.num];
+  return (
+    <section aria-label={`Pre Security Module ${mod.num} page`} className="mt-2">
+      <PageBreadcrumb trail={[
+        { label: "Roadmap", onClick: props.onOpenRoadmap },
+        { label: "Pre Security", onClick: props.onOpenPreSecurity },
+        { label: `Module ${mod.num}` },
+      ]} />
+      <button type="button" onClick={props.onOpenPreSecurity} aria-label="Back to Pre Security modules"
+        className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+        ← Back to Pre Security
+      </button>
+      <div className="mt-4 text-center">
+        <p className="font-mono text-xs font-bold tracking-widest text-[var(--dim)] uppercase">
+          Pre Security · Module {mod.num} of {PS_MODULES.length} · {modDone}/{lessons.length} done
+        </p>
+        <h2 className="mt-1 text-2xl font-bold sm:text-3xl">{mod.title}</h2>
+      </div>
+      <div className="mx-auto mt-6 max-w-2xl">
+        <ol className="grid gap-2">
+          {lessons.map((lesson) => {
+            const done = props.doneSet.has(lesson.id);
+            const unlocked = psUnlocked(lesson.id, props.doneSet);
+            return (
+              <li key={lesson.id}>
+                <button
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => props.onOpenLesson(lesson.id)}
+                  aria-label={unlocked ? `Open lesson page ${lesson.title}` : `Locked lesson ${lesson.title}`}
+                  className={`relative flex min-h-11 w-full items-center gap-3 rounded-2xl bg-[var(--surface)] px-4 py-3 text-left ring-1 ring-[var(--border)] ${
+                    unlocked ? "" : "opacity-50"
+                  }`}
+                >
+                  <span aria-hidden="true" className="grid h-10 w-10 shrink-0 rotate-45 place-items-center rounded-lg bg-[var(--surface-2)] ring-1 ring-[var(--accent)]">
+                    <span className="-rotate-45 text-base">{done ? "✅" : unlocked ? lesson.glyph : "🔒"}</span>
+                  </span>
+                  <span>
+                    <span className="block font-bold">{lesson.title}</span>
+                    <span className="block text-sm text-[var(--dim)]">
+                      {done ? "Complete — tap to revise" : unlocked ? lesson.desc : "Locked — finish the previous lesson first"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {interview && (
+          <details className="mt-4 rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+            <summary className="cursor-pointer font-bold">🎤 {interview.q}</summary>
+            <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{interview.a}</p>
+          </details>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {mod.num > 1 && (
+            <button type="button" onClick={() => props.onOpenModule(mod.num - 1)}
+              aria-label={`Previous module ${mod.num - 1}`}
+              className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+              ← Module {mod.num - 1}
+            </button>
+          )}
+          {mod.num < PS_MODULES.length && (
+            <button type="button" onClick={() => props.onOpenModule(mod.num + 1)}
+              aria-label={`Next module ${mod.num + 1}`}
+              className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-[var(--accent)] ring-1 ring-[var(--border)]">
+              Module {mod.num + 1} →
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* One Pre Security lesson page — full content (own page). */
+export function PreSecurityLessonPage(props: PsPageProps & { lessonId: string }) {
+  const lesson = PS_LESSONS.find((l) => l.id === props.lessonId) ?? null;
+  if (!lesson) {
+    return (
+      <section aria-label="Pre Security lesson not found" className="mt-6 text-center">
+        <h2 className="text-xl font-bold">Lesson not found</h2>
+        <button type="button" onClick={props.onOpenPreSecurity} aria-label="Back to Pre Security"
+          className="mt-3 min-h-11 rounded-full bg-[var(--accent)] px-5 py-2.5 font-semibold text-[var(--on-accent)]">
+          ← Back to Pre Security
+        </button>
+      </section>
+    );
+  }
+  if (!psUnlocked(lesson.id, props.doneSet)) {
+    return (
+      <section aria-label="Pre Security lesson locked" className="mx-auto mt-6 max-w-2xl text-center">
+        <PageBreadcrumb trail={[
+          { label: "Roadmap", onClick: props.onOpenRoadmap },
+          { label: "Pre Security", onClick: props.onOpenPreSecurity },
+          { label: `Module ${lesson.module}`, onClick: () => props.onOpenModule(lesson.module) },
+          { label: lesson.title },
+        ]} />
+        <p className="mt-6 text-5xl" aria-hidden="true">🔒</p>
+        <h2 className="mt-2 text-2xl font-bold">{lesson.title}</h2>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          This lesson is locked. Finish the previous lesson first — lessons unlock one by one.
+        </p>
+        <button type="button" onClick={() => props.onOpenModule(lesson.module)}
+          aria-label="Back to module lessons"
+          className="mt-4 min-h-11 rounded-full bg-[var(--accent)] px-5 py-2.5 font-semibold text-[var(--on-accent)]">
+          ← Back to Module {lesson.module} lessons
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section aria-label={`Pre Security lesson page ${lesson.title}`}>
+      <LessonView
+        key={lesson.id}
+        lesson={lesson}
+        done={props.doneSet.has(lesson.id)}
+        busy={props.busy}
+        onBack={() => props.onOpenModule(lesson.module)}
+        onOpenPreSecurity={props.onOpenPreSecurity}
+        onOpenRoadmap={props.onOpenRoadmap}
+        onComplete={async (id, answers) => {
+          await props.onComplete(id, answers);
+          props.onOpenModule(lesson.module);
+        }}
+      />
+    </section>
   );
 }

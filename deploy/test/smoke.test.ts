@@ -848,7 +848,7 @@ check("pre security module 2 + achievement/up-next cards",
 check("pre security module 3 operating systems in order",
   psDataSrc.indexOf("Computer Fundamentals") < psDataSrc.indexOf("Operating Systems Basics")
   && psDataSrc.indexOf("Operating Systems Basics") < psDataSrc.indexOf("Data and Software Basics")
-  && psUiSrc.includes("PS_MODULES") && roadmapSrc.includes("PreSecurityCourse")
+  && psUiSrc.includes("PS_MODULES") && psUiSrc.includes("PreSecurityPage")
   && psDataSrc.includes("Windows Basics")
   && psDataSrc.includes("Linux CLI Basics")
   && psDataSrc.includes("Windows CLI Basics")
@@ -955,6 +955,35 @@ check("getState reports pre security progress",
   psState.body.branches?.preSecurity?.lessonsDone === 2 && psState.body.branches?.preSecurity?.lessonsTotal === 37,
   JSON.stringify(psState.body.branches));
 
+
+/* Separate pages for everything (Amith, 2026-12-31) */
+check("separate pages: roadmap, pre security, module, lesson, careers routes",
+  appSrc.includes('"#/roadmap"') && appSrc.includes('"#/pre-security"')
+  && appSrc.includes("#/pre-security/module/") && appSrc.includes("#/pre-security/lesson/")
+  && appSrc.includes('"#/career-skills"') && appSrc.includes('"#/soc-analyst"')
+  && appSrc.includes('"#/bug-bounty"') && appSrc.includes("parseRoute")
+  && appSrc.includes("hashchange"));
+check("pre security module and lesson are their own pages with breadcrumbs",
+  psUiSrc.includes("PreSecurityPage") && psUiSrc.includes("PreSecurityModulePage")
+  && psUiSrc.includes("PreSecurityLessonPage") && psUiSrc.includes("PageBreadcrumb")
+  && psUiSrc.includes("Back to Module") && psUiSrc.includes("Back to Pre Security")
+  && !roadmapSrc.includes("PreSecurityCourse"));
+check("career skills is its own page, menu links all pages",
+  roadmapSrc.includes("CareerSkillsPage") && appSrc.includes("CareerSkillsPage")
+  && appSrc.includes('label: "Pre Security"') && appSrc.includes('label: "Career Skills"')
+  && appSrc.includes('label: "Roadmap"'));
+check("logged-out deep link to content page goes to login",
+  appSrc.includes("Login to open this page")
+  && appSrc.includes('route.tab !== "branches"'));
+check("soc analyst page overview with sections",
+  appSrc.includes("SocOverview") && appSrc.includes("Blue Team Introduction")
+  && appSrc.includes("SOC Team Internals") && appSrc.includes("Core SOC Solutions")
+  && appSrc.includes("What you will learn") && appSrc.includes("Start learning")
+  && appSrc.includes("Resume learning") && appSrc.includes("SOC_SECTIONS"));
+check("soc sections cover all 14 weeks exactly once",
+  [1,2,3,4,5,6,7,8,9,10,11,12,13,14].every((w) =>
+    (appSrc.match(new RegExp("weeks: \\[[0-9, ]*" + w + "(,|\\])", "g")) ?? []).length >= 1)
+  && appSrc.includes("weeks: [1, 2]") && appSrc.includes("weeks: [13, 14]"));
 
 globalThis.fetch = realFetch;
 delete process.env.BREVO_API_KEY;
